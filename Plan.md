@@ -1,0 +1,385 @@
+# Project Midnight | Game and production plan
+
+**Phase 0 · Planning** | 14 December 2026 | Working title | [Development instructions](CODEX.md)
+
+[City sketch](#city-sketch) · [Race routes](#proposed-event-book) · [Gameplay](#3-how-the-game-plays) · [Technical design](#4-technical-design) · [Phases](#5-phased-production) · [Tests](#repeatable-verification-matrix) · [Progress](#7-phase-ledger)
+
+Build an offline Unity racing game in one connected, fictional harbour city. The player learns the city by racing through it. A familiar junction might be a tight left on a market circuit, a straight shot to the waterfront during a sprint, or the street visible beneath an elevated expressway on a time trial.
+
+**First complete gameplay loop (P4)** — Drive out of a garage, enter a race, beat a rival, collect a reward, fit an upgrade and drive the same streets again. Quit, disconnect from the network and return to the upgraded car. Prove that loop before committing to the entire city.
+
+## 1. Decisions and boundaries
+
+| Status | Direction |
+| --- | --- |
+| Agreed | Unity and C#, offline first, one city with many routes, adjustable systems, phased development. Keep future multiplayer possible. |
+| Agreed | Early-2000s underground car culture with modern presentation. Blend Tokyo's layered roads and Hong Kong's harbour, steep hills and dense skyline. |
+| Agreed | Work in `D:\Project Midnight`. Keep all new downloads, tools, project data, caches and builds on D:. Treat C: as unavailable. |
+| Proposed for the first release | Windows x64, keyboard and gamepad, third-person chase camera, free roam, night setting, simcade handling, three fictional cars, three race formats and a short career. |
+| Open | Final game and city names, preferred handling, amount of story, final art direction, hardware targets, release channel and final content counts. |
+
+All numbers below are design targets for testing. Change them when driving tests, storage or player preferences justify it. **The project is still in planning.** No editor version, assets, repository or implementation have been selected or installed as part of this phase.
+
+### What the player should feel
+
+- **The car belongs to me.** Paint, wheels, stance within safe visual limits, exhaust tone and upgrade choices make the starter car worth keeping. The starter can finish the career.
+- **I can read the city at speed.** A red tram canopy marks the market turn. A line of white bridge lights leads to the harbour. The same landmarks work during exploration and in races.
+- **The driving rewards practice.** A player can brake early for a clean line or trade speed for a controllable slide. The fastest route depends on learning the corners.
+- **The city remembers progress.** A crew's garage signs light up when its challenge unlocks. A newly won part appears on the car in the garage and on the street.
+- **A short session is worthwhile.** The player can jump to a discovered event, restart quickly, earn a result and quit without relying on a service.
+
+### Scope ladder
+
+| Milestone | Player-facing target |
+| --- | --- |
+| Handling prototype | One placeholder car, isolated test course, chase camera, reset and telemetry. |
+| First race | One city loop in simple geometry, one AI driver, countdown, legal lap, finish, restart. |
+| Vertical slice | A small end-to-end sample. One car, two routes, three AI opponents, a lit waterfront block, garage, one performance part, one cosmetic change, rewards and durable saves. |
+| Offline 1.0 candidate | One free-roam city, four neighbourhoods, twelve authored events, three car archetypes, up to five AI opponents, career, quick race, time trials, tuning, settings and a tested Windows package. |
+| Expansion candidates | Dedicated drift scoring, drag races, more districts and cars, cockpit view, traffic, active weather, police, other platforms and multiplayer. Each needs its own decision and budget. |
+
+The first three event formats are sprint, circuit and solo time trial. Drifting as a driving technique can exist well before a judged drift event. Fixed wet streets provide the signature look without committing to weather simulation. Race roads can be closed to ambient traffic in the first release.
+
+## 2. One city, many routes
+
+Use one road network for free driving, event selection, navigation, opponents and race boundaries. A race selects a path and temporary objects on those streets. Fixing a kerb in free roam must also fix it in every race. Keep the full city physically open once it exists. Gate career challenges through results, keeping exploration available.
+
+### City sketch
+
+Working names and kilometre estimates follow. This diagram shows connectivity. Bend streets, vary block sizes and use elevation when building the actual layout.
+
+~~~text
+                           NORTH / HILLS
+
+      A Ridge Gate  ---1.2---  B Shrine Bend  ---1.0---  C Lookout
+           |                        |                       |
+          1.1                      0.9                     1.3
+           |                        |                       |
+      D Night Market --0.7---  E Neon Cross   ---0.9---  F Glass Mile
+           |                        |                       |
+          0.8                      0.8                     1.0
+           |                        |                       |
+      G Garage Quay ---0.9---  H Ferry Pier   ---1.1---  I Container Yard
+
+                           SOUTH / HARBOUR
+
+      D ========= 1.8 km elevated bypass ========= F   (above E)
+      G ========= 2.2 km harbour tunnel ========== I   (below H)
+~~~
+
+The first pass contains **9 major junctions, 14 two-way links and 15.7 km of unique road centreline**. The direct D–F and G–I links have their own entrances. Crossing over E or under H grants no checkpoint credit there. Curves, smaller side streets and service lanes can be added to a link as needed. Recalculate distances from the built road splines.
+
+| Area | Identity and landmarks | Driving purpose |
+| --- | --- | --- |
+| Garage Quay and docks, G–H–I | Ferry clock, crane silhouettes, workshop shutters, sea wall and neon reflected in puddles | Spacious starts, forgiving braking, long sight lines and a home base |
+| Night Market, D–E | Covered stalls, stacked signs, bus bays, warm shop light and the tram canopy | Short blocks, late apexes and precision braking |
+| Glass Mile and bypass, E–F and D–F | Office towers, overhead gantries, cool white lights and elevated ramps | High-speed merges, slipstream tuning if added, and speed contrast after tight streets |
+| Hills, A–B–C | Retaining walls, switchbacks, apartment terraces and a skyline overlook | Elevation, hairpins, downhill braking and controlled slides |
+
+**Road design rules**
+
+1. Establish the city in metres with a consistent lane side, initially left-hand traffic. Measure car width, passing room, turning radius and camera clearance with actual vehicles.
+2. Place the garage on a short apron just off G. The centreline remains clear for racing. Add a safe spawn, route preview and recovery pose outside the starting grid.
+3. Give drivers advance cues before junctions. At 180 km/h a car covers 50 metres per second. For two seconds of warning, test at least 100 metres of visible approach before braking even begins.
+4. Make the legitimate turn clear through road paint, skyline landmarks and sight lines. Add removable chevrons and barriers only while an event is active. Offer high-contrast icons independent of colour.
+5. Put overtaking opportunities between narrow segments. Avoid blind crests immediately before hard stops, protruding pavement seams and decorative props that snag cars.
+6. Allow lower detail distant scenery to imply a large metropolis. Build and test driveable streets first. No requirement to enter every building.
+
+### Proposed event book
+
+Each sequence is ordered. Distances are per traversal, with the start node repeated to close a circuit. A direct pair such as D–F denotes the bypass. Finish lines, grid depth and actual lap lengths will be placed after driving tests.
+
+| ID | Event | Format | Junction order | km | Design test |
+| --- | --- | --- | --- | ---: | --- |
+| R01 | Quay Lights | Circuit ×2 | G–D–E–H–G | 3.2 | First playable. Teach braking and a clean exit onto the seafront. |
+| R02 | Last Ferry | Sprint | G–H–E–F–I | 3.6 | Reuse familiar roads in reverse, then branch toward the towers. |
+| R03 | Climb to Dawn | Time trial | H–E–B–A | 2.9 | Carry momentum uphill without missing the turn at B. |
+| R04 | Lantern Run | Circuit ×2 | D–E–H–I–F–D | 5.4 | First crew challenge. Find the ramp above E on the return. |
+| R05 | Deep Water | Sprint | G–I–H–E–D | 4.8 | Brake from tunnel speed for a waterfront turn. |
+| R06 | Double Deck | Time trial | D–F–I–G | 5.0 | Use both grade-separated links without false checkpoints. |
+| R07 | Red Terrace | Circuit ×2 | D–A–B–E–D | 3.9 | Alternate climbing hairpins and a steep descent. |
+| R08 | Closing Time | Sprint | C–B–E–D–G | 3.4 | Second crew challenge. Race from the hills into narrow lanes. |
+| R09 | Skyline Split | Time trial | I–F–C–B–A | 4.5 | Test consistent braking over elevation changes. |
+| R10 | Over the Signs | Circuit ×2 | F–D–E–B–C–F | 5.7 | Race over E and then through it at street level. |
+| R11 | Night Freight | Circuit ×2 | G–I–F–E–H–G | 5.8 | Manage a fast pack into the industrial sector. |
+| R12 | Harbour Crown | Circuit ×2 | G–D–A–B–C–F–I–H–G | 8.4 | Finale. Link all four areas in one sustained race. |
+
+**Build order** — P3 needs only the four roads of R01 (3.2 km). P4 adds two roads, E–F and F–I, bringing the shared total to 5.1 km. P5 adds the remaining 10.6 km. Keep the first two junctions and a short straight easy to resize until car speed and camera distance are known.
+
+Reverse paths, different lap counts and weather variants do not inflate the twelve-event target. An event earns a slot when it asks for a distinct driving decision and passes human and AI tests. Shorten or replace similar routes after playtesting.
+
+### Building a route without duplicating a city
+
+- **Road link** — Stable ID, endpoints, directed lane splines, widths, grade, level, speed hints, collision, safe poses and map geometry. Store legal turns at each junction, including ramp restrictions.
+- **Route** — Ordered directed links, start grid, timed gates, finish plane, recovery anchors, route map, AI racing line and temporary closures. Explicitly tag the correct level and direction. A return through a previously visited junction has its own sequence index.
+- **Event** — Route reference, rule set, laps, allowed cars, opponent profiles, time targets, payouts, unlocks, presentation and assist overrides. A time trial on an existing route changes the event data only.
+- **Authoring tool** — Select links in order, preview direction arrows, generate candidate gates, refine manually and simulate the route. Validate reachability, direction, legal turns, closure conflicts, grid fit, overlapping decks, lap closure, respawns and AI continuity. Fail validation with the offending ID and location.
+- **Runtime** — Start from a clean free-roam state. Preload the grid, route and recovery areas, apply closures, then begin countdown. On exit or retry, clear transient cars, UI, barriers and subscriptions. Check the road remains open after quitting an event.
+
+## 3. How the game plays
+
+### The first ten minutes
+
+1. Choose controls and a starter paint colour. Hear the engine before the garage door lifts. Show throttle, brake, steering and reset prompts for the active device.
+2. Drive a short distance to R01 or start from the map. Keep navigation visible and the introduction skippable. Run the two-lap circuit against approachable drivers.
+3. Show finish position, best lap, reward and the next unlock together. Offer a retry even after a loss. Never charge entry or repair fees during onboarding.
+4. Return to the garage. Spend the first payout on tyres or keep it for another upgrade. Preview a different paint finish and compare the car's handling on familiar roads.
+5. Start R02 from the same waterfront. The first junction reveals the city is shared. Show a lit landmark guiding the driver towards the next district.
+
+### Driving model and controls
+
+- Start with a Rigidbody chassis and a replaceable wheel implementation. Trial Unity WheelCollider behaviour on flat roads, slopes, kerbs and landings. Only budget custom suspension or tyre simulation if measured problems survive tuning.
+- Sample inputs each rendered frame and consume a normalized driver command at a fixed simulation step. Start by testing 60 physics steps per second. Record throttle, braking, steering, handbrake, boost and reset separately. Keep the chase camera smooth between simulation ticks.
+- Tune normal grip and braking first, then progressive rear slip, handbrake initiation, countersteer recovery and optional assists. Use speed-sensitive keyboard steering, gamepad dead zones and rebinding. Start with automatic gears and a clear reverse behaviour.
+- Compare cars with 0–100 km/h time, 100–0 braking distance, slalom response, steady turning radius, downhill recovery and lap time. Repeat at different render caps. Keep the same tune reproducible after a restart.
+- Use a collision-aware chase camera with adjustable distance, look-ahead and restrained speed-based field of view. Add rear view, reduced shake and motion blur toggles. Avoid losing sight of the road when leaving a tunnel.
+- Add a limited boost only after base handling is fun. Keep recharge and strength configurable. Prevent stacking a reset and boost for a speed exploit.
+
+### Fair racing and AI
+
+- Race states run from staging through countdown, running, finish, results and return. Pause suspends the offline race clock, penalties, opponents and countdown. Restart creates a clean attempt.
+- A valid crossing passes the next gate plane in the correct direction within its bounds. Use the previous and current position to detect fast crossings. Track ordered gates, lap index and legal distance along the active route. Rank finishers by finish time and active racers by validated progress.
+- Wrong-way feedback includes a recovery option. A reset uses a safe pose on the last valid stretch, checks for oncoming cars, clears unsafe velocity and never advances progress. No stacking start-line triggers, skipping gates or earning a win by driving below a bridge.
+- AI uses look-ahead steering, curvature-based target speed, braking previews and local avoidance. Add alternative passing lines, patience and recovery when blocked. The AI supplies commands to the same vehicle controller as the player.
+- Tune difficulty with reaction delay, corner speed, consistency and willingness to pass. Keep artificial catch-up disabled initially. Log stuck points and repeated collisions per route. A solo time trial uses the same validation and a local personal best.
+
+### Garage, economy and career
+
+| Proposed car | Character | Design guardrail |
+| --- | --- | --- |
+| Compact hatch, front drive | Predictable starter, quick direction changes | Viable through the last event with sensible upgrades |
+| Sport coupe, rear drive | Strong exits and controllable oversteer | Recoverable on keyboard without expert countersteering |
+| Turbo saloon, all-wheel drive | Strong launch, stable at speed, heavier braking | Traction advantage balanced by mass and cost |
+
+Use original body shapes, badges and fictional crews. Separate appearance from physical tune. Start with paint, compatible wheels, underglow and one fitted aero option per body. Expand only when wheel alignment, clipping, material cost and part compatibility pass inspection. Detailed interiors and interchangeable full body kits are later work.
+
+Performance parts target tyres, brakes, engine, suspension and boost. Begin with two levels per relevant category. Show price, compatibility and trade-offs before purchase. Recompute final stats from base configuration plus installed parts every time. Never multiply previously saved upgraded values.
+
+| Career chapter | Proposed unlock rule | Pacing goal |
+| --- | --- | --- |
+| Quay regular, R01–R04 | R01 completion opens R02 and R03. Earn two qualifying results among R01–R03 to open R04. | Learn the city, afford a useful part, beat the first crew. |
+| Hills challenger, R05–R08 | Win R04. Qualify in two of R05–R07 to open R08. | Try a second car or build up the starter. |
+| Harbour crown, R09–R12 | Win R08. Qualify in two of R09–R11 to open R12. Win R12 for credits and post-career free roam. | Prove mastery without forcing every time trial. |
+
+A qualifying result is a podium in a pack race or a bronze time in a trial. Derive time thresholds from measured laps. A valid finish pays a base amount, a win adds a bonus, and first-clear rewards apply once. Tune the first part to be affordable after one finish. Offer repeat earnings, no premium currency and no required network connection. Test an average performance path, repeated losses, spending everything on cosmetics and the starter-only path.
+
+### Interface, sound and art
+
+- **Front end** — Continue, new career with overwrite confirmation, quick race, settings, credits and exit. Explain locked events on the map. Use a short route flyover or static preview with length, laps, elevation and reward.
+- **Driving** — Keep the road centre clear. Show speed, gear, boost, position, lap or distance, timer, next turn and a rotating minimap with deck-aware route guidance. Provide a fixed-north option and adjustable HUD scale.
+- **Art** — Use warm market lighting against cool harbour blues. Reserve the strongest contrast for turn markers, brake lights and the player's car. Mix reflective asphalt with dry patches, drain covers and road markings. Keep bloom controlled and signage original. Review any Japanese and Chinese text for meaning and placement.
+- **Sound** — Blend licensed or original engine loops by RPM and load, shifts, tyre slip, surface spray, tunnel reverb, opponents and a garage ambience. Separate music, engines, effects and UI volume. Music should duck for important race cues.
+- **Access** — Remappable controls, steering and brake assists, alternate cue shapes, legible text, subtitles for spoken cues, adjustable sound, reduced flashes and reduced camera movement. Validate menu use without a mouse.
+
+### Soundtrack inventory
+
+The player supplied four MP3s in `Music and Audio\` at the project root. Windows reports 192 kbps for all four and about 10 minutes 57 seconds combined. Durations are rounded. Placement and release permissions remain unverified.
+
+| Source file | Duration |
+| --- | ---: |
+| `Tachometer_in_the_Red.mp3` | 2m 28s |
+| `The_Silence_Is_The_Motor.mp3` | 2m 34s |
+| `가속의_법칙.mp3` | 2m 57s |
+| `高速のライト.mp3` | 2m 58s |
+
+In P4, audition the tracks against garage ambience, free driving and an R01 race. Check loudness, transitions and whether engine shifts remain audible. Assign tracks by listening. Use a configurable playlist that avoids immediate repeats. Create original audio or source compatible licensed material only for identified gaps. In P7, verify credits and distribution rights for each track before packaging.
+
+## 4. Technical design
+
+### Project and scene layout
+
+Use a supported Unity LTS editor with URP as the initial rendering choice. Check the exact patch, package compatibility, licence terms and installation requirements in P1. Pin the tested versions. Keep the Unity project under `Game/` so raw asset libraries, tools, exported builds and caches stay outside Unity's import tree.
+
+~~~text
+D:\Project Midnight\
+  Plan.md
+  CODEX.md
+  Game\                       Unity project, created in P1
+    Assets\Midnight\
+      Runtime\                Driving, world, races, AI, garage, career, UI, saves
+      Content\                Tunable definitions, cars, roads, events, prefabs
+      Scenes\                 Bootstrap, frontend, garage, city cells, test tracks
+      Art\  Audio\  UI\       Optimized assets used in play
+      Editor\                 Validators and route authoring tools
+      Tests\                  Edit Mode and Play Mode checks
+    Assets\ThirdParty\        Reviewed imports kept separate with licence notes
+    Packages\                 Package manifest and lockfile
+    ProjectSettings\          Versioned editor and player settings
+  SourceArt\                  Selected original editable sources, outside Assets
+  LocalOnly\                  Downloads, tools, caches, test saves and builds on D:
+~~~
+
+Only the two Markdown files belong to P0. Future directory names are proposals. See [CODEX.md](CODEX.md) for the disk budget and working rules.
+
+- **Bootstrap** owns the local profile, settings, scene transitions, input devices, sound and the current game session. Load it once. Explicitly dispose of race-scoped state on exit.
+- **Test track** isolates handling from city content. **Garage** reuses the same car definition and fitted parts under consistent lighting. **City** starts as one blockout scene and splits into additive cells if profiling justifies it. Keep one persistent player vehicle across city cell borders.
+- **Race overlays** add starting grids, flags, barriers, AI and checkpoint triggers to loaded streets. A race never needs a copy of the entire city. Allow quick race to stage directly at a grid.
+- **Streaming** starts with measured load times. Preload connected roads in front of the player, keep a safety ring for turns, pin collision near all active racers and recovery points, and unload with a delay. Test high-speed reversals and tunnelling into an adjoining cell. If a small city fits comfortably, keep collision resident and stream heavy scenery first.
+
+### What stays adjustable
+
+Use ScriptableObjects or equivalent validated data assets for authored defaults. Copy session state into runtime objects. Use stable text IDs for saves and content references. Keep editor tools away from the runtime build.
+
+| Definition | Designer can change | Validation |
+| --- | --- | --- |
+| Vehicle and assist presets | Mass, torque curve, ratios, braking bias, grip, steer response, boost, camera | Ranges, wheel alignment, turn and stop tests |
+| Part and fitment | Slot, compatible bodies, absolute or relative modifiers, cost, appearance | Conflicts, bounds, preview matches fitted result |
+| Road network and route | Connectivity, legal turns, deck, gates, closures, grids, recovery poses | Direction, legal continuity, collisions and lap count |
+| Event and AI profile | Rules, opponent count, lap count, medals, difficulty and rewards | Grid capacity, reachable targets, ordered thresholds |
+| Career and economy | Dependencies, payouts, car availability, part tiers, first-clear rewards | No cycles, missing IDs or progression dead ends |
+| Presentation and quality | Render scale, shadows, light density, texture sizes, HUD, sound and camera | Valid fallback, readable markers and stable frame time |
+
+**Adjustability test** — A designer must be able to create a new sprint on existing roads, add a compatible part, change the AI level and adjust the payout without editing core C# or duplicating scenes. New mechanics can still require code.
+
+### Offline persistence and future multiplayer
+
+~~~text
+Keyboard / gamepad or AI -> driver commands -> vehicle simulation -> presentation
+Race clock + gate crossings -> race rules -> validated result -> career -> local save
+City road graph -> route definition -> race overlay, AI line, navigation and minimap
+~~~
+
+- Represent a driver by ID and a source of commands. Separate race decisions, simulation and presentation. Keep time, spawning and result ownership behind a local race session. UI observes the session and requests actions.
+- Persist schema version, owned cars, installed parts, wallet, unlocks, best times, last safe garage and settings. Keep per-attempt state transient. On reopening, resume safely in the garage. A shutdown during a race must never grant a result.
+- Commit a completed event and its payout together using a unique attempt ID. Write a temporary file beside the destination, validate it, replace the previous file and retain a known-good backup. Never show a successful purchase if saving failed. Handle damaged saves, full disks, older schemas and removed content IDs explicitly.
+- Offer a local profile with no account, authentication, ads, analytics or online licences required for gameplay. Test the packaged game disconnected, including its first launch. Use a D: test profile during development. Choose an appropriate writable location for other players independently of the developer's paths.
+- Future multiplayer would add a network session, lobby, ownership, input exchange, authoritative race rules, prediction, correction, interpolation, disconnect handling and separate competitive progression. Do not assume identical physics across machines. Before committing to online development, prototype two cars on R01 under latency and packet loss. No networking dependency in offline 1.0.
+
+## 5. Phased production
+
+Complete and review one phase at a time. A gate is a testable exit condition. The minimum useful next step is always the earliest unpassed gate. Keep an honest record of automated checks, manual observations and untested assumptions.
+
+### P0 · Project brief and route plan
+
+- Deliver these two project documents. Record the one-city structure, proposed scope, storage rule, technical boundaries and verification plan.
+- **Gate** — Both files are readable in the workspace, route lengths and links reconcile, and no setup or game code has begun.
+
+### P1 · D-drive preflight and a blank build
+
+1. Check free space, RAM, GPU, editor availability, licence access and the paths for downloads, installers, extraction, caches, build output and logs. Follow the D: protocol before any install. Verify that the toolchain fits by estimating peak space, including rollback and extraction.
+2. Select the editor patch and minimum Windows build modules. Reuse compatible existing tools where possible. Record actual version and package pins. Set up local version control and exclusions before importing large files. No remote publication.
+3. Create the URP project and a minimal boot scene, test menu and empty track. Choose a compatible input solution, test framework and only the packages actually needed. Add a repeatable Windows development build process.
+4. Measure a cold start, editor memory, initial import size, generated files and standalone frame times. Verify the chosen D: paths after the first run.
+
+**Gate** — From a closed editor, reopen, compile, run a smoke test, build and launch a Windows player offline. Confirm the active graphics adapter and D: storage locations. If a required tool cannot respect storage constraints, resolve that blocker before installation.
+
+### P2 · Make one car enjoyable
+
+1. Build a straight, measured braking zone, skidpad, slalom, hairpin, slope, kerb and tunnel on the private test course. Add telemetry, reset and a chase camera.
+2. Implement keyboard and gamepad command sources, a configurable car and automatic gearbox. Tune grip, suspension, acceleration and braking before adding handbrake and optional assists.
+3. Compare one grippy and one more slide-friendly preset with the same car. Capture repeatable runs. Ask the player which feels better before scaling the fleet.
+
+**Gate** — Complete three consecutive laps without physics failures. Brake, reverse, recover a slide, reset upright and drive through the tunnel with an unobstructed view. Run matched scripted straight-line tests at 30, 60 and 120 render caps where available. Investigate differences above 5%. Record unsupported hardware tests as pending.
+
+### P3 · First fair race on shared streets
+
+1. Block out G–D–E–H–G. Build the first reusable road pieces and junctions, then drive every connection both ways. Create R01 with an ordered route, grid and race overlay.
+2. Implement one AI rival, countdown, checkpoint validation, standings, finish times, restart, pause, recovery and return to free roam. Include developer views for racing line and next valid gate.
+3. Test deliberate missed gates, reverse crossings, repeated finish crossings, resets near the line, delayed starts and aborts. Fix geometry before adding art.
+
+**Gate** — Finish a legal two-lap R01 against one AI, fail to gain progress by cutting the course, restart five times and leave the streets clear after exit. The rival completes ten consecutive clean test runs without permanent stalls.
+
+### P4 · Small playable release for feedback
+
+1. Add E–F and F–I to create R02. Reuse G–H and H–E in the opposite direction. Include map selection, a garage entrance and navigation back home.
+2. Field three opponents, add a results screen, one tyre upgrade, a paint option, local saving, a personal best and an event unlock. Include retry, device prompts, sound and minimal settings.
+3. Finish **one** representative waterfront block with modular buildings, signs, wet asphalt, believable night lighting and a tested audio mix. Profile its cost while racing.
+4. Package a build for a fresh local profile. Walk through first launch, R01, purchase, R02, exit, relaunch and save recovery while offline.
+
+**Gate** — A player can understand the route, finish both formats, see the same changed car after relaunch and receive exactly one payout per completed attempt. Record feedback on handling, clarity, mood and performance. Revisit weak areas before duplicating the art.
+
+### P5 · Full road network and event tools
+
+1. Complete the remaining eight major links, including both separated decks, in simple geometry. Establish the legal turn matrix, overview map, navigation, level-aware recovery and road seam checks.
+2. Generate and inspect all twelve proposed routes. Add solo timing, splits and medals. Tune AI passing, cornering, blocked-car recovery and difficulty with the full pack.
+3. Test the fastest vehicle envelope, all grids and likely streaming boundaries. Adopt additive loading where measurements demand it. Time the longest lap before committing to the finale.
+4. Drive R06 and R10 first when testing overlapping roads. Check that navigation cannot direct players from the middle of the tunnel onto the surface.
+
+**Gate** — All routes are physically driveable and validated. Every pack event runs with its planned opponents, and every trial records a valid time. No false gates across decks, missing road collision, inescapable barriers or unrecoverable AI stalls. Revise the event book to match the measured streets.
+
+### P6 · Cars, progression and replay value
+
+1. Build a shared car rig specification for scale, axle positions, suspension travel, steering pivots, light sockets, exhaust, camera anchors and part slots. Produce the other two fictional car archetypes against it.
+2. Expand compatible appearance and performance parts. Implement compare, preview, purchase, equip, revert, persistence and clear errors for incompatible or unaffordable choices.
+3. Implement the three chapter rules, crew identities, introduction and ending, clear rewards, repeat payouts, quick race and garage collection. Keep quick race separate from career currency.
+4. Run progression simulations and save migration tests. Tune prices and medals from human sessions, with no required grinding to recover from a poor purchase.
+
+**Gate** — Finish a fresh career using the starter. Validate alternate unlock paths, a second owned car, replay after the finale, a failed save during purchase and an old profile. No duplicate unlocks, lost ownership or negative balance.
+
+### P7 · City finish, interface and sound
+
+1. Build from the P4 art sample district by district. Start with visibility and silhouette, then facades, road detail, signs, lighting, props, weather accents, sound zones and distant scenery. Recheck collision and frame cost after each area.
+2. Complete map filters, race previews, results, graphics presets, controls, accessibility, onboarding and credits. Polish engine response, transitions and crew presentation. Keep cinematic sequences skippable.
+3. Run the complete route set at speed on low and high presets. Test night readability, moving shadows, tunnel exposure, camera clipping, sign legibility and engine mix. Audit all art, fonts, code, music and audio licences.
+
+**Gate** — Each area can be recognised from road level. No critical directions depend on colour alone. All required menus work with the target devices. Every distributed asset has documented rights and attribution. No unfinished substitutes in release-critical views.
+
+### P8 · Optimisation, release candidate and handover
+
+1. Freeze content, fix defects by severity and profile the worst routes. Run the matrix below in a standalone build with a fresh profile and an upgraded one. Test a longer session and repeated event changes.
+2. Build a versioned Windows x64 package. Include the entire player output, controls, credits, version, known issues and save guidance. Exclude editor files, source, private test profiles and unused assets.
+3. Extract the package to a clean D: folder away from the source and launch without Unity or a network connection. Verify the archive, record its checksum and retain the previous working build within budget.
+4. Prepare optional itch.io page material. Public uploading and release require a separate instruction. Record remaining issues and future options.
+
+**Gate** — A clean offline player can start, complete and replay the career. No known blocking crashes, data loss, broken races, unusable controls or progression dead ends. Confirm the tested performance envelope and actual device coverage before claiming release readiness.
+
+### After 1.0
+
+Prioritise feedback and bug fixes. Decide separately whether to add drift events, traffic, extra car parts or multiplayer. A two-player networking experiment may reuse the car and circuit, but its results determine whether production networking is feasible. Keep offline saves playable even if an online service never launches.
+
+## 6. Performance, tests and decisions
+
+### First performance budget
+
+The development machine reports an i5-12500H, RTX 3050 Laptop GPU with 4 GiB reported video memory and integrated Intel graphics. The process reported about 7.6 GiB of available memory capacity. Confirm actual installed RAM and standalone GPU selection in P1. These observations are provisional and do not establish minimum system requirements.
+
+- **Target to test** — 1080p at 60 fps on the dedicated GPU, about 16.7 ms per frame. Also test a 720p or 900p low preset at 30 fps, about 33.3 ms. Evaluate standalone builds, recording median, 95th and 99th percentile frame times, worst stalls and peak memory. Never advertise unmeasured results.
+- **Cost controls** — Use modular pieces, shared materials, texture atlases, LODs, instancing and bounded shadow distance. Start with emissive windows, local reflection probes, a limited number of real lights and selective baked lighting. Test a small bake before committing disk space to city-wide lighting.
+- **Profile in context** — Benchmark a full starting grid, wet market at night, high-speed tunnel exit, overhead crossing, finish line and garage. Capture CPU, GPU, memory and loading separately. Eliminate repeated spikes and physics stalls before adding detail.
+- **Scale down first** — Reduce reflections, shadow quality, decorative density and distant detail. Retain collision, handling, course clarity and save reliability across quality levels.
+
+### Repeatable verification matrix
+
+| Area | Automated or repeatable check | Human acceptance |
+| --- | --- | --- |
+| Data and routes | Unique IDs, directed links, valid turns, connected grids, deck IDs, closure and recovery checks | Follow the route without knowing the layout |
+| Vehicle | Fixed input runs, braking and acceleration deltas, respawn stability | Keyboard and gamepad feel predictable on hairpins and kerbs |
+| Race rules | Wrong direction, cut, skipped gate, high speed, ties, lap wrap, pause, DNF and restart | Position and finishing order feel fair |
+| AI | Multiple seeds per route, completion rate, stuck duration and recovery count | Overtakes leave room, no obvious teleporting or impossible speed |
+| Career | First win, repeats, unlock paths, duplicate result, failed purchase and missing part IDs | Visible trade-offs and a useful starter car |
+| Saves | Fresh, older version, interrupted write, corrupt primary, backup restore and simulated failed writes | Clear recovery choices without silent deletion |
+| Stability | At least a 30-minute mixed drive and 20 event changes, with memory and frame-time traces | No growing stutter, leaked HUD, duplicate audio or leftover barriers |
+| Distribution | Clean extraction, no project-path dependency, first boot offline, quit and relaunch | Another player can start from included instructions |
+
+Use test doubles or a disposable test profile to simulate disk failure. Never fill a real drive for a test. Track actual measurements, repro steps, build ID, device and settings. Mark skipped checks explicitly.
+
+### What to cut if the project grows too large
+
+| Warning sign | First response |
+| --- | --- |
+| The car feels inconsistent | Stay in P2. Shorten iteration time using the test track and preset comparisons. |
+| Building a second block takes too long | Reuse modular facades, reduce street dressing and shorten links before growing the map. |
+| Routes feel repetitive | Change direction, braking sequence, elevation or route choice. Retire weak events. |
+| Frame stalls or low memory | Profile the worst grid, reduce decorative content, limit active cells and remeasure. |
+| Storage falls below budget | Pause large imports and builds. Account for downloads, generated files and rollback before continuing. |
+| Cars and parts dominate production | Reduce body kits and bespoke interiors first. Preserve distinct handling and visible upgrades. |
+| Full target exceeds available time | Propose a smaller complete release with six events and two cars. Rework progression and retest the finale before adopting that change. |
+
+Do not trade away offline play, a coherent city, enjoyable driving, reliable saves or a finishable career. Estimate remaining effort after P4 using measured time per validated road kilometre, polished block, vehicle and event. Avoid a calendar promise before those costs are known.
+
+## 7. Phase ledger
+
+| Phase | State | Evidence or next decision |
+| --- | --- | --- |
+| P0 · Planning | Complete | Plan.md and CODEX.md. Checked all 12 route sequences, lengths and shared-road totals against the sketch. Physical driving tests start in later phases. |
+| P1 · Setup | Next, unstarted | Verify D: preflight and toolchain, then blank offline build. |
+| P2 · Handling | Pending | Select preferred feel after comparing two tunes. |
+| P3 · First race | Pending | R01 legal and illegal routes, AI and restart tests. |
+| P4 · Vertical slice | Pending | Review a playable offline loop and measure production cost. |
+| P5 · Road network | Pending | Validate complete route set and map. |
+| P6 · Career | Pending | Starter-to-finale playthrough and save tests. |
+| P7 · Presentation | Pending | Readability, sound, input and asset review. |
+| P8 · Release | Pending | Verify clean offline distribution and record limitations. |
+
+**Next work when development begins** — P1 storage and toolchain preflight. Resolve any D: constraint before acquiring tools. Do not start city art, networking or a fleet of cars during setup.
+
