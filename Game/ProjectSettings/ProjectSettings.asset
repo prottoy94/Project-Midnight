@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 28
+  productGUID: 3433718ba15f4accb01ccb8a2ca5a42a
+  companyName: Midnight
+  productName: Project Midnight
+  bundleVersion: 0.1.0
+  defaultScreenWidth: 1280
+  defaultScreenHeight: 720
+  defaultIsNativeResolution: 0
+  fullscreenMode: 3
+  resizableWindow: 1
+  runInBackground: 1
+  m_ActiveColorSpace: 1
+  activeInputHandler: 1
+  applicationIdentifier:
+    Standalone: com.midnight.projectmidnight
+  scriptingBackend:
+    Standalone: 0

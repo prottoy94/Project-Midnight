@@ -1,0 +1,163 @@
+# Run in a fresh PowerShell process. Only child processes inherit these cache paths.
+[CmdletBinding()]
+param(
+    [ValidateSet('Check','Prepare','Test','Build','Smoke','Verify','Handling','Handling','Open')]
+    [string]$Action = 'Check',
+    [string]$Editor,
+    [string]$Player
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+if ($root -notlike 'D:\*') { throw 'Use the D: project checkout.' }
+$game = Join-Path $root Game
+$local = Join-Path $root LocalOnly
+$version = '6000.3.30f1'
+if (!$Editor) { $Editor = "$local\Tools\Unity\$version\Editor\Unity.exe" }
+
+function Assert-ProjectSources {
+    $pin = Get-Content "$game\ProjectSettings\ProjectVersion.txt" -First 1
+    if ($pin -ne "m_EditorVersion: $version") { throw "Wrong editor pin: $pin" }
+    $packages = (Get-Content "$game\Packages\manifest.json" -Raw | ConvertFrom-Json).dependencies
+    foreach ($package in 'com.unity.inputsystem','com.unity.render-pipelines.universal','com.unity.test-framework') {
+        if ($packages.$package -notmatch '^\d+\.\d+\.\d+$') { throw "Check $package" }
+    }
+    $seen = @{}
+    foreach ($asset in Get-ChildItem "$game\Assets" -Recurse -Force) {
+        if ($asset.Name.StartsWith('.') -or $asset.Name.EndsWith('.meta')) { continue }
+        $meta = Get-Content -LiteralPath ($asset.FullName + '.meta') -Raw
+        if ($meta -notmatch '(?m)^guid: ([0-9a-f]{32})\s*$') { throw "Missing GUID: $asset" }
+        $guid = $Matches[1]
+        if ($seen.ContainsKey($guid)) { throw "Duplicate GUID: $guid" }
+        $seen[$guid] = $asset.FullName
+        if ($asset.Extension -eq '.asmdef') { Get-Content $asset.FullName -Raw | ConvertFrom-Json | Out-Null }
+    }
+    if ($seen.Count -lt 11) { throw 'Missing project sources.' }
+    Write-Host "Source preflight passed for $($seen.Count) assets. Unity has not run in this step."
+}
+
+function Invoke-CheckedProcess([string]$Exe, [string[]]$Arguments, [string]$Log, [string]$Marker, [int]$Seconds) {
+    $argLine = ($Arguments | ForEach-Object { '"' + $_ + '"' }) -join ' '
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $proc = Start-Process -FilePath $Exe -ArgumentList $argLine -WorkingDirectory $root -PassThru -WindowStyle Hidden
+    $peak = 0L
+    while (!$proc.WaitForExit(500)) {
+        if ($watch.Elapsed.TotalSeconds -gt $Seconds) {
+            throw "Timed out. Check PID $($proc.Id) and $Log before retrying."
+        }
+        $proc.Refresh()
+        if (!$proc.HasExited) { $peak = [Math]::Max($peak,[long]$proc.PeakWorkingSet64) }
+    }
+    $elapsed = [Math]::Round($watch.Elapsed.TotalSeconds,2)
+    "$Log elapsedSeconds=$elapsed peakWorkingSetMiB=$([math]::Round($peak/1MB)) exit=$($proc.ExitCode)" |
+        Tee-Object -FilePath "$qa\metrics.txt" -Append | Out-Host
+    if ($proc.ExitCode -ne 0 -or !(Test-Path $Log)) { throw "Failed, check $Log" }
+    if ($Marker -and !(Select-String -LiteralPath $Log -SimpleMatch $Marker -Quiet)) { throw "Missing $Marker in $Log" }
+    if (Select-String -LiteralPath $Log -Pattern 'error CS\d{4}|Shader error in|Unhandled Exception|MIDNIGHT SMOKE FAILED' -Quiet) {
+        throw "Compilation or runtime errors in $Log"
+    }
+}
+
+function Invoke-EditorStage([string]$Name,[string[]]$Flags,[string]$Marker) {
+    $log = "$qa\$Name.log"
+    $argsForUnity = @('-batchmode','-projectPath',$game,'-buildTarget','StandaloneWindows64',
+        '-logFile',$log,'-upmLogFile',"$qa\$Name-upm.log") + $Flags
+    Invoke-CheckedProcess $Editor $argsForUnity $log $Marker 1800
+}
+
+Assert-ProjectSources
+$free = (Get-PSDrive D).Free
+Write-Host "D: $([math]::Round($free/1GB,2)) GiB free. Editor found: $(Test-Path -LiteralPath $Editor)"
+if ($Action -eq 'Check') { return }
+if ($free -lt 20GB) { throw 'Recheck D: peak usage and the 15 GiB reserve.' }
+if ($Action -ne 'Smoke') {
+    if ($Editor -notlike 'D:\*' -or !(Test-Path -LiteralPath $Editor -PathType Leaf)) {
+        throw "Unity editor required on D: at $Editor or supply -Editor."
+    }
+    if ((Get-Item -LiteralPath $Editor).VersionInfo.ProductVersion -notlike "$version*") {
+        throw "Use the pinned Unity Editor $version"
+    }
+    if (Test-Path "$game\Temp\UnityLockfile") { throw 'Close the Unity project before command-line runs.' }
+}
+$qa = "$local\QA\$(Get-Date -Format yyyyMMdd-HHmmss-fff)"
+$paths = @{
+    TEMP = "$local\Temp"
+    TMP = "$local\Temp"
+    UPM_CACHE_ROOT = "$local\Cache\UPM"
+    ASSETSTORE_CACHE_PATH = "$local\Cache\AssetStore"
+    BEE_CACHE_DIRECTORY = "$local\Cache\Bee"
+}
+$previous = @{}
+New-Item -ItemType Directory -Path $qa | Out-Null
+try {
+    foreach ($key in $paths.Keys) {
+        $previous[$key] = [Environment]::GetEnvironmentVariable($key,'Process')
+        New-Item -ItemType Directory -Force -Path $paths[$key] | Out-Null
+        [Environment]::SetEnvironmentVariable($key,$paths[$key],'Process')
+    }
+    $paths | ConvertTo-Json | Set-Content "$qa\paths.json"
+    if ($Action -eq 'Open') {
+        Start-Process -FilePath $Editor -ArgumentList ('-projectPath "' + $game + '" -logFile "' + $qa + '\Editor.log" -upmLogFile "' + $qa + '\UPM.log"')
+        return
+    }
+    if ($Action -in 'Prepare','Verify','Handling') {
+        Invoke-EditorStage Prepare @('-executeMethod','Midnight.Editor.PhaseOneBuild.Prepare','-quit') 'MIDNIGHT PREPARE PASS'
+        foreach ($item in 'Packages\packages-lock.json','Assets\Midnight\Scenes\Bootstrap.unity','Assets\Midnight\Scenes\TestTrack.unity','Assets\Midnight\Content\MidnightURP.asset') {
+            if (!(Test-Path "$game\$item")) { throw "Setup did not produce $item" }
+        }
+        $bytes = (Get-ChildItem "$game\Library" -Recurse -File | Measure-Object Length -Sum).Sum
+        "LibraryBytes=$bytes" | Add-Content "$qa\metrics.txt"
+    }
+    if ($Action -in 'Test','Verify','Handling') {
+        $xml = "$qa\results.xml"
+        Invoke-EditorStage Test @('-runTests','-testPlatform','EditMode','-assemblyNames','Midnight.Tests','-testResults',$xml) ''
+        $tests = ([xml](Get-Content $xml -Raw)).'test-run'
+        if ($tests.result -ne 'Passed' -or [int]$tests.passed -lt 6 -or [int]$tests.failed -ne 0) { throw "Check $xml" }
+    }
+    if ($Action -in 'Build','Verify','Handling') {
+        Invoke-EditorStage Build @('-executeMethod','Midnight.Editor.PhaseOneBuild.Build','-quit') 'MIDNIGHT BUILD PASS'
+        $line = (Select-String "$qa\Build.log" -Pattern 'MIDNIGHT BUILD PASS (.+?\.exe)' | Select-Object -Last 1)
+        $Player = $line.Matches[0].Groups[1].Value.Replace('/','\')
+        Write-Host "Windows development build: $Player"
+    }
+    if ($Action -in 'Smoke','Verify','Handling') {
+        if (!$Player -or !(Test-Path -LiteralPath $Player -PathType Leaf)) { throw 'Specify -Player with the built Midnight.exe.' }
+        $Player = (Resolve-Path -LiteralPath $Player).Path
+        if ($Player -notlike "$local\Builds\P1-*\Midnight.exe") { throw 'Expected a local Phase 1 build.' }
+        $log = "$qa\Player.log"
+        Invoke-CheckedProcess $Player @('-midnightSmoke','-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$log) $log 'MIDNIGHT SMOKE PASS' 120
+        if (!(Select-String -LiteralPath $log -SimpleMatch 'MIDNIGHT frames=180' -Quiet)) { throw 'No frame timings' }
+        Select-String -LiteralPath $log -SimpleMatch 'MIDNIGHT ' | ForEach-Object { $_.Line }
+    }
+    if ($Action -eq 'Handling') {
+        $runs = foreach ($cap in 30,60,120) {
+            $log = "$qa\Trial-$cap.log"
+            Invoke-CheckedProcess $Player @('-midnightTrial',"$cap",'-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$log) $log "MIDNIGHT TRIAL cap=$cap " 150
+            $record = Select-String -LiteralPath $log -Pattern "MIDNIGHT TRIAL cap=$cap seconds=([\d.]+) metres=([\d.]+) fps=([\d.]+)" | Select-Object -Last 1
+            if (!$record) { throw "Missing trial results in $log" }
+            $values = $record.Matches[0].Groups
+            [pscustomobject]@{
+                Cap = $cap
+                Seconds = [double]$values[1].Value
+                Metres = [double]$values[2].Value
+                ObservedFPS = [double]$values[3].Value
+            }
+        }
+        $runs | Export-Csv -NoTypeInformation -Path "$qa\Handling.csv"
+        $runs | Format-Table | Out-Host
+        foreach ($metric in 'Seconds','Metres') {
+            $stats = $runs | Measure-Object -Property $metric -Minimum -Maximum
+            if ($stats.Minimum -le 0 -or $stats.Maximum / $stats.Minimum -gt 1.05) {
+                throw "Investigate $metric in $qa\Handling.csv"
+            }
+        }
+        foreach ($run in $runs) {
+            if ([Math]::Abs($run.ObservedFPS/$run.Cap-1) -gt .1) {
+                throw "Frame target not sustained. Review $qa\Handling.csv before accepting this trial."
+            }
+        }
+    }
+    Write-Host "Completed $Action. Evidence in $qa"
+}
+finally {
+    foreach ($key in $previous.Keys) { [Environment]::SetEnvironmentVariable($key,$previous[$key],'Process') }
+}

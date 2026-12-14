@@ -1,0 +1,6 @@
+{
+  "name": "Midnight.Tests",
+  "references": ["Midnight.Runtime","Unity.RenderPipelines.Universal.Runtime","Unity.RenderPipelines.Core.Runtime"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}

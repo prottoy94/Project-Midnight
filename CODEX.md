@@ -4,7 +4,9 @@ Read this file and the [phase ledger in Plan.md](Plan.md#7-phase-ledger) before 
 
 **Project root** — `D:\Project Midnight`
 
-**Storage rule** — All project downloads, new tools, installations, assets, working files, caches and outputs belong on D:. Treat C: as unavailable.
+**Budget rule** — $0 across all phases. Use only free tools, plugins, assets, audio and services. Verify licence eligibility, attribution and distribution terms before adoption. Exclude paid upgrades, trials that expire, and services that can charge for overages. If a free option falls short, seek a free alternative or build the feature locally.
+
+**Storage rule** — All project downloads, new tools, installations, assets, working files, configurable caches and outputs belong on D:. On 14 December 2026 the user allowed only small incidental system records such as licences, settings and logs on C:. No installers, new apps, SDKs, asset packs, large logs or staging there.
 
 **Delivery rule** — Work phase by phase. Planning does not authorize installation, coding, project generation or publishing.
 
@@ -18,11 +20,11 @@ Read this file and the [phase ledger in Plan.md](Plan.md#7-phase-ledger) before 
 4. Separate agreed requirements, proposed defaults and measurements. Windows, URP, controls, car counts, routes and performance figures remain planning choices until confirmed or tested.
 5. At a phase boundary, report what changed, how to run it, what passed, what could not be tested, storage remaining and the next decision. Stop at the requested boundary unless the user has asked to continue across phases.
 6. Never present a design, code review, editor run or scripted simulation as proof that a packaged game works. Mark missing manual tests as pending. Use actual play feedback for handling, difficulty and readability.
-7. Keep the work local. Do not publish builds, push to a remote, buy tools or upload assets without the user's direction. Never commit secrets, account data, personal saves or editor credentials.
+7. Keep the work local. Do not publish builds, push to a remote or upload assets without the user's direction. Never commit secrets, account data, personal saves or editor credentials.
 
 ## 2. D: storage protocol
 
-At planning time D: had approximately **98.5 GiB free**. Space changes, so measure it again before each substantial operation. No tool locations or caches have been configured by writing these documents. An editor was not found in the initial common-path checks. Verify existing installations in P1 before considering a download.
+At planning time D: had approximately **98.5 GiB free**. Measure it again before each substantial operation. Use `Tools\Phase1.ps1` for project launches so its child processes inherit D: working paths. It does not redirect independent Hub launches, Windows-managed package installations or all driver caches. Keep GI baking off until the editor's GI cache is confirmed on D:.
 
 ### Directory conventions
 
@@ -121,4 +123,4 @@ Known issues and recovery point
 Next step or player decision
 ~~~
 
-**For the next session** — Check the ledger first. If P1 is requested, begin with read-only storage and toolchain discovery. The existence of this file does not authorize setup or any later phase.
+**For the next session** — Continue from the P1 evidence in Plan.md. Check the existing installers and installed editor before downloading anything again. The user confirmed Unity Personal eligibility. Leave account sign-in and licence acceptance to the user. Only mark P1 complete after successful Unity and offline player checks.

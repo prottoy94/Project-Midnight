@@ -1,6 +1,6 @@
 # Project Midnight | Game and production plan
 
-**Phase 0 · Planning** | 14 December 2026 | Working title | [Development instructions](CODEX.md)
+**Phase 1 · Setup in progress** | 14 December 2026 | Working title | [Development instructions](CODEX.md)
 
 [City sketch](#city-sketch) · [Race routes](#proposed-event-book) · [Gameplay](#3-how-the-game-plays) · [Technical design](#4-technical-design) · [Phases](#5-phased-production) · [Tests](#repeatable-verification-matrix) · [Progress](#7-phase-ledger)
 
@@ -13,12 +13,13 @@ Build an offline Unity racing game in one connected, fictional harbour city. The
 | Status | Direction |
 | --- | --- |
 | Agreed | Unity and C#, offline first, one city with many routes, adjustable systems, phased development. Keep future multiplayer possible. |
+| Agreed | **$0 project budget.** Use only free tools and services, original work, or assets licensed for the intended use at no cost. This applies through development, testing and distribution. |
 | Agreed | Early-2000s underground car culture with modern presentation. Blend Tokyo's layered roads and Hong Kong's harbour, steep hills and dense skyline. |
-| Agreed | Work in `D:\Project Midnight`. Keep all new downloads, tools, project data, caches and builds on D:. Treat C: as unavailable. |
+| Agreed | Work in `D:\Project Midnight`. Keep downloads, new tools, project data, configurable caches and builds on D:. The only C: exception is small incidental system records such as licence data, preferences and logs. |
 | Proposed for the first release | Windows x64, keyboard and gamepad, third-person chase camera, free roam, night setting, simcade handling, three fictional cars, three race formats and a short career. |
 | Open | Final game and city names, preferred handling, amount of story, final art direction, hardware targets, release channel and final content counts. |
 
-All numbers below are design targets for testing. Change them when driving tests, storage or player preferences justify it. **The project is still in planning.** No editor version, assets, repository or implementation have been selected or installed as part of this phase.
+Gameplay numbers below are design targets for testing. Change them when driving tests, storage or player preferences justify it. The [phase ledger](#7-phase-ledger) distinguishes proposed work from verified results.
 
 ### What the player should feel
 
@@ -256,6 +257,8 @@ Complete and review one phase at a time. A gate is a testable exit condition. Th
 
 ### P1 · D-drive preflight and a blank build
 
+Verify eligibility for Unity Personal and confirm that every required build and export step is available at no cost. Prefer built-in features and free local tools. Replace paid dependencies with free alternatives or original implementations. Flag any conflict with the agreed game scope before changing it.
+
 1. Check free space, RAM, GPU, editor availability, licence access and the paths for downloads, installers, extraction, caches, build output and logs. Follow the D: protocol before any install. Verify that the toolchain fits by estimating peak space, including rollback and extraction.
 2. Select the editor patch and minimum Windows build modules. Reuse compatible existing tools where possible. Record actual version and package pins. Set up local version control and exclusions before importing large files. No remote publication.
 3. Create the URP project and a minimal boot scene, test menu and empty track. Choose a compatible input solution, test framework and only the packages actually needed. Add a repeatable Windows development build process.
@@ -372,8 +375,8 @@ Do not trade away offline play, a coherent city, enjoyable driving, reliable sav
 | Phase | State | Evidence or next decision |
 | --- | --- | --- |
 | P0 · Planning | Complete | Plan.md and CODEX.md. Checked all 12 route sequences, lengths and shared-road totals against the sketch. Physical driving tests start in later phases. |
-| P1 · Setup | Next, unstarted | Verify D: preflight and toolchain, then blank offline build. |
-| P2 · Handling | Pending | Select preferred feel after comparing two tunes. |
+| P1 · Setup | Verification pending | Hub and Unity 6000.3.30f1 installed on D:. User confirmed Personal activation. Unity import, tests, Windows build and disconnected launch pending. |
+| P2 · Handling | Prototype source | Run the handling suite and compare both settings on the proving ground. No playtest or benchmark result yet. |
 | P3 · First race | Pending | R01 legal and illegal routes, AI and restart tests. |
 | P4 · Vertical slice | Pending | Review a playable offline loop and measure production cost. |
 | P5 · Road network | Pending | Validate complete route set and map. |
@@ -381,5 +384,38 @@ Do not trade away offline play, a coherent city, enjoyable driving, reliable sav
 | P7 · Presentation | Pending | Readability, sound, input and asset review. |
 | P8 · Release | Pending | Verify clean offline distribution and record limitations. |
 
-**Next work when development begins** — P1 storage and toolchain preflight. Resolve any D: constraint before acquiring tools. Do not start city art, networking or a fleet of cars during setup.
+### P1 work log · 14 December 2026
+
+- **Preflight** — D: started at 98.45 GiB free. The official editor release metadata lists a 4,207,776,656-byte download and 8,409,078,187 bytes installed. Even allowing a second download copy, extraction, the proposed cache budget and 15 GiB reserve, the setup fits on D:. C: started near 3.26 GiB free.
+- **Hardware** — i5-12500H, RTX 3050 Laptop GPU and Intel UHD detected. The .NET process reports a 7.63 GiB memory budget. Installed RAM and actual GPU used by Unity still need confirmation.
+- **Toolchain** — User confirmed Personal eligibility. Selected [Unity 6.3 LTS](https://unity.com/releases/unity-6/support) patch `6000.3.30f1`, revision `2fdaaa454674`, Windows x64 Mono development player. No IL2CPP or additional platform modules. [Unity Personal activates through Hub](https://docs.unity.com/en-us/engine/6000.3/manual/get-started/install-and-upgrade/licenses-and-activation/license-activation-methods).
+- **Source** — Reused the existing local Git checkout. Added root exclusions and `Game` project sources with stable Unity metadata. Requested URP 17.3.0, Input System 1.17.0 and Test Framework 1.4.6. The lockfile and generated scene assets must come from a successful Unity import and preparation run. Review and keep those files after generation.
+- **Setup scene** — The preparation command creates a URP renderer, materials, Bootstrap and TestTrack scenes. Both use a 200 m straight with cyan and pink edge markers. Enter, gamepad south or the button switches views. Escape or gamepad east returns, then exits. No driving systems in P1.
+- **Checked outside Unity** — Source preflight passed, 11 unique asset and folder GUIDs, valid JSON, Roslyn syntax parse of three C# files, ignore rules, invalid editor and player rejection, D: temporary and cache environment restoration. None of these exercises Unity APIs.
+- **Downloads** — Verified Unity Technologies SF Authenticode signatures on both installers in `LocalOnly\Downloads`. Hub 3.22.6 SHA-256 is `2BD8B7086C0BC986F033A31B55BC5D1F5452D10CAB66B5F41C98AB5D84CABFA2`. The editor matched Unity's release metadata including the MD5 digest `1dbe3b1a29edc96eb4433c9eee7a9889`. Removed temporary segments and duplicate downloads. Approximately 90.26 GiB free on D: after cleanup.
+- **Blocked** — Windows returned “Illegal System DLL Relocation” on both installer launches from the agent environment. No installation or activation verified. The local setup launcher's menu and exit path passed. Its interactive installation paths remain untested. No package resolution, Unity compilation, player, benchmark or offline test result yet.
+
+### P2 handling prototype · 14 December 2026
+
+- The project targets the installed editor’s bundled Input System 1.20.1, Test Framework 1.6.0 and URP 17.3.0. Enable the built-in vehicles module for WheelCollider. The P1 smoke route remains separate from interactive driving.
+- With the project closed, run `.\Tools\Phase1.ps1 Handling` from the repository root in PowerShell. This performs the P1 prepare, tests, Windows build and smoke steps before the P2 trials. The build still uses the P1 folder prefix. Review the newest LocalOnly QA logs and Handling.csv for zero-to-100 km/h seconds, braking metres and observed fps. Investigate differences over 5%. Caps missed by over 10% remain unverified. Do a separate disconnected launch.
+- Launch the resulting Midnight.exe. Enter or gamepad south starts driving. WASD or arrows steer and use the pedals. On a gamepad use left stick and triggers. Hold brake at rest for reverse. Space or south applies the handbrake. R or north resets. Tab or west switches Grip and Slide and resets. Escape or east returns to the menu.
+- Drive clockwise between the coloured stripes. Start on the west straight, turn right at the north end, pass through the eastern tunnel, then turn right again. For the auxiliary apron leave through the blue line gap after the tunnel. Turn left for the skidpad, then north for the ramp and kerb or south for the slalom.
+- For both presets complete three consecutive laps, check reverse, trigger a controlled slide, recover, check camera clearance in the tunnel and verify upright reset. Record best times, steering feedback, actual gamepad coverage and outstanding faults. Keep P2 open until these results are available.
+
+### Reproduce P1
+
+Open [Setup-Phase1.cmd](Setup-Phase1.cmd) from Explorer in the project root. Select 1 for Hub, 2 for Editor, then 3 for Hub sign-in and Personal activation. Skip steps already completed. Verify each destination shown by the launcher before accepting the installer. Cancel if the installer requires C: for tools. The launcher requests `LocalOnly\Tools\Unity Hub` and `LocalOnly\Tools\Unity\6000.3.30f1`. Skip optional modules, sample projects and automatic editor downloads. If needed, locate the installed Unity.exe in Hub. Use `LocalOnly\Downloads` for Hub downloads and `LocalOnly\Tools\Unity` for editor installations. Check those preferences before subsequent downloads.
+
+After installation and activation, close the project before running batch commands. Use a fresh PowerShell window from the project root.
+
+~~~powershell
+.\Tools\Phase1.ps1 Check
+.\Tools\Phase1.ps1 Verify
+.\Tools\Phase1.ps1 Open
+~~~
+
+The default editor path is `D:\Project Midnight\LocalOnly\Tools\Unity\6000.3.30f1\Editor\Unity.exe`. Pass `-Editor` with a verified D: path if different. Check runs source checks only. Verify launches separate editor processes to prepare, reopen and run six Edit Mode cases, then build. It launches the new player for a 180-frame smoke test. Open is for manual inspection. Individual stages are available as Prepare, Test, Build and Smoke. Smoke requires `-Player` with the full path to the generated Midnight.exe.
+
+Collect logs, XML, timings and path records in `LocalOnly\QA` and builds in `LocalOnly\Builds`. TEMP, TMP, UPM, Asset Store and Bee are scoped to the runner's child processes. Verify actual disk use and configure GI cache before any light bake. Review active GPU, memory, Library size, frame times and visible scene output. For final P1 acceptance, launch the player from the full build folder while disconnected, open the track, return and quit. The smoke test does not change network settings or prove disconnection.
 
