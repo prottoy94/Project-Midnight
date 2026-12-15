@@ -123,4 +123,4 @@ Known issues and recovery point
 Next step or player decision
 ~~~
 
-**For the next session** — Continue from the P1 evidence in Plan.md. Check the existing installers and installed editor before downloading anything again. The user confirmed Unity Personal eligibility. Leave account sign-in and licence acceptance to the user. Only mark P1 complete after successful Unity and offline player checks.
+**For the next session** — Read the Windows checks in Plan.md. Use the installed Unity 6000.3.30f1 on D:. The local P4 preview runs from the extracted Project Midnight directory under LocalOnly/Builds. See Tools/HowToPlay.txt. Keep the human handling, gamepad, disconnected playthrough and sound review open. Gather feedback before P5. Use development builds for automated tests and the Preview action for local feedback packages.

@@ -7,7 +7,6 @@ using UnityEngine.SceneManagement;
 
 namespace Midnight
 {
-    // Temporary navigation for the setup build. No car or race dependencies.
     public sealed class PhaseOne : MonoBehaviour
     {
         public const string Boot = "Bootstrap";
@@ -16,7 +15,7 @@ namespace Midnight
         readonly float[] frameTimes = new float[Samples];
         bool atTrack, smoke, switching, failed, trial;
         int count, startFrame;
-        static bool returned;
+        static bool returned, enterQuay;
         GUIStyle title, detail, action;
 
         void Awake()
@@ -27,7 +26,12 @@ namespace Midnight
             trial = HandlingLab.TrialCap() != 0;
             if (!smoke)
             {
-                if (atTrack) gameObject.AddComponent<HandlingLab>();
+                if (atTrack)
+                {
+                    if (!trial && (enterQuay || QuayRace.Check || QuayRace.Journey)) gameObject.AddComponent<QuayRace>();
+                    else gameObject.AddComponent<HandlingLab>();
+                    enterQuay=false;
+                }
                 return;
             }
             Application.logMessageReceived += OnLog;
@@ -55,7 +59,7 @@ namespace Midnight
             if (switching) return;
             if (smoke) { SmokeStep(); return; }
 
-            if (trial)
+            if (trial || QuayRace.Check || QuayRace.Journey)
             {
                 if (!atTrack) Switch();
                 return;
@@ -70,8 +74,17 @@ namespace Midnight
                 if (back) Switch();
                 return;
             }
-            if (back || keys?.enterKey.wasPressedThisFrame == true ||
-                pad?.buttonSouth.wasPressedThisFrame == true) Switch();
+            if (keys?.hKey.wasPressedThisFrame == true || pad?.buttonWest.wasPressedThisFrame == true)
+            {
+                enterQuay=false;
+                Switch();
+                return;
+            }
+            if (keys?.enterKey.wasPressedThisFrame == true || pad?.buttonSouth.wasPressedThisFrame == true)
+            {
+                enterQuay=true;
+                Switch();
+            }
         }
 
         void SmokeStep()
@@ -120,15 +133,21 @@ namespace Midnight
             float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
             var before = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
-            GUI.Label(new Rect(54, 45, 900, 35), "02   /   HANDLING     •     WINDOWS x64", detail);
-            GUI.Label(new Rect(50, 79, 950, 80), atTrack ? "TEST STRAIGHT" : "PROJECT MIDNIGHT", title);
-            GUI.Label(new Rect(54, 153, 1040, 40), atTrack
-                ? "Empty test track    /    200 m    /    Return with ESC"
-                : "Development build    /    Enter to drive    /    ESC to quit", detail);
-            if (!smoke && GUI.Button(new Rect(54, 603, 246, 54),
-                    atTrack ? "Return to menu" : "Open test track", action)) Switch();
-            if (!smoke && !atTrack && GUI.Button(new Rect(318, 603, 110, 54), "Quit", action))
-                Application.Quit();
+            GUI.Label(new Rect(54, 45, 900, 35), "04   /   HARBOUR DISTRICT     •     WINDOWS x64", detail);
+            GUI.Label(new Rect(50, 79, 950, 80), "PROJECT MIDNIGHT", title);
+            GUI.Label(new Rect(54, 153, 1040, 40),
+                "ENTER   Garage     /     H   Handling lab     /     ESC   Exit", detail);
+            if (GUI.Button(new Rect(54,603,246,54),"Garage   /   Events",action))
+            {
+                enterQuay=true;
+                Switch();
+            }
+            if (GUI.Button(new Rect(318,603,210,54),"Handling lab",action))
+            {
+                enterQuay=false;
+                Switch();
+            }
+            if (GUI.Button(new Rect(546,603,116,54),"Quit",action)) Application.Quit();
             GUI.matrix = before;
         }
     }

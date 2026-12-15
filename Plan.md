@@ -1,6 +1,6 @@
 # Project Midnight | Game and production plan
 
-**Phase 1 · Setup in progress** | 14 December 2026 | Working title | [Development instructions](CODEX.md)
+**Phase 4 · Playable loop prototype** | 14 December 2026 | Working title | [Development instructions](CODEX.md)
 
 [City sketch](#city-sketch) · [Race routes](#proposed-event-book) · [Gameplay](#3-how-the-game-plays) · [Technical design](#4-technical-design) · [Phases](#5-phased-production) · [Tests](#repeatable-verification-matrix) · [Progress](#7-phase-ledger)
 
@@ -375,14 +375,25 @@ Do not trade away offline play, a coherent city, enjoyable driving, reliable sav
 | Phase | State | Evidence or next decision |
 | --- | --- | --- |
 | P0 · Planning | Complete | Plan.md and CODEX.md. Checked all 12 route sequences, lengths and shared-road totals against the sketch. Physical driving tests start in later phases. |
-| P1 · Setup | Verification pending | Hub and Unity 6000.3.30f1 installed on D:. User confirmed Personal activation. Unity import, tests, Windows build and disconnected launch pending. |
-| P2 · Handling | Prototype source | Run the handling suite and compare both settings on the proving ground. No playtest or benchmark result yet. |
-| P3 · First race | Pending | R01 legal and illegal routes, AI and restart tests. |
-| P4 · Vertical slice | Pending | Review a playable offline loop and measure production cost. |
+| P1 · Setup | Built and tested | Editor import, scene transitions and Windows build passed. A launch with networking disconnected remains open. |
+| P2 · Handling | Measurements passed | Acceleration and stopping matched across three caps. Compare Grip and Slide over three laps each and test a physical gamepad. |
+| P3 · First race | Automated runs passed | Ten two-lap races with three rivals finished cleanly. Manual driving and pause tests remain open. |
+| P4 · Vertical slice | Windows preview | Both events, garage purchases and saves tested. Human feedback, audio mix and disconnected playthrough still pending. |
 | P5 · Road network | Pending | Validate complete route set and map. |
 | P6 · Career | Pending | Starter-to-finale playthrough and save tests. |
 | P7 · Presentation | Pending | Readability, sound, input and asset review. |
 | P8 · Release | Pending | Verify clean offline distribution and record limitations. |
+
+### Windows checks · 15 December 2026
+
+- **P1** — Unity Personal 6000.3.30f1 imported the project, produced the URP scenes and lockfile, ran 19/19 Edit Mode tests and built Windows x64 Mono on D:. The player loaded Bootstrap, TestTrack and Bootstrap again. No new tool downloads. Project Library measured 1.70 GiB.
+- **P2** — The initial 227 m trial ended before the car could stop. Repeated on a separate 540 m pad with the same tune. Observed 30.1, 60.0 and 119.7 FPS. All three runs recorded 12.4667 seconds to 100 km/h and 67.0899 m to stop under full braking. Keep this as a tuning baseline. The handling and rival evidence is in `LocalOnly/QA/20261215-005437-443` for build `P1-20261214-185405-176`.
+- **P3** — The accelerated player check kept physics at 60 Hz. All three opponents finished ten circuits and two sprints with zero resets and event objects cleared between attempts. These were repeated runs with the same lanes and an idle player.
+- **P4** — Development build `P1-20261215-023606-320`, evidence in `LocalOnly/QA/20261215-083437-837`. Disposable profile, five aborts, a two-lap finish in 245.06 s (256 gates), 700 CR, one 600 CR tyre purchase, Rose paint and high volume. The sprint finished in 134.59 s (144 gates), leaving 1,000 CR. Duplicate payouts rejected. A second launch read both records and the upgraded car. In a second disposable directory the player recovered a damaged primary from the backup and saved again. Hidden-window screenshots were invalid. Repeated visibly and checked the adjusted chase camera and garage.
+- **Frame times** — RTX 3050 Laptop, D3D12, URP at 1280 × 720 with three opponents. For each route the player sampled 360 frames at normal speed near the start, then accelerated the remainder of the test. Quay Lights p50/p95/p99 measured 6.94/7.10/7.20 ms and Last Ferry 6.94/7.11/7.17 ms. Unity switched to CPU timestamps. These samples do not cover full laps.
+- **Reproduce** — In a fresh PowerShell at the project root, run `.\Tools\Phase1.ps1 Playtest` for scene preparation, editor tests, a development build, smoke checks, both races and reload. Run `.\Tools\Phase1.ps1 PlayerChecks -Player 'path to development Midnight.exe'` for the cap comparison, career and 12 rival runs. Keep the window visible. Use `.\Tools\Phase1.ps1 Preview` after preparation for the non-development build, ZIP, extraction and launch check. ZIPs exclude test profiles, debug information and supplied tracks.
+- **Package** — Harbour-20261215-024640-024.zip (44.6 MiB) passed the extracted scene smoke check. SHA-256 and logs in LocalOnly/QA/20261215-084630-552. Session disk readings on D: went from 88.24 to 85.02 GiB free. Development playthrough took 65.63 s and peaked at 574 MiB working set.
+- **Open** — Human handling and gamepad feedback, pause and recovery drills, audio mix, disconnected launch and playthrough. Several scenery meshes are visual only. Review the waterfront before expanding the city. No P5 work started.
 
 ### P1 work log · 14 December 2026
 
@@ -393,13 +404,30 @@ Do not trade away offline play, a coherent city, enjoyable driving, reliable sav
 - **Setup scene** — The preparation command creates a URP renderer, materials, Bootstrap and TestTrack scenes. Both use a 200 m straight with cyan and pink edge markers. Enter, gamepad south or the button switches views. Escape or gamepad east returns, then exits. No driving systems in P1.
 - **Checked outside Unity** — Source preflight passed, 11 unique asset and folder GUIDs, valid JSON, Roslyn syntax parse of three C# files, ignore rules, invalid editor and player rejection, D: temporary and cache environment restoration. None of these exercises Unity APIs.
 - **Downloads** — Verified Unity Technologies SF Authenticode signatures on both installers in `LocalOnly\Downloads`. Hub 3.22.6 SHA-256 is `2BD8B7086C0BC986F033A31B55BC5D1F5452D10CAB66B5F41C98AB5D84CABFA2`. The editor matched Unity's release metadata including the MD5 digest `1dbe3b1a29edc96eb4433c9eee7a9889`. Removed temporary segments and duplicate downloads. Approximately 90.26 GiB free on D: after cleanup.
-- **Blocked** — Windows returned “Illegal System DLL Relocation” on both installer launches from the agent environment. No installation or activation verified. The local setup launcher's menu and exit path passed. Its interactive installation paths remain untested. No package resolution, Unity compilation, player, benchmark or offline test result yet.
+- **Initial installer issue, resolved by user setup** — Windows returned “Illegal System DLL Relocation” on both installer launches from the agent environment. No installation or activation verified. The local setup launcher's menu and exit path passed. Its interactive installation paths remain untested. No package resolution, Unity compilation, player, benchmark or offline test result yet.
+
+### P4 · Harbour District prototype
+
+- Starting point is Phase 2 commit `dd13050`. The combined patch includes P3 and P4. Keep the earlier Unity gates pending until tested. With Unity closed, run `.\Tools\Phase1.ps1 Race` in PowerShell at the checkout root. The launcher prepares scenes, runs 19 Edit Mode cases, builds and runs a scene smoke test. Launch the printed Midnight.exe for a manual run. The smoke test alone does not drive a car.
+- At the main menu use Enter for Garage or H for Handling. Select using arrows and Enter, gamepad D-pad and south, or mouse. Finish R01 to open R02 and earn 600 to 900 credits. Change paint, buy sport tyres once for 600 credits, and adjust sound in the garage. A finish posts one payment per attempt. Record both personal bests before relaunching. Garage changes and finished attempts persist. Unfinished races do not.
+- R02 reuses the first 1.7 km in reverse from G to H to E, turns east through Glass Mile, then heads south to the yard. Both routes field three physical rivals. Race controls below still apply. F enters free drive, G returns home. Stop at the yellow garage marker to enter the bay. Tab switches handling only in the lab.
+- In this checkout the development profile is `LocalOnly/QA/PlayerData/garage.pm` with a .bak sibling after a replacement. Outside the development Builds hierarchy it is beside the player in PlayerData. If saving fails, the prior state stays in memory. Retry before leaving results. A damaged primary falls back to a valid backup. Both damaged files disable saving. Protect any existing profile before testing a clean user.
+- Isolated tests exercise both courses, three AI lanes, payouts, tyres, personal records, customisation, failed writes and backup recovery. They use a mathematical steering simulation and a memory-backed file store. See the Windows test record above for the separate in-engine results and outstanding manual checks. The waterfront shader, geometric shopfronts and synthetic engine and cue tones are prototypes. No outside assets or supplied music are bundled.
+- Optional long test `.\Tools\Phase1.ps1 RaceSoak` runs ten circuits and two sprints with all rivals. It requires 12 clean group finishes with no AI recoveries. Review QuayCheck.log and the manual offline playthrough separately.
+
+### P3 · Quay Lights
+
+- Keep the P1 and P2 playtest gates open. With Unity closed, run `.\Tools\Phase1.ps1 Race` from the project root. This prepares the setup scenes, runs Edit Mode tests, builds the development player and smoke-tests scene transitions. The runner prints the path to Midnight.exe. The old P1 folder prefix remains for compatibility. Open the player manually to drive.
+- Choose the first race in the garage. H or gamepad west from the menu opens the handling lab. Use the same driving controls in both modes. During R01, use P or Start to pause, R or north to recover, T or west to restart, F or Select for free driving and Escape or east for the menu. F3 toggles the racing line and progress readout.
+- Two laps of a clockwise 3.2 km blockout link Garage Quay, Night Market, Neon Cross and Ferry Pier. Timing planes are 25 m apart. The physical streets and junctions remain when leaving the event. This is a flat first layout with side spurs. P4 adds rewards and saving. Traffic and finished city art remain outside this prototype. The player result is final when the player finishes. An unfinished rival is marked DNF.
+- Six C# tests cover continuity, timing, missed gates, wrong direction, recovery, standings and ten simple steering simulations. They cannot validate tyre forces. Run `.\Tools\Phase1.ps1 RaceSoak` separately to build and check ten two-lap WheelCollider runs. The test uses an idle player and three rivals with distinct lane offsets. It allows up to 4,000 seconds for the extended P4 runs. Look for twelve clean group finishes, no recoveries and the pass marker in QuayCheck.log.
+- In a manual run verify the grid holds through the countdown. Pause mid-turn and confirm the clock stops. Check cut and reverse attempts, reset just before the line, restart five times, finish both laps and switch to free driving. Reverse the loop and verify that no race lights, invisible barriers or rival cars remain. Test a new race after returning to the menu. Record results and issues before accepting P3.
 
 ### P2 handling prototype · 14 December 2026
 
 - The project targets the installed editor’s bundled Input System 1.20.1, Test Framework 1.6.0 and URP 17.3.0. Enable the built-in vehicles module for WheelCollider. The P1 smoke route remains separate from interactive driving.
 - With the project closed, run `.\Tools\Phase1.ps1 Handling` from the repository root in PowerShell. This performs the P1 prepare, tests, Windows build and smoke steps before the P2 trials. The build still uses the P1 folder prefix. Review the newest LocalOnly QA logs and Handling.csv for zero-to-100 km/h seconds, braking metres and observed fps. Investigate differences over 5%. Caps missed by over 10% remain unverified. Do a separate disconnected launch.
-- Launch the resulting Midnight.exe. Enter or gamepad south starts driving. WASD or arrows steer and use the pedals. On a gamepad use left stick and triggers. Hold brake at rest for reverse. Space or south applies the handbrake. R or north resets. Tab or west switches Grip and Slide and resets. Escape or east returns to the menu.
+- Launch the resulting Midnight.exe. H or gamepad west opens the handling lab. WASD or arrows steer and use the pedals. On a gamepad use left stick and triggers. Hold brake at rest for reverse. Space or south applies the handbrake. R or north resets. Tab or west switches Grip and Slide and resets. Escape or east returns to the menu.
 - Drive clockwise between the coloured stripes. Start on the west straight, turn right at the north end, pass through the eastern tunnel, then turn right again. For the auxiliary apron leave through the blue line gap after the tunnel. Turn left for the skidpad, then north for the ramp and kerb or south for the slalom.
 - For both presets complete three consecutive laps, check reverse, trigger a controlled slide, recover, check camera clearance in the tunnel and verify upright reset. Record best times, steering feedback, actual gamepad coverage and outstanding faults. Keep P2 open until these results are available.
 
@@ -415,7 +443,7 @@ After installation and activation, close the project before running batch comman
 .\Tools\Phase1.ps1 Open
 ~~~
 
-The default editor path is `D:\Project Midnight\LocalOnly\Tools\Unity\6000.3.30f1\Editor\Unity.exe`. Pass `-Editor` with a verified D: path if different. Check runs source checks only. Verify launches separate editor processes to prepare, reopen and run six Edit Mode cases, then build. It launches the new player for a 180-frame smoke test. Open is for manual inspection. Individual stages are available as Prepare, Test, Build and Smoke. Smoke requires `-Player` with the full path to the generated Midnight.exe.
+The default editor path is `D:\Project Midnight\LocalOnly\Tools\Unity\6000.3.30f1\Editor\Unity.exe`. Pass `-Editor` with a verified D: path if different. Check runs source checks only. Verify launches separate editor processes to prepare, reopen and run 19 Edit Mode cases, then build. It launches the new player for a 180-frame smoke test. Open is for manual inspection. Individual stages are available as Prepare, Test, Build and Smoke. Smoke requires `-Player` with the full path to the generated Midnight.exe.
 
 Collect logs, XML, timings and path records in `LocalOnly\QA` and builds in `LocalOnly\Builds`. TEMP, TMP, UPM, Asset Store and Bee are scoped to the runner's child processes. Verify actual disk use and configure GI cache before any light bake. Review active GPU, memory, Library size, frame times and visible scene output. For final P1 acceptance, launch the player from the full build folder while disconnected, open the track, return and quit. The smoke test does not change network settings or prove disconnection.
 

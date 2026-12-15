@@ -1,7 +1,7 @@
 # Run in a fresh PowerShell process. Only child processes inherit these cache paths.
 [CmdletBinding()]
 param(
-    [ValidateSet('Check','Prepare','Test','Build','Smoke','Verify','Handling','Handling','Open')]
+    [ValidateSet('Check','Prepare','Test','Build','Smoke','Verify','Handling','Race','RaceSoak','Playtest','PlayerChecks','Preview','Open')]
     [string]$Action = 'Check',
     [string]$Editor,
     [string]$Player
@@ -38,7 +38,10 @@ function Assert-ProjectSources {
 function Invoke-CheckedProcess([string]$Exe, [string[]]$Arguments, [string]$Log, [string]$Marker, [int]$Seconds) {
     $argLine = ($Arguments | ForEach-Object { '"' + $_ + '"' }) -join ' '
     $watch = [Diagnostics.Stopwatch]::StartNew()
-    $proc = Start-Process -FilePath $Exe -ArgumentList $argLine -WorkingDirectory $root -PassThru -WindowStyle Hidden
+    # Graphics and timing checks require a real swap chain. Keep background builds and AI stress runs hidden.
+    $style = 'Hidden'
+    if ($Exe -like '*\Midnight.exe' -and $Arguments -notcontains '-quayCheck') { $style = 'Normal' }
+    $proc = Start-Process -FilePath $Exe -ArgumentList $argLine -WorkingDirectory $root -PassThru -WindowStyle $style
     $peak = 0L
     while (!$proc.WaitForExit(500)) {
         if ($watch.Elapsed.TotalSeconds -gt $Seconds) {
@@ -52,7 +55,7 @@ function Invoke-CheckedProcess([string]$Exe, [string[]]$Arguments, [string]$Log,
         Tee-Object -FilePath "$qa\metrics.txt" -Append | Out-Host
     if ($proc.ExitCode -ne 0 -or !(Test-Path $Log)) { throw "Failed, check $Log" }
     if ($Marker -and !(Select-String -LiteralPath $Log -SimpleMatch $Marker -Quiet)) { throw "Missing $Marker in $Log" }
-    if (Select-String -LiteralPath $Log -Pattern 'error CS\d{4}|Shader error in|Unhandled Exception|MIDNIGHT SMOKE FAILED' -Quiet) {
+    if (Select-String -LiteralPath $Log -Pattern 'error CS\d{4}|Shader error in|Unhandled Exception|NullReferenceException|MissingReferenceException|ArgumentException:|InvalidOperationException:|MIDNIGHT SMOKE FAILED|ReadPixels was called|QUAY CHECK FAILED' -Quiet) {
         throw "Compilation or runtime errors in $Log"
     }
 }
@@ -69,7 +72,7 @@ $free = (Get-PSDrive D).Free
 Write-Host "D: $([math]::Round($free/1GB,2)) GiB free. Editor found: $(Test-Path -LiteralPath $Editor)"
 if ($Action -eq 'Check') { return }
 if ($free -lt 20GB) { throw 'Recheck D: peak usage and the 15 GiB reserve.' }
-if ($Action -ne 'Smoke') {
+if ($Action -notin 'Smoke','PlayerChecks') {
     if ($Editor -notlike 'D:\*' -or !(Test-Path -LiteralPath $Editor -PathType Leaf)) {
         throw "Unity editor required on D: at $Editor or supply -Editor."
     }
@@ -99,7 +102,7 @@ try {
         Start-Process -FilePath $Editor -ArgumentList ('-projectPath "' + $game + '" -logFile "' + $qa + '\Editor.log" -upmLogFile "' + $qa + '\UPM.log"')
         return
     }
-    if ($Action -in 'Prepare','Verify','Handling') {
+    if ($Action -in 'Prepare','Verify','Handling','Race','RaceSoak','Playtest') {
         Invoke-EditorStage Prepare @('-executeMethod','Midnight.Editor.PhaseOneBuild.Prepare','-quit') 'MIDNIGHT PREPARE PASS'
         foreach ($item in 'Packages\packages-lock.json','Assets\Midnight\Scenes\Bootstrap.unity','Assets\Midnight\Scenes\TestTrack.unity','Assets\Midnight\Content\MidnightURP.asset') {
             if (!(Test-Path "$game\$item")) { throw "Setup did not produce $item" }
@@ -107,19 +110,20 @@ try {
         $bytes = (Get-ChildItem "$game\Library" -Recurse -File | Measure-Object Length -Sum).Sum
         "LibraryBytes=$bytes" | Add-Content "$qa\metrics.txt"
     }
-    if ($Action -in 'Test','Verify','Handling') {
+    if ($Action -in 'Test','Verify','Handling','Race','RaceSoak','Playtest') {
         $xml = "$qa\results.xml"
         Invoke-EditorStage Test @('-runTests','-testPlatform','EditMode','-assemblyNames','Midnight.Tests','-testResults',$xml) ''
         $tests = ([xml](Get-Content $xml -Raw)).'test-run'
-        if ($tests.result -ne 'Passed' -or [int]$tests.passed -lt 6 -or [int]$tests.failed -ne 0) { throw "Check $xml" }
+        if ($tests.result -ne 'Passed' -or [int]$tests.passed -lt 19 -or [int]$tests.failed -ne 0) { throw "Check $xml" }
     }
-    if ($Action -in 'Build','Verify','Handling') {
-        Invoke-EditorStage Build @('-executeMethod','Midnight.Editor.PhaseOneBuild.Build','-quit') 'MIDNIGHT BUILD PASS'
+    if ($Action -in 'Build','Preview','Verify','Handling','Race','RaceSoak','Playtest') {
+        $method = if ($Action -eq 'Preview') { 'Preview' } else { 'Build' }
+        Invoke-EditorStage Build @('-executeMethod',"Midnight.Editor.PhaseOneBuild.$method",'-quit') 'MIDNIGHT BUILD PASS'
         $line = (Select-String "$qa\Build.log" -Pattern 'MIDNIGHT BUILD PASS (.+?\.exe)' | Select-Object -Last 1)
         $Player = $line.Matches[0].Groups[1].Value.Replace('/','\')
-        Write-Host "Windows development build: $Player"
+        Write-Host "Windows $method output: $Player"
     }
-    if ($Action -in 'Smoke','Verify','Handling') {
+    if ($Action -in 'Smoke','Preview','Verify','Handling','Race','RaceSoak','Playtest','PlayerChecks') {
         if (!$Player -or !(Test-Path -LiteralPath $Player -PathType Leaf)) { throw 'Specify -Player with the built Midnight.exe.' }
         $Player = (Resolve-Path -LiteralPath $Player).Path
         if ($Player -notlike "$local\Builds\P1-*\Midnight.exe") { throw 'Expected a local Phase 1 build.' }
@@ -128,7 +132,36 @@ try {
         if (!(Select-String -LiteralPath $log -SimpleMatch 'MIDNIGHT frames=180' -Quiet)) { throw 'No frame timings' }
         Select-String -LiteralPath $log -SimpleMatch 'MIDNIGHT ' | ForEach-Object { $_.Line }
     }
-    if ($Action -eq 'Handling') {
+    if ($Action -eq 'Preview') {
+        # Only package fresh Unity output. Never include a previous player profile or a debug folder.
+        $base = Split-Path -Parent $Player
+        $id = 'Harbour-' + (Split-Path -Leaf $base).Substring(3)
+        $zip = "$local\Builds\$id.zip"
+        $target = "$local\Builds\$id"
+        if ((Test-Path -LiteralPath $zip) -or (Test-Path -LiteralPath $target)) { throw 'Build ID is in use.' }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $archive = [IO.Compression.ZipFile]::Open($zip,[IO.Compression.ZipArchiveMode]::Create)
+        try {
+            foreach ($file in Get-ChildItem -LiteralPath $base -Recurse -File) {
+                $rel = $file.FullName.Substring($base.Length + 1).Replace('\','/')
+                if ($rel -match 'DoNotShip|PlayerData/|\.pdb$|\.log$|\.pm$') { continue }
+                if ($rel -notmatch '^(Midnight\.exe|UnityCrashHandler64\.exe|UnityPlayer\.dll|WinPixEventRuntime\.dll|Midnight_Data/.+|MonoBleedingEdge/.+|D3D12/.+)$') {
+                    throw "Review unexpected player file $rel"
+                }
+                [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,$file.FullName,"Project Midnight/$rel",[IO.Compression.CompressionLevel]::Fastest) | Out-Null
+            }
+            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,"$PSScriptRoot\HowToPlay.txt",'Project Midnight/HowToPlay.txt') | Out-Null
+        } finally { $archive.Dispose() }
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip,$target)
+        $extracted = "$target\Project Midnight\Midnight.exe"
+        $log = "$qa\Preview.log"
+        Invoke-CheckedProcess $extracted @('-midnightSmoke','-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$log) $log 'MIDNIGHT SMOKE PASS' 120
+        Get-FileHash -LiteralPath $zip -Algorithm SHA256 | Format-List | Out-File "$qa\PreviewHash.txt" -Width 300
+        Write-Host "Play $extracted"
+        Write-Host "Offline preview $zip"
+    }
+    $inconclusive = $false
+    if ($Action -in 'Handling','PlayerChecks') {
         $runs = foreach ($cap in 30,60,120) {
             $log = "$qa\Trial-$cap.log"
             Invoke-CheckedProcess $Player @('-midnightTrial',"$cap",'-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$log) $log "MIDNIGHT TRIAL cap=$cap " 150
@@ -152,10 +185,26 @@ try {
         }
         foreach ($run in $runs) {
             if ([Math]::Abs($run.ObservedFPS/$run.Cap-1) -gt .1) {
-                throw "Frame target not sustained. Review $qa\Handling.csv before accepting this trial."
+                $inconclusive = $true
+                Write-Warning "Frame target not sustained. Review $qa\Handling.csv before accepting this trial."
             }
         }
     }
+    if ($Action -in 'Playtest','PlayerChecks') {
+        foreach ($stage in 'Journey','Reload') {
+            $log = "$qa\$stage.log"
+            Invoke-CheckedProcess $Player @("-midnight$stage",'-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$log) $log "MIDNIGHT $($stage.ToUpperInvariant()) PASS" 600
+            Select-String -LiteralPath $log -SimpleMatch 'MIDNIGHT ' | ForEach-Object { $_.Line }
+        }
+    }
+    if ($Action -in 'RaceSoak','PlayerChecks') {
+        $log = "$qa\QuayCheck.log"
+        Invoke-CheckedProcess $Player @('-quayCheck','-screen-fullscreen','0','-screen-width','960','-screen-height','540','-logFile',$log) $log 'QUAY CHECK PASS' 4000
+        $finished = @(Select-String -LiteralPath $log -Pattern 'QUAY FINISH run=\d+ seconds=[0-9.,]+ recoveries=0')
+        if ($finished.Count -ne 12) { throw "Expected 12 clean races. Review $log" }
+        $finished | ForEach-Object { $_.Line }
+    }
+    if ($inconclusive) { throw "Review actual frame rates in $qa\Handling.csv" }
     Write-Host "Completed $Action. Evidence in $qa"
 }
 finally {

@@ -26,7 +26,7 @@ namespace Midnight
         readonly Transform[] wheels = new Transform[4];
         const float Radius = .34f;
 
-        internal void Create(TrainingGround ground)
+        internal void Create(TrainingGround ground, bool rival = false)
         {
             body = gameObject.AddComponent<Rigidbody>();
             body.mass = mass;
@@ -44,6 +44,8 @@ namespace Midnight
 
             void Body(string name, float y, float z, float width, float height, float length, string color, float pitch = 0)
             {
+                if (rival && (name == "Shell" || name == "Beltline" || name == "Bonnet" || name == "Roof"))
+                    color = name == "Roof" ? "86FCFF" : "1AB8E1";
                 ground.Part(transform,name,new Vector3(0,y,z),new Vector3(width,height,length),color)
                     .localRotation = Quaternion.Euler(pitch,0,0);
             }
@@ -57,12 +59,20 @@ namespace Midnight
             Body("Roof",.94f,-.32f,1.62f,.08f,1.68f,"FFAD39");
             Body("Tail trim",.28f,-2.1f,1.76f,.17f,.035f,"181023");
             Body("Registration",.11f,-2.106f,.44f,.14f,.04f,"E8E6DA");
+            Body("Grille",.15f,2.105f,.82f,.16f,.05f,"090F1C");
+            Body("Grille badge",.22f,2.14f,.15f,.046f,.022f,"9DBDD5");
+            Body("Lower intake",.016f,2.115f,1.31f,.08f,.05f,"151F31");
+            Body("Sun strip",.827f,.715f,1.55f,.045f,.19f,"111C31",33);
             Body("Spoiler",.67f,-1.93f,1.78f,.06f,.29f,"232131");
             for (int side = -1; side <= 1; side += 2)
             {
                 ground.Part(transform,"Spoiler support",new Vector3(.55f*side,.57f,-1.93f),new Vector3(.06f,.16f,.1f),"232131");
                 ground.Part(transform,"Tail light",new Vector3(.59f*side,.3f,-2.13f),new Vector3(.5f,.09f,.04f),"FF224A");
                 ground.Part(transform,"Headlamp",new Vector3(.59f*side,.3f,2.1f),new Vector3(.48f,.1f,.04f),"EEFCFF");
+                ground.Part(transform,"Mirror",new Vector3(.938f*side,.59f,.54f),new Vector3(.22f,.12f,.19f),"12192A");
+                ground.Part(transform,"Handle",new Vector3(.924f*side,.34f,-.67f),new Vector3(.023f,.05f,.22f),"141B2C");
+                ground.Part(transform,"Sill",new Vector3(.925f*side,.05f,0),new Vector3(.03f,.07f,1.9f),"1A2436");
+                ground.Part(transform,"Tail inset",new Vector3(.59f*side,.3f,-2.154f),new Vector3(.32f,.031f,.013f),"940922");
                 ground.Part(transform,"Pillar",new Vector3(.805f*side,.68f,-.3f),new Vector3(.04f,.48f,.085f),"0E1222");
             }
 
@@ -94,11 +104,21 @@ namespace Midnight
             ResetCar();
         }
 
-        public void TogglePreset() => Slide = !Slide;
-        public void ResetCar()
+        internal void Style(TrainingGround kit,string color,bool tyres)
         {
-            body.position = TrainingGround.Grid;
-            body.rotation = Quaternion.identity;
+            frontGrip=tyres ? 1.34f : 1.18f;
+            rearGrip=tyres ? 1.4f : 1.25f;
+            foreach(string part in new[]{"Shell","Beltline","Bonnet","Roof"})
+                transform.Find(part).GetComponent<MeshRenderer>().sharedMaterial=kit.Tint(color,2);
+        }
+
+        public void TogglePreset() => Slide = !Slide;
+        public Vector3 Centre => body.position;
+        public void ResetCar() => Place(TrainingGround.Grid,Quaternion.identity);
+        public void Place(Vector3 position,Quaternion rotation)
+        {
+            body.position = position;
+            body.rotation = rotation;
             body.linearVelocity = Vector3.zero;
             body.angularVelocity = Vector3.zero;
             drive = new DriveModel();

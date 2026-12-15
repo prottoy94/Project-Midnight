@@ -41,6 +41,14 @@ namespace Midnight
             ground = new TrainingGround(original);
             car = new GameObject("Midnight compact").AddComponent<TrainingCar>();
             car.Create(ground);
+            if (cap > 0)
+            {
+                // Isolate the braking test from the first bend of the lap course.
+                var pad = new GameObject("Measurement lane").transform;
+                pad.position = new Vector3(900,0,0);
+                ground.Part(pad,"Straight",new Vector3(0,-.1f,0),new Vector3(32,.2f,540),"252D40",true);
+                car.Place(new Vector3(900,.67f,-240),Quaternion.identity);
+            }
             previous = TrainingGround.Grid - TrainingGround.Centre;
             GetComponent<Camera>().nearClipPlane = .08f;
             GetComponent<Camera>().farClipPlane = 440;
@@ -57,6 +65,13 @@ namespace Midnight
             if (cap != 0) { rendered++; return; }
             var k = Keyboard.current;
             var g = Gamepad.current;
+            input = ReadPedals(k,g);
+            reset |= k?.rKey.wasPressedThisFrame == true || g?.buttonNorth.wasPressedThisFrame == true;
+            toggle |= k?.tabKey.wasPressedThisFrame == true || g?.buttonWest.wasPressedThisFrame == true;
+        }
+
+        internal static DriverCommand ReadPedals(Keyboard k,Gamepad g)
+        {
             float steer = g?.leftStick.ReadValue().x ?? 0;
             if (k != null && (k.leftArrowKey.isPressed || k.aKey.isPressed)) steer = -1;
             if (k != null && (k.rightArrowKey.isPressed || k.dKey.isPressed)) steer = 1;
@@ -64,9 +79,7 @@ namespace Midnight
             float back = g?.leftTrigger.ReadValue() ?? 0;
             if (k != null && (k.wKey.isPressed || k.upArrowKey.isPressed)) gas = 1;
             if (k != null && (k.sKey.isPressed || k.downArrowKey.isPressed)) back = 1;
-            input = new DriverCommand(steer,gas,back,k?.spaceKey.isPressed == true || g?.buttonSouth.isPressed == true);
-            reset |= k?.rKey.wasPressedThisFrame == true || g?.buttonNorth.wasPressedThisFrame == true;
-            toggle |= k?.tabKey.wasPressedThisFrame == true || g?.buttonWest.wasPressedThisFrame == true;
+            return new DriverCommand(steer,gas,back,k?.spaceKey.isPressed == true || g?.buttonSouth.isPressed == true);
         }
 
         void FixedUpdate()
@@ -115,10 +128,12 @@ namespace Midnight
         {
             ticks++;
             if (ticks <= 60) { car.Apply(default,true); return; }
-            if (ticks > 1500 || Mathf.Abs(car.transform.position.x - TrainingGround.Grid.x)>6 ||
-                car.transform.position.z > 117 || car.transform.position.y < -.2f)
+            if (ticks % 120 == 0)
+                Debug.Log($"TRIAL tick={ticks} xyz={car.Centre} kmh={car.ForwardSpeed*3.6f:F1} wheels={car.ContactCount} braking={brakeTick}");
+            if (ticks > 1500 || Mathf.Abs(car.Centre.x - 900)>6 ||
+                car.Centre.z > 250 || car.Centre.y < -.2f)
             {
-                Debug.LogError("MIDNIGHT TRIAL FAILED: vehicle left the straight or exceeded time limit");
+                Debug.LogError($"MIDNIGHT TRIAL FAILED tick={ticks} xyz={car.Centre} kmh={car.ForwardSpeed*3.6f:F1} braking={brakeTick}");
                 finished = true;
                 Application.Quit(3);
                 return;
@@ -126,12 +141,12 @@ namespace Midnight
             if (brakeTick == 0 && car.ForwardSpeed * 3.6f >= 100)
             {
                 brakeTick = ticks;
-                brakePoint = car.transform.position;
+                brakePoint = car.Centre;
             }
             car.Apply(new DriverCommand(0,1,0),brakeTick != 0);
             if (brakeTick == 0 || car.Speed > .14f) return;
             float time = (brakeTick-61)*Time.fixedDeltaTime;
-            float metres = car.transform.position.z - brakePoint.z;
+            float metres = car.Centre.z - brakePoint.z;
             float actual = rendered / Mathf.Max(.01f,Time.timeSinceLevelLoad);
             Debug.Log(string.Format(CultureInfo.InvariantCulture,
                 "MIDNIGHT TRIAL cap={0} seconds={1:F4} metres={2:F4} fps={3:F1}",cap,time,metres,actual));

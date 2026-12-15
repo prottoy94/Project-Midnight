@@ -1,0 +1,43 @@
+PROJECT MIDNIGHT    /    HARBOUR DISTRICT
+Windows x64    |    Local prototype    |    Single player
+
+Extract the whole ZIP to a writable folder. Keep Midnight.exe with its
+neighbouring files. Open Midnight.exe. No Unity installation is needed.
+
+FIRST RUN
+Press Enter to visit Garage Quay. Use Up and Down to select Quay Lights,
+then Enter to start. Finish both laps to unlock Last Ferry. Winning is
+optional. The race pays 600 to 900 credits. Sport tyres cost 600 credits.
+Paint and volume changes are free. Press Enter after finishing to go back.
+Select Leave garage to explore the shared roads.
+
+DRIVING
+W or Up           Accelerate
+S or Down         Brake, then keep holding at rest to reverse
+A/D or Left/Right Steer
+Space             Handbrake
+R                 Recover at the last checkpoint
+T                 Restart the event
+P                 Pause or resume
+F                 Leave the event and drive freely
+G                 Return to Garage Quay
+F3                Toggle racing line and checkpoint details
+Esc               Main menu, then quit
+
+On a gamepad, steer with the left stick, use the triggers for pedals and
+the bottom face button for handbrake or confirmation. Use the D-pad to
+choose garage options. The top face button recovers the car.
+
+HANDLING LAB
+Press H on the main menu. Drive clockwise between the coloured lines.
+Tab changes the handling preset and resets the lap. R resets the car.
+
+SAVING
+Completed races and garage changes save in PlayerData beside Midnight.exe.
+Keep this folder when moving the game. A damaged save can fall back to
+garage.pm.bak. If saving fails, check folder permissions and free space.
+Retry from the results screen before leaving.
+
+This early preview uses original placeholder geometry and synthetic audio.
+It contains two events, a free-drive area and a test track. Some scenery
+has no collision. There is no traffic, online play or licensed music.

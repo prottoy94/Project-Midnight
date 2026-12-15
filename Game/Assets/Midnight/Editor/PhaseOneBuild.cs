@@ -50,6 +50,18 @@ namespace Midnight.Editor
             if (EditorBuildSettings.scenes.Any(s => !ScenePaths.Contains(s.path)))
                 throw new InvalidOperationException("Existing additional scenes detected. Review build list before setup.");
             EditorBuildSettings.scenes = ScenePaths.Select(path => new EditorBuildSettingsScene(path, true)).ToArray();
+            if(!AssetDatabase.IsValidFolder(Content+"/Resources")) AssetDatabase.CreateFolder(Content,"Resources");
+            GetOrCreate("Resources/HarbourNight.mat", () =>
+                new Material(Shader.Find("Midnight/HarbourNight")));
+            GetOrCreate("Resources/QuayWet.mat", () =>
+            {
+                var mat=new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                mat.SetColor("_BaseColor",new Color(.14f,.17f,.25f));
+                mat.SetFloat("_Smoothness",.86f);
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor",new Color(.015f,.022f,.04f));
+                return mat;
+            });
             AssetDatabase.SaveAssets();
             EditorSceneManager.OpenScene(ScenePaths[0]);
             Debug.Log("MIDNIGHT PREPARE PASS");
@@ -110,7 +122,12 @@ namespace Midnight.Editor
         }
 
         [MenuItem("Midnight/Phase 1/Build Windows x64")]
-        public static void Build()
+        public static void Build() => BuildWindows(true);
+
+        [MenuItem("Midnight/Harbour/Build offline preview")]
+        public static void Preview() => BuildWindows(false);
+
+        static void BuildWindows(bool development)
         {
             if (!ScenePaths.SequenceEqual(EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path)))
                 throw new InvalidOperationException("Prepare and validate the two setup scenes first.");
@@ -125,7 +142,7 @@ namespace Midnight.Editor
                 scenes = ScenePaths,
                 locationPathName = Path.Combine(dir, "Midnight.exe"),
                 target = BuildTarget.StandaloneWindows64,
-                options = BuildOptions.Development
+                options = development ? BuildOptions.Development : BuildOptions.None
             });
             if (report.summary.result != BuildResult.Succeeded)
                 throw new InvalidOperationException("Windows build failed: " + report.summary.result);

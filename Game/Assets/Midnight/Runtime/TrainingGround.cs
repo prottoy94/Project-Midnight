@@ -12,9 +12,10 @@ namespace Midnight
         readonly Material baseMaterial;
         const string Blue = "30DDEC", Red = "FF477A", Chalk = "ADBBCD";
 
-        public TrainingGround(Material original)
+        public TrainingGround(Material original, bool includeLab = true)
         {
             baseMaterial = original;
+            if (!includeLab) return;
             land = new GameObject("Harbour proving ground").transform;
             land.position = Centre;
             Part(land, "Apron", new Vector3(25,-.22f,0), new Vector3(334,.4f,470), "12182A", true);
@@ -96,15 +97,22 @@ namespace Midnight
                 var collider = obj.GetComponent<Collider>();
                 if (collider) { collider.enabled = false; Object.Destroy(collider); }
             }
-            if (!palette.TryGetValue(hex, out var mat))
+            obj.GetComponent<MeshRenderer>().sharedMaterial = Tint(hex);
+            return obj.transform;
+        }
+
+        internal Material Tint(string hex,int kind=0)
+        {
+            string key = kind==0 ? hex : hex+"-"+kind;
+            if (!palette.TryGetValue(key, out var mat))
             {
                 ColorUtility.TryParseHtmlString("#" + hex, out var color);
                 mat = new Material(baseMaterial) { enableInstancing = true };
                 mat.SetColor("_BaseColor", color);
-                palette.Add(hex, mat);
+                if (mat.HasProperty("_Kind")) mat.SetFloat("_Kind",kind);
+                palette.Add(key, mat);
             }
-            obj.GetComponent<MeshRenderer>().sharedMaterial = mat;
-            return obj.transform;
+            return mat;
         }
 
         public void Dispose()
