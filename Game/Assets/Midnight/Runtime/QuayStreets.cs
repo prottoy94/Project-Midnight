@@ -1,243 +1,293 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Midnight
 {
-    // The physical streets stay loaded during retries and free driving.
+    // Construct strips directly, with one mesh per material and link. Only road surfaces,
+    // guard rails, closures and the garage participate in the vehicle simulation.
     internal sealed class QuayStreets
     {
         public readonly TrainingGround Kit;
-        readonly Transform streets = new GameObject("Harbour / G-D-E-H").transform;
-        public readonly GameObject Event = new GameObject("R01 / temporary closures");
-        public readonly GameObject Line = new GameObject("R01 / racing line");
-        readonly List<Mesh> batches = new List<Mesh>();
+        readonly Transform streets=new GameObject("Midnight city").transform;
+        public readonly GameObject Event=new GameObject("Race overlay");
+        readonly GameObject guide=new GameObject("Racing line");
+        readonly List<Mesh> world=new List<Mesh>(), overlay=new List<Mesh>();
         readonly Transform beacon;
-        readonly Material night=Resources.Load<Material>("HarbourNight");
-        readonly GameObject circuit=new GameObject("Quay Lights");
-        readonly GameObject ferry=new GameObject("Last Ferry");
-        const string Mint="3CF2E6", Coral="FF576F", Ice="BDE6FF";
+        public static Vector3 Bay=>CityRoads.Node('G')+Vector3.left*44;
+        const string Mint="38ECD9", Coral="FF5169", Gold="FFBF49", Ice="DBECFF";
 
-        public static Vector3 Pos(RoadPoint p, float y=0) => new Vector3(p.X,y,p.Z);
-        public static Quaternion Facing(RoadPoint p) => Quaternion.LookRotation(new Vector3(p.FX,0,p.FZ));
-
-        Transform Piece(Transform parent,string name,float distance,float lane,float h,Vector3 dimensions,
-                        string color,bool solid=false,bool sprint=false)
+        sealed class Surface
         {
-            var p=QuayRoute.Point(distance,sprint).Lane(lane);
-            var t=Kit.Part(parent,name,Pos(p,h),dimensions,color,solid);
-            t.rotation=Facing(p);
-            if(night && name=="Road" && (distance<180 || distance>3020))
-                t.GetComponent<MeshRenderer>().sharedMaterial=Kit.Tint("232E48",3);
-            if(night && (name=="Tower" || name=="Freight"))
-                t.GetComponent<MeshRenderer>().sharedMaterial=Kit.Tint(color,1);
-            return t;
+            readonly List<Vector3> vertices=new List<Vector3>();
+            readonly List<int> indices=new List<int>();
+            public void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,bool both=false)
+            {
+                int i=vertices.Count;
+                vertices.Add(a);vertices.Add(b);vertices.Add(c);vertices.Add(d);
+                indices.AddRange(new[]{i,i+1,i+2,i,i+2,i+3});
+                if(both) indices.AddRange(new[]{i,i+2,i+1,i,i+3,i+2});
+            }
+            public void Box(Vector3 centre,Vector3 f,Vector3 size)
+            {
+                var side=Vector3.Cross(Vector3.up,f).normalized*(size.x*.5f);
+                var front=f.normalized*(size.z*.5f);
+                var y=Vector3.up*size.y;
+                var a=centre-side-front-y*.5f;
+                var b=a+front*2; var c=b+side*2; var d=a+side*2;
+                Quad(a+y,b+y,c+y,d+y); Quad(a,d,c,b);
+                Quad(a,b,b+y,a+y); Quad(c,d,d+y,c+y);
+                Quad(b,c,c+y,b+y); Quad(d,a,a+y,d+y);
+            }
+            public void Build(Transform parent,Material mat,List<Mesh> owned,bool solid=false)
+            {
+                if(vertices.Count==0) return;
+                var mesh=new Mesh {name=parent.name+" surface",indexFormat=IndexFormat.UInt32};
+                mesh.SetVertices(vertices); mesh.SetTriangles(indices,0); mesh.RecalculateNormals();
+                owned.Add(mesh);
+                var child=new GameObject(solid?"Drive surface":"Detail",typeof(MeshFilter),typeof(MeshRenderer));
+                child.transform.SetParent(parent,false);
+                child.GetComponent<MeshFilter>().sharedMesh=mesh;
+                child.GetComponent<MeshRenderer>().sharedMaterial=mat;
+                if(solid) child.AddComponent<MeshCollider>().sharedMesh=mesh;
+            }
+        }
+
+        readonly Dictionary<Material,Surface> groups=new Dictionary<Material,Surface>();
+        Surface Paint(string hex,int kind=0)
+        {
+            var mat=Kit.Tint(hex,kind);
+            if(!groups.TryGetValue(mat,out var s)) groups[mat]=s=new Surface();
+            return s;
+        }
+        void Flush(Transform parent,List<Mesh> meshes)
+        {
+            foreach(var pair in groups) pair.Value.Build(parent,pair.Key,meshes);
+            groups.Clear();
         }
 
         public QuayStreets(Material original)
         {
-            Kit = new TrainingGround(night ? night : original,false);
-            Kit.Part(streets,"Street foundation",new Vector3(2300,-.2f,-70),new Vector3(2350,.4f,1380),"12172A",true);
-            circuit.transform.SetParent(Event.transform,false);
-            ferry.transform.SetParent(Event.transform,false);
-            Line.transform.SetParent(circuit.transform,false);
-            for (int m=0; m<QuayRoute.Length; m+=10)
+            var night=Resources.Load<Material>("HarbourNight");
+            Kit=new TrainingGround(night?night:original,false);
+            foreach(var road in CityRoads.Links) BuildLink(road);
+            for(char id='A';id<='I';id++) Intersection(id);
+            Garage();
+            Flush(streets,world);
+            beacon=Kit.Part(streets,"Next gate",Vector3.zero,new Vector3(26,.05f,.48f),Gold);
+            Show(false);
+        }
+
+        static void Stripe(Surface s,RoadLine l,float from,float to,float lane,float width,float h)
+        {
+            Vector3 up=Vector3.up*h;
+            s.Quad(l.Lane(from,lane-width*.5f)+up,l.Lane(to,lane-width*.5f)+up,
+                l.Lane(to,lane+width*.5f)+up,l.Lane(from,lane+width*.5f)+up);
+        }
+
+        void BuildLink(Street e)
+        {
+            var parent=new GameObject(e.Id+" / "+e.Level).transform;
+            parent.SetParent(streets,false);
+            var l=e.Line;
+            var road=new Surface(); var walls=new Surface();
+            bool tunnel=e.Level==Deck.Tunnel;
+            bool bypass=e.Level==Deck.Bypass;
+            bool quay=e.Id=="DG";
+            string left=tunnel?Gold:bypass?"6BDFFF":Mint;
+            string right=tunnel?"FF7750":bypass?"BD90FF":Coral;
+            int count=Mathf.CeilToInt((l.Length-196)/3);
+            for(int i=0;i<count;i++)
             {
-                Piece(streets,"Road",m,0,.002f,new Vector3(21,.004f,11.6f),"283449");
-                Piece(streets,"Divider",m,0,.014f,new Vector3(.14f,.01f,3.3f),"96ABB9");
-                Piece(Line.transform,"Apex",m,2.8f,.049f,new Vector3(.25f,.025f,4),Mint);
+                float a=Mathf.Lerp(98,l.Length-98,(float)i/count);
+                float b=Mathf.Lerp(98,l.Length-98,(float)(i+1)/count);
+                Stripe(road,l,a,b,0,28,0);
+                if(i%3==0) Stripe(Paint("91A2B9"),l,a,b,0,.17f,.042f);
+                bool inside=tunnel && a>230 && b<l.Length-230;
+                float height=inside?8.8f:1.12f;
+                for(int j=-1;j<=1;j+=2)
+                {
+                    var p=l.Lane(a,14*j); var q=l.Lane(b,14*j);
+                    var top=Vector3.up*height;
+                    walls.Quad(p,q,q+top,p+top,true);
+                    if(i==0 || i==count-1)
+                    {
+                        // Seal the narrow shoulder where the round junction joins a straight guardrail.
+                        var edge=i==0?p:q;
+                        var end=edge+l.Side(i==0?a:b)*(j*6);
+                        walls.Quad(edge,end,end+top,edge+top,true);
+                    }
+                    var light=Paint(j<0?left:right);
+                    Stripe(light,l,a,b,12.95f*j,.26f,.05f);
+                    var offset=Vector3.up*(inside?3.2f:.78f)-l.Side(a)*(.12f*j);
+                    light.Quad(p+offset,q+offset,q+offset+Vector3.up*.15f,p+offset+Vector3.up*.15f,true);
+                    if(i%12==0)
+                    {
+                        var f=l.Forward(a);
+                        if(inside)
+                            light.Box(p-l.Side(a)*j*6.5f+Vector3.up*8.45f,f,new Vector3(9,.16f,.55f));
+                        else
+                        {
+                            Paint("354765").Box(p+Vector3.up*3,f,new Vector3(.3f,6,.3f));
+                            light.Box(p+Vector3.up*6,f,new Vector3(.6f,.34f,2));
+                        }
+                    }
+                }
+                if(inside)
+                {
+                    Vector3 up=Vector3.up*8.8f;
+                    walls.Quad(l.Lane(a,-14)+up,l.Lane(a,14)+up,l.Lane(b,14)+up,l.Lane(b,-14)+up,true);
+                }
+                if(bypass && a>260 && b<l.Length-260)
+                    Paint("263354").Quad(l.Lane(a,-14)-Vector3.up*.4f,l.Lane(a,14)-Vector3.up*.4f,
+                        l.Lane(b,14)-Vector3.up*.4f,l.Lane(b,-14)-Vector3.up*.4f);
+            }
+            road.Build(parent,Kit.Tint(quay?"232E48":RoadColour(e),quay?3:5),world,true);
+            walls.Build(parent,Kit.Tint(tunnel?"222C49":"384668"),world,true);
+            if(!bypass && !tunnel) Skyline(e);
+            Flush(parent,world);
+        }
+        static string RoadColour(Street e)=>e.Level==Deck.Tunnel?"21263F":e.Level==Deck.Bypass?"2C3854":"283349";
+
+        void Skyline(Street e)
+        {
+            var line=e.Line;
+            bool market=e.Id=="DE",harbour=e.Id=="GH" || e.Id=="HI";
+            for(int k=0;158+42*k<line.Length-125;k++)
+            {
+                float d=158+42*k;
+                var f=line.Forward(d);f.y=0;f.Normalize();
                 for(int side=-1;side<=1;side+=2)
                 {
-                    bool junction=Junction(m);
-                    string neon = side<0 ? Mint : Coral;
-                    if(!junction)
+                    if(harbour && side==1) continue;
+                    var p=line.Lane(d,side*(37+(k%3)*4));
+                    bool clear=true;
+                    foreach(var other in CityRoads.Links)
                     {
-                        Piece(streets,"Margin",m,side*9.65f,.023f,new Vector3(.2f,.02f,11.5f),neon);
-                        if(m%40==0)
-                        {
-                            Piece(streets,"Post",m,side*11,2,new Vector3(.25f,4,.25f),"3E5273");
-                            Piece(streets,"Lantern",m,side*11,4,new Vector3(.6f,.45f,.6f),Ice);
-                        }
+                        if(e==other || other.Level==Deck.Tunnel) continue;
+                        other.Line.Nearest(p,out float sq);
+                        if(sq<38*38) { clear=false; break; }
                     }
-                    if((side<0 && m>=1340 && m<=1550) || m%40!=0 || junction || Junction(m+10) || Junction(m-10)) continue;
-                    float height=16+(m/10*17+side*3+71)%51;
-                    if (side>0 || m<2300)
-                    {
-                        float offset=side*(32+(m/10%4)*3);
-                        Piece(streets,"Tower",m,offset,height*.5f,new Vector3(24,height,24),
-                            m%80==0 ? "16203B" : "1D2950");
-                        Piece(streets,"Sign",m,offset-side*12.1f,7,new Vector3(.25f,4,2),neon);
-                        Piece(streets,"Roof trim",m,offset,height,new Vector3(24.2f,.25f,24.2f),
-                            m%80==0 ? "457BA2":"9D5269");
-                    }
-                    else
-                    {
-                        Piece(streets,"Pier light",m,-16,2,new Vector3(.55f,4,.55f),Mint);
-                    }
+                    if(!clear) continue;
+                    float h=(p.y>20?9:market?18:28)+(k*29+11*side+41)%(p.y>20?18:62);
+                    string accent=market?(k%2==0?"FF923C":Coral):(k%3==0?Mint:"7079F0");
+                    Paint(k%2==0?"192543":"223054",1).Box(p+Vector3.up*(h*.5f-10),f,new Vector3(26,h+20,31));
+                    Paint(accent).Box(p+Vector3.up*h,f,new Vector3(26.2f,.5f,31.2f));
+                    Paint(accent).Box(p-line.Side(d)*side*13.2f+Vector3.up*6,f,new Vector3(.5f,market?7:2,market?3:15));
                 }
             }
-            Kit.Part(streets,"Harbour",new Vector3(1800,.008f,-506),new Vector3(870,.01f,148),"0C3458");
-            for(int i=0;i<35;i++)
-                Kit.Part(streets,"Reflection",new Vector3(1430+i*21,.02f,-464-i%5*13),
-                    new Vector3(.55f,.01f,10+i%7*3),i%2==0?"266682":"493F67");
-
-            foreach(int d in new[]{0,800,1500,2300})
-            {
-                foreach(int side in new[]{-1,1})
-                {
-                    Piece(streets,"Junction exit",d,side*39,.006f,new Vector3(58,.008f,18),"29354A");
-                    Piece(streets,"Crossing",d,side*14,.024f,new Vector3(.45f,.02f,17),Ice);
-                    Piece(circuit.transform,"Race barrier",d,side*11,.65f,new Vector3(.6f,1.3f,19),Coral,true);
-                }
-            }
-            for(int d=0;d<3200;d+=100)
-            {
-                string tint=d==0 ? Coral : Mint;
-                foreach(int side in new[]{-1,1})
-                    Piece(circuit.transform,"Timing post",d,side*9.9f,3,new Vector3(.34f,6,.34f),tint);
-                Piece(circuit.transform,"Timing beam",d,0,6,new Vector3(20,.32f,.45f),tint);
-            }
-            for(int i=0;i<20;i++)
-                Piece(circuit.transform,"Finish",0,i-9.5f,.035f,new Vector3(1,.03f,1),i%2==0 ? Ice : "171928");
-            // Keep the physics foundation and event barriers separate from visual batches.
-            Extension();
-            Garage();
-            Batch(streets);
-            Batch(Line.transform);
-            Batch(circuit.transform);
-            Batch(ferry.transform);
-            beacon=Kit.Part(Event.transform,"Next gate",Vector3.zero,new Vector3(19,.06f,.4f),"FFCF53");
-            Line.SetActive(false);
         }
 
-        public void Select(bool sprint,bool debug)
+        void Intersection(char id)
         {
-            circuit.SetActive(!sprint);
-            ferry.SetActive(sprint);
-            Line.SetActive(debug && !sprint);
-            sprintLine.SetActive(debug && sprint);
-        }
-
-        readonly GameObject sprintLine=new GameObject("Sprint line");
-
-        void Extension()
-        {
-            sprintLine.transform.SetParent(ferry.transform,false);
-            for(int d=0;d<=3680;d+=10)
+            var centre=CityRoads.Node(id);
+            var disc=new Surface();var ring=new Surface();
+            var open=new List<Vector3>();
+            foreach(var e in CityRoads.Links)
+                if(e.Id.Contains(id)) open.Add((e.From(id,100)-centre).normalized);
+            for(int i=0;i<180;i++)
             {
-                if(d>=1700)
-                {
-                    Piece(streets,"Glass Mile",d,0,.007f,new Vector3(21,.004f,11.6f),"27354A",false,true);
-                    Piece(streets,"Divider",d,0,.019f,new Vector3(.14f,.01f,3),"8499A7",false,true);
-                    for(int side=-1;side<=1;side+=2)
-                    {
-                        if(d>1770 || side==1)
-                            Piece(streets,"Margin",d,side*9.65f,.023f,new Vector3(.22f,.02f,11.5f),side<0?Mint:Coral,false,true);
-                        if(d>1820 && d%40==0)
-                        {
-                            float h=d<2700?32+d%53:6+d%13;
-                            Piece(streets,"Freight",d,side*32,h*.5f,new Vector3(25,h,24),side<0?"253650":"1B233D",false,true);
-                            Piece(streets,"Lightbox",d,side*19,5,new Vector3(1,3,14),d<2700?"54AEE4":"E98544",false,true);
-                        }
-                    }
-                }
-                if(d<=3600 && d%100==0)
-                {
-                    foreach(int side in new[]{-1,1})
-                        Piece(ferry.transform,"Post",d,side*9.9f,3,new Vector3(.35f,6,.35f),Mint,false,true);
-                    Piece(ferry.transform,"Beam",d,0,6,new Vector3(20,.35f,.45f),d==3600?Coral:Mint,false,true);
-                }
-                if(d<=3600) Piece(sprintLine.transform,"Line",d,1,.054f,new Vector3(.3f,.03f,4),Mint,false,true);
+                var a=Quaternion.Euler(0,2*i,0)*Vector3.forward;
+                var b=Quaternion.Euler(0,2*i+2,0)*Vector3.forward;
+                var p=centre+a*100;var q=centre+b*100;
+                disc.Quad(centre+a*.02f,p,q,centre+b*.02f);
+                if(open.Exists(v=>Vector3.Dot((a+b).normalized,v)>.987f)) continue;
+                ring.Quad(p,q,q+Vector3.up*1.35f,p+Vector3.up*1.35f,true);
+                Paint("DA9651").Quad(p-a*1.2f+Vector3.up*.04f,p-a*.7f+Vector3.up*.04f,
+                    q-b*.7f+Vector3.up*.04f,q-b*1.2f+Vector3.up*.04f);
             }
-            Piece(ferry.transform,"Race barrier",1380,0,1,new Vector3(19,2,.5f),Coral,true);
-            Piece(circuit.transform,"Race barrier",1820,0,1,new Vector3(19,2,.5f),Coral,true,true);
-            for(int i=0;i<20;i++)
-                Piece(ferry.transform,"Finish",3600,i-9.5f,.036f,new Vector3(1,.03f,1),i%2==0 ? Ice : "171928",false,true);
-            Batch(sprintLine.transform);
+            disc.Quad(centre+new Vector3(-.05f,0,-.05f),centre+new Vector3(-.05f,0,.05f),
+                centre+new Vector3(.05f,0,.05f),centre+new Vector3(.05f,0,-.05f));
+            disc.Build(streets,Kit.Tint("222E47",5),world,true);
+            ring.Build(streets,Kit.Tint("3D4E65"),world,true);
+            Flush(streets,world);
         }
-
-        public static RoadPoint Bay => QuayRoute.At(0).Lane(-20);
 
         void Garage()
         {
-            Piece(streets,"Workshop",0,-35,5,new Vector3(19,10,38),"213459",true);
-            Piece(streets,"Roller door",0,-25.4f,2.5f,new Vector3(.3f,5,12),"132138");
-            Piece(streets,"Canopy",0,-22,5,new Vector3(8,.3f,16),Mint);
-            for(int j=0;j<12;j++)
-                Piece(streets,"Door slat",0,-25.17f,.25f+j*.39f,new Vector3(.12f,.075f,12),"294168");
-            foreach(int sign in new[]{-1,1})
+            Vector3 at=Bay;
+            Kit.Part(streets,"Workshop",at+new Vector3(-15,5,0),new Vector3(19,10,38),"213459",true);
+            void Trim(float x,float y,float z,float w,float h,float depth,string color)
+                =>Paint(color).Box(at+new Vector3(x,y,z),Vector3.forward,new Vector3(w,h,depth));
+            Trim(-5.4f,2.5f,0,.3f,5,12,"132138");
+            Trim(-2,5,0,8,.3f,16,Mint);
+            for(int j=0;j<12;j++) Trim(-5.17f,.25f+j*.39f,0,.12f,.075f,12,"294168");
+            for(int j=-1;j<=1;j+=2)
             {
-                Piece(streets,"Bay marking",0,-20+sign*2.4f,.04f,new Vector3(.09f,.04f,14),Mint);
-                for(int j=0;j<8;j++)
-                    Piece(streets,"Hatching",sign*5,-23.5f+j,.04f,new Vector3(.46f,.04f,.8f),"96ACC8")
-                        .Rotate(0,30,0);
+                Trim(j*2.4f,.04f,0,.09f,.04f,14,Mint);
+                Trim(-5,2.6f,j*7,.6f,5,.8f,Coral);
             }
-            for(int i=-1;i<=1;i+=2)
-                Piece(streets,"Bay lamp",i*7,-25,2.6f,new Vector3(.6f,5,.8f),Coral);
-            // Broken reflections beneath the alternating neon shopfronts.
             for(int d=-175;d<=165;d+=20)
             {
-                if(Mathf.Abs(d)<15) continue;
-                var hue=(d+175)%40==0;
-                Piece(streets,"Arcade",d,-20,4,new Vector3(7,8,17),"1B2341");
-                Piece(streets,"Fascia",d,-16.4f,5,new Vector3(.18f,1.8f,15),hue?Mint:Coral);
+                bool hue=(d+175)%40==0;
+                Vector3 p=new Vector3(1360,0,d-115.74f);
+                Paint("1B2341").Box(p+Vector3.up*4,Vector3.forward,new Vector3(7,8,17));
+                Paint(hue?Mint:Coral).Box(p+new Vector3(3.6f,5,0),Vector3.forward,new Vector3(.18f,1.8f,15));
                 for(int j=0;j<8;j++)
+                    Paint(hue?"306181":"7B425D").Box(p+new Vector3(3.7f,2,-7+2*j),Vector3.forward,new Vector3(.13f,2.7f,1.55f));
+            }
+        }
+
+        public void Show(bool racing,bool debug=false)
+        {
+            Event.SetActive(racing);
+            beacon.gameObject.SetActive(racing);
+            guide.SetActive(racing && debug);
+        }
+
+        Course last;
+        public void Select(Course course,bool debug)
+        {
+            Show(true,debug);
+            if(course==last) return;
+            last=course;
+            foreach(var parent in new[]{Event.transform,guide.transform})
+                foreach(Transform t in parent) { t.gameObject.SetActive(false); Object.Destroy(t.gameObject); }
+            foreach(var m in overlay) Object.Destroy(m);
+            overlay.Clear();
+            var line=course.Line;
+            for(float d=0;d<line.Length-2;d+=9)
+                Stripe(Paint(Mint),line,d,Mathf.Min(line.Length,d+5),-1,.38f,.105f);
+            Flush(guide.transform,overlay);
+            for(float d=0;d<line.Length-30;d+=75)
+            {
+                var f=line.Forward(d);
+                foreach(int side in new[]{-1,1})
                 {
-                    Piece(streets,"Window",d-7+2*j,-16.3f,2,new Vector3(.13f,2.7f,1.55f),hue?"306181":"7B425D");
-                    Piece(streets,"Awning",d-7+2*j,-16,3.8f,new Vector3(1.4f,.24f,1.8f),j%2==0?"273653":"354465");
+                    var p=line.Lane(d,side*13.4f);
+                    Paint(d==0?Coral:Mint).Box(p+Vector3.up*2.5f,f,new Vector3(.28f,5,.32f));
+                }
+                if(d==0) Paint(Coral).Box(line.At(0)+Vector3.up*5,f,new Vector3(27,.34f,.4f));
+            }
+            for(int i=0;i<26;i++)
+                Paint(i%2==0?Ice:"101724").Box(line.Lane(line.Length,i-12.5f)+Vector3.up*.065f,
+                    line.Forward(line.Length),new Vector3(1,.025f,1));
+            // Close only unused exits. The deck over E and tunnel under H never join those nodes.
+            var closures=new Surface();
+            string path=course.Spec.path;
+            foreach(char node in "ABCDEFGHI")
+            {
+                if(!path.Contains(node)) continue;
+                foreach(var e in CityRoads.Links)
+                {
+                    if(!e.Id.Contains(node) || path.Contains(e.Id) || path.Contains(""+e.Id[1]+e.Id[0])) continue;
+                    var p=e.From(node,110);
+                    var f=(e.From(node,111)-p).normalized;
+                    closures.Box(p+Vector3.up*.55f,f,new Vector3(28,1.1f,.65f));
+                    Paint(Ice).Box(p+Vector3.up*1.18f,f,new Vector3(28,.12f,.64f));
                 }
             }
-            foreach(int side in new[]{-1,1})
-            {
-                var light= new GameObject("Workshop glow").AddComponent<Light>();
-                light.transform.position=Pos(Bay,4)+Vector3.forward*side*5;
-                light.type=LightType.Point;
-                light.range=17;
-                light.intensity=6;
-                light.color=side<0 ? Color.cyan : new Color(1,.18f,.35f);
-                light.shadows=LightShadows.None;
-            }
+            closures.Build(Event.transform,Kit.Tint(Coral),overlay,true);
+            Flush(Event.transform,overlay);
         }
 
-        static bool Junction(int m)
-        {
-            int d=(m+3200)%3200;
-            return d<15 || d>3185 || Mathf.Abs(d-800)<15 || Mathf.Abs(d-1500)<15 || Mathf.Abs(d-2300)<15;
-        }
-
-        public void Mark(RoadPoint p)
-        {
-            beacon.position=Pos(p,.065f);
-            beacon.rotation=Facing(p);
-        }
-
-        void Batch(Transform parent)
-        {
-            var groups=new Dictionary<Material,List<CombineInstance>>();
-            foreach(Transform child in parent)
-            {
-                var filter=child.GetComponent<MeshFilter>();
-                if(!filter || child.name=="Workshop" || child.name=="Street foundation" || child.name=="Race barrier") continue;
-                var mat=child.GetComponent<MeshRenderer>().sharedMaterial;
-                if(!groups.TryGetValue(mat,out var list)) groups.Add(mat,list=new List<CombineInstance>());
-                list.Add(new CombineInstance { mesh=filter.sharedMesh, transform=child.localToWorldMatrix });
-                child.gameObject.SetActive(false);
-                Object.Destroy(child.gameObject);
-            }
-            foreach(var pair in groups)
-            {
-                var mesh=new Mesh { name="Quay street batch", indexFormat=UnityEngine.Rendering.IndexFormat.UInt32 };
-                mesh.CombineMeshes(pair.Value.ToArray());
-                batches.Add(mesh);
-                var obj=new GameObject("Street batch",typeof(MeshFilter),typeof(MeshRenderer));
-                obj.transform.SetParent(parent,false);
-                obj.GetComponent<MeshFilter>().sharedMesh=mesh;
-                obj.GetComponent<MeshRenderer>().sharedMaterial=pair.Key;
-            }
-        }
+        public void Mark(Vector3 p,Vector3 f) =>
+            beacon.SetPositionAndRotation(p+Vector3.up*.098f,Quaternion.LookRotation(f));
 
         public void Dispose()
         {
-            foreach(var mesh in batches) Object.Destroy(mesh);
+            foreach(var m in world) Object.Destroy(m);
+            foreach(var m in overlay) Object.Destroy(m);
             Kit.Dispose();
         }
     }

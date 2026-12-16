@@ -16,6 +16,7 @@ namespace Midnight
         bool atTrack, smoke, switching, failed, trial;
         int count, startFrame;
         static bool returned, enterQuay;
+        public static bool OpenAtlas { get; private set; }
         GUIStyle title, detail, action;
 
         void Awake()
@@ -80,7 +81,8 @@ namespace Midnight
                 Switch();
                 return;
             }
-            if (keys?.enterKey.wasPressedThisFrame == true || pad?.buttonSouth.wasPressedThisFrame == true)
+            OpenAtlas = keys?.mKey.wasPressedThisFrame == true;
+            if (OpenAtlas || keys?.enterKey.wasPressedThisFrame == true || pad?.buttonSouth.wasPressedThisFrame == true)
             {
                 enterQuay=true;
                 Switch();
@@ -133,12 +135,13 @@ namespace Midnight
             float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
             var before = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
-            GUI.Label(new Rect(54, 45, 900, 35), "04   /   HARBOUR DISTRICT     •     WINDOWS x64", detail);
+            GUI.Label(new Rect(54, 45, 900, 35), "06   /   HARBOUR CROWN     •     WINDOWS x64", detail);
             GUI.Label(new Rect(50, 79, 950, 80), "PROJECT MIDNIGHT", title);
             GUI.Label(new Rect(54, 153, 1040, 40),
-                "ENTER   Garage     /     H   Handling lab     /     ESC   Exit", detail);
+                "ENTER   Garage     /     M   City events     /     H   Handling lab     /     ESC   Exit", detail);
             if (GUI.Button(new Rect(54,603,246,54),"Garage   /   Events",action))
             {
+                OpenAtlas=false;
                 enterQuay=true;
                 Switch();
             }
@@ -147,7 +150,13 @@ namespace Midnight
                 enterQuay=false;
                 Switch();
             }
-            if (GUI.Button(new Rect(546,603,116,54),"Quit",action)) Application.Quit();
+            if (GUI.Button(new Rect(546,603,210,54),"City events",action))
+            {
+                enterQuay=true;
+                OpenAtlas=true;
+                Switch();
+            }
+            if (GUI.Button(new Rect(774,603,116,54),"Quit",action)) Application.Quit();
             GUI.matrix = before;
         }
     }

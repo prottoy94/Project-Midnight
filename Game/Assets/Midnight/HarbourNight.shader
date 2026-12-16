@@ -18,6 +18,9 @@ Shader "Midnight/HarbourNight"
                 float4 _BaseColor;
                 float _Kind;
             CBUFFER_END
+            float4 _MidnightFootprint;
+            float4 _MidnightDirection;
+            float4 _MidnightLight;
             struct Varyings
             {
                 float4 clipPos : SV_POSITION;
@@ -80,6 +83,24 @@ Shader "Midnight/HarbourNight"
                     c=c*(.54+grain*.27)+float3(.024,.047,.092)*pow(rim,6);
                     c+=neon*fade*fade*beam*(.08+.68*ripple*ripple);
                     c+=float3(.85,.04,.125)*smoothstep(7,10,lane)*(.01+.13*grain);
+                }
+                if (_Kind==4) // blue safety glass
+                {
+                    float3 r=reflect(-v,n);
+                    float band=1-smoothstep(.01,.075,abs(r.y-.31));
+                    c=c*(.42+.76*saturate(r.y)) + float3(.07,.18,.32)*(rim*rim+.62*band);
+                }
+                if ((_Kind==5 || _Kind==3) && _MidnightFootprint.w>0)
+                {
+                    float3 delta=p-_MidnightFootprint.xyz;
+                    float3 f=_MidnightDirection.xyz;
+                    float2 q=abs(float2(dot(delta.xz,float2(f.z,-f.x)),dot(delta,f)));
+                    float depth=abs(delta.y-f.y*dot(delta,f));
+                    float contact=1-smoothstep(.5,1.18,depth);
+                    float2 edge=q-float2(_MidnightDirection.w,_MidnightFootprint.w-.35);
+                    float d=length(max(edge,0))+min(0,max(edge.x,edge.y));
+                    c*=1-.84*contact*(1-smoothstep(-.16,.52,d));
+                    c+=_MidnightLight.rgb*contact*.66*exp2(-4.6*abs(d-.06));
                 }
                 return half4(lerp(c,float3(.013,.018,.058),smoothstep(40,430,dist)*.95),1);
             }

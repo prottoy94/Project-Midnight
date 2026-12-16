@@ -1,7 +1,7 @@
 # Run in a fresh PowerShell process. Only child processes inherit these cache paths.
 [CmdletBinding()]
 param(
-    [ValidateSet('Check','Prepare','Test','Build','Smoke','Verify','Handling','Race','RaceSoak','Playtest','PlayerChecks','Preview','Open')]
+    [ValidateSet('Check','Prepare','Test','Build','Smoke','Verify','Handling','Race','RaceSoak','City','Playtest','PlayerChecks','Preview','Fleet','Open')]
     [string]$Action = 'Check',
     [string]$Editor,
     [string]$Player
@@ -102,7 +102,7 @@ try {
         Start-Process -FilePath $Editor -ArgumentList ('-projectPath "' + $game + '" -logFile "' + $qa + '\Editor.log" -upmLogFile "' + $qa + '\UPM.log"')
         return
     }
-    if ($Action -in 'Prepare','Verify','Handling','Race','RaceSoak','Playtest') {
+    if ($Action -in 'Prepare','Verify','Handling','Race','RaceSoak','City','Playtest') {
         Invoke-EditorStage Prepare @('-executeMethod','Midnight.Editor.PhaseOneBuild.Prepare','-quit') 'MIDNIGHT PREPARE PASS'
         foreach ($item in 'Packages\packages-lock.json','Assets\Midnight\Scenes\Bootstrap.unity','Assets\Midnight\Scenes\TestTrack.unity','Assets\Midnight\Content\MidnightURP.asset') {
             if (!(Test-Path "$game\$item")) { throw "Setup did not produce $item" }
@@ -110,20 +110,20 @@ try {
         $bytes = (Get-ChildItem "$game\Library" -Recurse -File | Measure-Object Length -Sum).Sum
         "LibraryBytes=$bytes" | Add-Content "$qa\metrics.txt"
     }
-    if ($Action -in 'Test','Verify','Handling','Race','RaceSoak','Playtest') {
+    if ($Action -in 'Test','Verify','Handling','Race','RaceSoak','City','Playtest') {
         $xml = "$qa\results.xml"
         Invoke-EditorStage Test @('-runTests','-testPlatform','EditMode','-assemblyNames','Midnight.Tests','-testResults',$xml) ''
         $tests = ([xml](Get-Content $xml -Raw)).'test-run'
-        if ($tests.result -ne 'Passed' -or [int]$tests.passed -lt 19 -or [int]$tests.failed -ne 0) { throw "Check $xml" }
+        if ($tests.result -ne 'Passed' -or [int]$tests.passed -lt 24 -or [int]$tests.failed -ne 0) { throw "Check $xml" }
     }
-    if ($Action -in 'Build','Preview','Verify','Handling','Race','RaceSoak','Playtest') {
+    if ($Action -in 'Build','Preview','Fleet','Verify','Handling','Race','RaceSoak','City','Playtest') {
         $method = if ($Action -eq 'Preview') { 'Preview' } else { 'Build' }
         Invoke-EditorStage Build @('-executeMethod',"Midnight.Editor.PhaseOneBuild.$method",'-quit') 'MIDNIGHT BUILD PASS'
         $line = (Select-String "$qa\Build.log" -Pattern 'MIDNIGHT BUILD PASS (.+?\.exe)' | Select-Object -Last 1)
         $Player = $line.Matches[0].Groups[1].Value.Replace('/','\')
         Write-Host "Windows $method output: $Player"
     }
-    if ($Action -in 'Smoke','Preview','Verify','Handling','Race','RaceSoak','Playtest','PlayerChecks') {
+    if ($Action -in 'Smoke','Preview','Verify','Handling','Race','RaceSoak','City','Playtest','PlayerChecks') {
         if (!$Player -or !(Test-Path -LiteralPath $Player -PathType Leaf)) { throw 'Specify -Player with the built Midnight.exe.' }
         $Player = (Resolve-Path -LiteralPath $Player).Path
         if ($Player -notlike "$local\Builds\P1-*\Midnight.exe") { throw 'Expected a local Phase 1 build.' }
@@ -135,7 +135,7 @@ try {
     if ($Action -eq 'Preview') {
         # Only package fresh Unity output. Never include a previous player profile or a debug folder.
         $base = Split-Path -Parent $Player
-        $id = 'Harbour-' + (Split-Path -Leaf $base).Substring(3)
+        $id = 'MidnightCareer-' + (Split-Path -Leaf $base).Substring(3)
         $zip = "$local\Builds\$id.zip"
         $target = "$local\Builds\$id"
         if ((Test-Path -LiteralPath $zip) -or (Test-Path -LiteralPath $target)) { throw 'Build ID is in use.' }
@@ -190,18 +190,30 @@ try {
             }
         }
     }
-    if ($Action -in 'Playtest','PlayerChecks') {
+    if ($Action -eq 'Fleet') {
+        $log = "$qa\Fleet.log"
+        Invoke-CheckedProcess $Player @('-midnightFleet','-screen-fullscreen','0','-screen-width','960','-screen-height','540','-logFile',$log) $log 'MIDNIGHT FLEET PASS' 600
+        Select-String -LiteralPath $log -SimpleMatch 'MIDNIGHT ' | ForEach-Object { $_.Line }
+    }
+    if ($Action -in 'Playtest','City','PlayerChecks') {
         foreach ($stage in 'Journey','Reload') {
             $log = "$qa\$stage.log"
-            Invoke-CheckedProcess $Player @("-midnight$stage",'-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$log) $log "MIDNIGHT $($stage.ToUpperInvariant()) PASS" 600
+            Invoke-CheckedProcess $Player @("-midnight$stage",'-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$log) $log "MIDNIGHT $($stage.ToUpperInvariant()) PASS" 1500
             Select-String -LiteralPath $log -SimpleMatch 'MIDNIGHT ' | ForEach-Object { $_.Line }
         }
     }
-    if ($Action -in 'RaceSoak','PlayerChecks') {
+    if ($Action -in 'RaceSoak','City','PlayerChecks') {
         $log = "$qa\QuayCheck.log"
         Invoke-CheckedProcess $Player @('-quayCheck','-screen-fullscreen','0','-screen-width','960','-screen-height','540','-logFile',$log) $log 'QUAY CHECK PASS' 4000
         $finished = @(Select-String -LiteralPath $log -Pattern 'QUAY FINISH run=\d+ seconds=[0-9.,]+ recoveries=0')
-        if ($finished.Count -ne 12) { throw "Expected 12 clean races. Review $log" }
+        $events = (Get-Content "$game\Assets\Midnight\Content\Resources\CityEvents.json" -Raw | ConvertFrom-Json).events
+        if ($finished.Count -ne $events.Count) { throw "Expected $($events.Count) clean races. Review $log" }
+        foreach ($spec in $events) {
+            if (!($finished.Line -match (" id=" + [regex]::Escape($spec.id) + " .* rivals=" + $spec.rivals + " "))) {
+                throw "Missing finish or incorrect rival count for $($spec.id)"
+            }
+        }
+        if (!(Select-String -LiteralPath $log -SimpleMatch 'CITY SURVEY PASS' -Quiet)) { throw 'Road survey missing.' }
         $finished | ForEach-Object { $_.Line }
     }
     if ($inconclusive) { throw "Review actual frame rates in $qa\Handling.csv" }

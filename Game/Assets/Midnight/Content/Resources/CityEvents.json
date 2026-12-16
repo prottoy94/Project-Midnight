@@ -1,0 +1,18 @@
+{
+  "pace": [0.82,0.95,1.05],
+  "prizes": [900,800,700,600],
+  "events": [
+    {"id":"R01","title":"Quay Lights","path":"GDEHG","format":"Circuit","laps":2,"rivals":3,"gold":0},
+    {"id":"R02","title":"Last Ferry","path":"GHEFI","format":"Sprint","laps":1,"rivals":3,"gold":0},
+    {"id":"R03","title":"Climb to Dawn","path":"HEBA","format":"Trial","laps":1,"rivals":0,"gold":110},
+    {"id":"R04","title":"Lantern Run","path":"DEHIFD","format":"Circuit","laps":2,"rivals":3,"gold":0},
+    {"id":"R05","title":"Deep Water","path":"GIHED","format":"Sprint","laps":1,"rivals":3,"gold":0},
+    {"id":"R06","title":"Double Deck","path":"DFIG","format":"Trial","laps":1,"rivals":0,"gold":151},
+    {"id":"R07","title":"Red Terrace","path":"DABED","format":"Circuit","laps":2,"rivals":3,"gold":0},
+    {"id":"R08","title":"Closing Time","path":"CBEDG","format":"Sprint","laps":1,"rivals":3,"gold":0},
+    {"id":"R09","title":"Skyline Split","path":"IFCBA","format":"Trial","laps":1,"rivals":0,"gold":154},
+    {"id":"R10","title":"Over the Signs","path":"FDEBCF","format":"Circuit","laps":2,"rivals":3,"gold":0},
+    {"id":"R11","title":"Night Freight","path":"GIFEHG","format":"Circuit","laps":2,"rivals":3,"gold":0},
+    {"id":"R12","title":"Harbour Crown","path":"GDABCFIHG","format":"Circuit","laps":2,"rivals":3,"gold":0}
+  ]
+}

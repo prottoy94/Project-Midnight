@@ -39,7 +39,7 @@ namespace Midnight
         {
             volume=level;
             motor.volume=menu ? 0 : .055f*level;
-            motor.pitch=Mathf.Lerp(motor.pitch,1+Mathf.Clamp(car.Speed/(4+Mathf.Abs(car.Gear)*6),0,1.3f),.1f);
+            motor.pitch=Mathf.Lerp(motor.pitch,car.EngineTone*(1+Mathf.Clamp(car.Speed/(4+Mathf.Abs(car.Gear)*6),0,1.3f)),.1f);
             chime.volume=.09f*level;
         }
 

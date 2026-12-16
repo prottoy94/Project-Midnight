@@ -123,4 +123,6 @@ Known issues and recovery point
 Next step or player decision
 ~~~
 
-**For the next session** — Read the Windows checks in Plan.md. Use the installed Unity 6000.3.30f1 on D:. The local P4 preview runs from the extracted Project Midnight directory under LocalOnly/Builds. See Tools/HowToPlay.txt. Keep the human handling, gamepad, disconnected playthrough and sound review open. Gather feedback before P5. Use development builds for automated tests and the Preview action for local feedback packages.
+**For the next session** — Read the P6 evidence in Plan.md. The current Windows package and extracted player are in `LocalOnly/Builds/MidnightCareer-20261216-131234-408` and the matching ZIP. The P5 MidnightCity preview is retained. Use Enter for Garage Quay and Career, M for Quick race and H for the handling lab.
+
+Use Unity 6000.3.30f1 on D: with `Tools/Phase1.ps1`. City checks the campaign, save recovery and all routes with rivals. Fleet measures the three stock cars. Preview builds, packages, extracts and launches a fresh local Windows player. Keep `R01` through `R12` in order and preserve the car and part indices used by PM3 saves. Use Midnight > City > Route editor to append quick races. Human handling, balance, controller, sound and disconnected playthrough checks remain open. Start P7 when requested.

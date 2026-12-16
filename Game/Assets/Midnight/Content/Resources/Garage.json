@@ -1,0 +1,23 @@
+{
+  "cars": [
+    {"id":"kite","name":"Kite RS","body":"Compact hatch","drive":"FWD","price":0,"mass":1220,"torque":1060,"brake":2020,"front":1.18,"rear":1.25,"spring":37500,"axle":2.61,"track":1.64,"length":4.18,"height":0.99,"exhaust":1.0},
+    {"id":"veil","name":"Veil S2","body":"Sport coupe","drive":"RWD","price":2400,"mass":1280,"torque":1190,"brake":2160,"front":1.26,"rear":1.13,"spring":41000,"axle":2.67,"track":1.68,"length":4.47,"height":0.82,"exhaust":1.19},
+    {"id":"sumit","name":"Sumit GT","body":"Turbo saloon","drive":"AWD","price":4200,"mass":1540,"torque":1450,"brake":2310,"front":1.24,"rear":1.36,"spring":47500,"axle":2.86,"track":1.70,"length":4.76,"height":1.05,"exhaust":0.86}
+  ],
+  "slots": [
+    {"name":"Tyres","a":"Sport","b":"Track","one":600,"two":1100,"mask":7,"note":"More grip makes slides harder to start."},
+    {"name":"Brakes","a":"Vented","b":"Race","one":450,"two":880,"mask":7,"note":"Firmer pedal and more bite under braking."},
+    {"name":"Engine","a":"Street","b":"Club","one":850,"two":1650,"mask":7,"note":"Extra torque can break traction on corner exits."},
+    {"name":"Suspension","a":"Sport","b":"Coilovers","one":550,"two":990,"mask":7,"note":"Stiffer springs give a firmer ride over crests."},
+    {"name":"Boost","a":"Pulse","b":"Surge","one":700,"two":1350,"mask":7,"note":"Hold Shift on straights. Lift to recharge."},
+    {"name":"Paint","a":"Rose","b":"Lagoon","one":0,"two":0,"mask":7,"note":"Body colour only. No change to handling."},
+    {"name":"Wheels","a":"Bronze","b":"Graphite","one":280,"two":380,"mask":7,"note":"Light alloy finish. Tyre radius stays fixed."},
+    {"name":"Underglow","a":"Ice","b":"Violet","one":350,"two":400,"mask":7,"note":"Illuminated sills and light under the chassis."},
+    {"name":"Rear aero","a":"Roof blade","b":"","one":420,"two":0,"mask":1,"note":"Roof mounts for the Kite RS only."},
+    {"name":"Rear aero","a":"Ducktail","b":"","one":460,"two":0,"mask":2,"note":"Tailgate lip for the Veil S2 only."},
+    {"name":"Rear aero","a":"Touring wing","b":"","one":520,"two":0,"mask":4,"note":"Boot mounts for the Sumit GT only."}
+  ],
+  "crews":["Pier Nine","Scarlet Ridge","Crown Transit"],
+  "firstClear":300,
+  "crewBonus":650
+}

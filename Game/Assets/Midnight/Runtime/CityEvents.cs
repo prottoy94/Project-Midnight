@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Midnight
+{
+    [Serializable]
+    public class EventSpec
+    {
+        public string id,title,path,format;
+        public int laps,rivals;
+        public float gold;
+    }
+
+    [Serializable]
+    public class CityBook
+    {
+        public EventSpec[] events;
+        public float[] pace;
+        public int[] prizes;
+
+        public static CityBook Load()
+        {
+            var data=Resources.Load<TextAsset>("CityEvents");
+            var book=JsonUtility.FromJson<CityBook>(data.text);
+            if(book.events.Length<12 || book.pace.Length!=3 || book.prizes.Length!=4)
+                throw new ArgumentException("Incomplete event book");
+            // Career bits refer to fixed event IDs. Appended quick races have no career bits.
+            for(int i=0;i<12;i++)
+                if(book.events[i].id!="R"+(i+1).ToString("00") ||
+                    (i%4==3 && book.events[i].format=="Trial"))
+                    throw new ArgumentException("Invalid career slot "+(i+1));
+            if(Array.Exists(book.pace,p=>!float.IsFinite(p) || p<=0 || p>1.25f) ||
+                Array.Exists(book.prizes,v=>v<0 || v>1000000)) throw new ArgumentException("Invalid pace, prizes or garage slots");
+            var ids=new HashSet<string>();
+            foreach(var spec in book.events)
+                if(!ids.Add(spec.id)) throw new ArgumentException("Duplicate "+spec.id);
+            return book;
+        }
+    }
+
+    public sealed class Course
+    {
+        public readonly EventSpec Spec;
+        public readonly RoadLine Line;
+        public readonly bool Circuit,Trial;
+        public readonly int Gates;
+        public readonly float Step,Total;
+        public readonly List<float> Turns=new List<float>();
+        public readonly List<float> Splits=new List<float>();
+        readonly List<float> bearings=new List<float>();
+        readonly float[] speed;
+        public const float Start=125;
+        public float Length=>Line.Length;
+
+        public Course(EventSpec spec)
+        {
+            Spec=spec;
+            Circuit=spec.format=="Circuit";
+            Trial=spec.format=="Trial";
+            string path=spec.path;
+            if(string.IsNullOrWhiteSpace(spec.id) || string.IsNullOrWhiteSpace(spec.title) ||
+                string.IsNullOrEmpty(path) || path.Length<2 || (!Trial && !Circuit && spec.format!="Sprint") ||
+                Circuit!=(path[0]==path[path.Length-1]) || spec.laps<1 || spec.laps>5 ||
+                (!Circuit && spec.laps!=1) || spec.rivals<0 || spec.rivals>3 ||
+                (Trial ? spec.rivals!=0 || spec.gold<=0 : spec.rivals==0))
+                throw new ArgumentException("Invalid event "+spec.id);
+            var points=new List<Vector3>();
+            float length=0;
+            void Append(Vector3 p)
+            {
+                if(points.Count>0)
+                {
+                    float d=Vector3.Distance(p,points[points.Count-1]);
+                    if(d<.001f) return;
+                    length+=d;
+                }
+                points.Add(p);
+            }
+            void Road(Street e,char from,float start,float end)
+            {
+                int n=Mathf.CeilToInt((end-start)/3);
+                for(int i=0;i<=n;i++) Append(e.From(from,Mathf.Lerp(start,end,(float)i/n)));
+            }
+            for(int j=0;j<path.Length-1;j++)
+            {
+                char a=path[j],b=path[j+1];
+                var e=CityRoads.Between(a,b);
+                bool last=j==path.Length-2;
+                Road(e,a,j==0?Start:CityRoads.Trim,e.Line.Length-(last&&!Circuit?36:CityRoads.Trim));
+                if(last && !Circuit) break;
+                char next=last?path[1]:path[j+2];
+                if(!CityRoads.Legal(a,b,next)) throw new ArgumentException($"{spec.id} illegal turn {a}{b}{next}");
+                Vector3 centre=CityRoads.Node(b);
+                Vector3 incoming=(centre-points[points.Count-1]).normalized;
+                Vector3 outgoing=(CityRoads.Between(b,next).From(b,CityRoads.Trim)-centre).normalized;
+                float angle=Vector3.SignedAngle(incoming,outgoing,Vector3.up);
+                if(Mathf.Abs(angle)>1)
+                {
+                    Turns.Add(length);
+                    bearings.Add(angle);
+                    float radius=CityRoads.Trim/Mathf.Tan(Mathf.Abs(angle)*Mathf.Deg2Rad/2);
+                    Vector3 pivot=points[points.Count-1]+Vector3.Cross(Vector3.up,incoming)*(Mathf.Sign(angle)*radius);
+                    var arm=points[points.Count-1]-pivot;
+                    for(int k=1;k<=64;k++) Append(pivot+Quaternion.AngleAxis(angle*k/64,Vector3.up)*arm);
+                }
+                else Append(centre+outgoing*CityRoads.Trim);
+                Splits.Add(length);
+            }
+            if(Circuit) Road(CityRoads.Between(path[0],path[1]),path[0],CityRoads.Trim,Start);
+            Line=new RoadLine(points);
+            Gates=Mathf.CeilToInt(Length/25);
+            Step=Length/Gates;
+            Total=Length*spec.laps;
+            // Precompute a corner speed envelope, propagating conservative braking distances backwards.
+            speed=new float[Mathf.CeilToInt(Length/4)+1];
+            float cap=47;
+            for(int pass=0;pass<(Circuit?2:1);pass++)
+                for(int i=speed.Length-1;i>=0;i--)
+                {
+                    float m=Mathf.Min(Length,i*4);
+                    float angle=Vector3.Angle(Line.Forward(Mathf.Max(0,m-9),5),
+                        Line.Forward(Mathf.Min(Length,m+9),5))*Mathf.Deg2Rad;
+                    float limit=Mathf.Clamp(Mathf.Sqrt(4.4f*18/Mathf.Max(.001f,angle)),12,47);
+                    cap=Mathf.Min(limit,Mathf.Sqrt(cap*cap+32));
+                    speed[i]=cap;
+                }
+        }
+
+        public float Local(float metres)=>Circuit?Mathf.Repeat(metres,Length):Mathf.Clamp(metres,0,Length);
+        public Vector3 At(float metres,float lane=0)
+        {
+            float d=Local(metres);
+            var result=Line.Lane(d,lane);
+            if(!Circuit && metres<0) result+=Line.Forward(0)*metres;
+            if(!Circuit && metres>Length) result+=Line.Forward(Length)*(metres-Length);
+            return result;
+        }
+        public Vector3 Forward(float metres)=>Line.Forward(Local(metres));
+        public string Medal(float time)=>!Trial?"":time<=Spec.gold?"GOLD":time<=Spec.gold*1.10f?"SILVER":
+            time<=Spec.gold*1.25f?"BRONZE":"FINISH";
+        public string Cue(float distance)
+        {
+            float m=Local(distance);
+            for(int i=0;i<Turns.Count;i++)
+            {
+                float gap=Turns[i]-m;
+                if(gap < -44) continue;
+                if(gap>200) break;
+                string direction=bearings[i]<0?"LEFT":"RIGHT";
+                return direction+(gap<5?"   NOW":$"   {gap:0} m");
+            }
+            return "";
+        }
+        public DriverCommand Drive(Vector3 position,Vector3 forward,float distance,float velocity,float lane,float top,float pace)
+        {
+            float look=Mathf.Clamp(8+velocity*.48f,9,32);
+            Vector3 to=At(distance+look,lane)-position;
+            to.y=0;
+            float across=Vector3.Dot(Vector3.Cross(Vector3.up,forward).normalized,to);
+            float curve=2*across/Mathf.Max(4,to.sqrMagnitude);
+            float steer=Mathf.Atan(2.61f*curve)*Mathf.Rad2Deg/33*(1+.0018f*velocity*velocity);
+            int index=(int)(Local(distance+10)/4);
+            float target=Mathf.Min(top,speed[index]*pace);
+            if(Mathf.Abs(across)>look*.65f || Vector3.Dot(forward,to)<0) target=9;
+            return new DriverCommand(steer,(target-velocity)*.31f,(velocity-target-.6f)*.3f);
+        }
+    }
+
+    public sealed class CityProgress
+    {
+        public readonly Course Route;
+        public int Passed { get; private set; }
+        public int Recoveries { get; private set; }
+        public float Finish { get; private set; }=-1;
+        public float Distance { get; private set; }
+        public float SplitTime { get; private set; }
+        public int Sector { get; private set; }
+        public bool Done=>Finish>=0;
+        public bool Missed { get; private set; }
+        public int Lap=>Mathf.Min(Route.Spec.laps,1+Passed/Route.Gates);
+        public float Next=>(Passed+1)*Route.Step;
+        public Vector3 Target=>Route.At(Next);
+
+        public CityProgress(Course route) { Route=route; }
+        public void Sample(Vector3 last,Vector3 current,float clock,float dt)
+        {
+            if(Done || Missed) return;
+            if((last-current).sqrMagnitude>100) { Missed=true;return; }
+            Vector3 goal=Target, f=Route.Forward(Next);
+            float a=Vector3.Dot(last-goal,f), b=Vector3.Dot(current-goal,f);
+            if(a<0 && b>=0)
+            {
+                float t=-a/(b-a);
+                var offset=Vector3.Lerp(last,current,t)-goal;
+                if(Mathf.Abs(offset.y)>3 || Mathf.Abs(Vector3.Dot(offset,Vector3.Cross(Vector3.up,f).normalized))>13.7f)
+                { Missed=true;return; }
+                Passed++;
+                if(Passed==Route.Gates*Route.Spec.laps)
+                {
+                    Finish=clock-dt*(1-t); Distance=Route.Total; return;
+                }
+            }
+            float start=Passed*Route.Step;
+            float progress=Vector3.Dot(current-Route.At(start),Route.Forward(start));
+            if(progress>Route.Step+7 || (current-Route.At(start)).sqrMagnitude>75*75) Missed=true;
+            Distance=start+Mathf.Clamp(progress,Passed==0?-25:0,Route.Step-.01f);
+            if(Sector<Route.Splits.Count*Route.Spec.laps &&
+                Distance>=Route.Splits[Sector%Route.Splits.Count]+Route.Length*(Sector/Route.Splits.Count))
+            { Sector++;SplitTime=clock; }
+        }
+        public Vector3 Recover(float lane)
+        {
+            if(Done) return Route.At(Distance,lane);
+            Recoveries++;Missed=false;Distance=Passed*Route.Step;
+            return Route.At(Distance,lane);
+        }
+        public bool AheadOf(CityProgress other)=>Done?!other.Done||Finish<other.Finish:!other.Done&&Distance>other.Distance;
+    }
+}

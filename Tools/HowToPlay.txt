@@ -1,21 +1,54 @@
-PROJECT MIDNIGHT    /    HARBOUR DISTRICT
+PROJECT MIDNIGHT    /    HARBOUR CROWN
 Windows x64    |    Local prototype    |    Single player
 
 Extract the whole ZIP to a writable folder. Keep Midnight.exe with its
 neighbouring files. Open Midnight.exe. No Unity installation is needed.
 
-FIRST RUN
-Press Enter to visit Garage Quay. Use Up and Down to select Quay Lights,
-then Enter to start. Finish both laps to unlock Last Ferry. Winning is
-optional. The race pays 600 to 900 credits. Sport tyres cost 600 credits.
-Paint and volume changes are free. Press Enter after finishing to go back.
-Select Leave garage to explore the shared roads.
+YOUR FIRST NIGHT
+Press Enter to visit Garage Quay, Enter for Career and Enter to start
+Quay Lights. Drive two laps through the gates. Follow the turn cues or
+toggle F3 for a continuous line. Finish in any position to open R02 and
+R03. Return with Enter after the result saves.
+
+Use Up and Down to pick an event. Left and Right change rival pace.
+Try Relaxed for your first run. Pink marks the start and teal marks
+the route. The distance shown is per lap. G returns to the garage.
+
+CAREER
+Each crew runs three qualifiers and a challenge. Earn marks on two
+different qualifiers by finishing in the top three or earning a medal.
+Win the challenge to move on. You can skip any time trial.
+
+Pier Nine       R01 to R03     Win R04 Lantern Run
+Scarlet Ridge   R05 to R07     Win R08 Closing Time
+Crown Transit   R09 to R11     Win R12 Harbour Crown
+
+Every career finish pays 600 to 900 CR, including repeats. Your first
+mark per route adds 300 CR. The first win per crew challenge adds 650 CR.
+After the finale, replay any race, build your collection or drive home.
+
+MY CARS AND CUSTOMISE
+Start in the front-drive Kite RS. Under My cars, preview the rear-drive
+Veil S2 or all-wheel-drive Sumit GT. Press Enter to buy and drive.
+Select Customise to tune your active car. Up and Down select a category.
+Left and Right preview options. Enter buys and equips the displayed item.
+G discards any unconfirmed preview. Choose Stock or Amber to restore the
+original. Owned parts stay with each car and are free to refit. Purchases
+are final. You can finish the career without buying anything.
+
+QUICK RACE AND FREE DRIVE
+Press M from the main menu or garage to open every route. Quick races
+save personal bests without affecting career progress or credits.
+R03, R06 and R09 are solo time trials. Try Double Deck to drive the
+flyover and the tunnel. For open roads, select Free drive in the garage.
+Follow directions to the yellow marker and park near the workshop.
 
 DRIVING
 W or Up           Accelerate
 S or Down         Brake, then keep holding at rest to reverse
 A/D or Left/Right Steer
 Space             Handbrake
+Left Shift        Boost with throttle when fitted. Release to recharge.
 R                 Recover at the last checkpoint
 T                 Restart the event
 P                 Pause or resume
@@ -26,7 +59,8 @@ Esc               Main menu, then quit
 
 On a gamepad, steer with the left stick, use the triggers for pedals and
 the bottom face button for handbrake or confirmation. Use the D-pad to
-choose garage options. The top face button recovers the car.
+choose garage options. The top face button recovers the car on the road
+or closes a preview. The right shoulder button activates boost.
 
 HANDLING LAB
 Press H on the main menu. Drive clockwise between the coloured lines.
@@ -34,10 +68,13 @@ Tab changes the handling preset and resets the lap. R resets the car.
 
 SAVING
 Completed races and garage changes save in PlayerData beside Midnight.exe.
-Keep this folder when moving the game. A damaged save can fall back to
+Keep this folder when moving the game. To bring an older save forward,
+copy its PlayerData into a fresh extraction before starting the game.
+Keep the original copy. Older saves have no record of podium placings.
+Earn marks by racing again. A damaged save can fall back to
 garage.pm.bak. If saving fails, check folder permissions and free space.
 Retry from the results screen before leaving.
 
 This early preview uses original placeholder geometry and synthetic audio.
-It contains two events, a free-drive area and a test track. Some scenery
-has no collision. There is no traffic, online play or licensed music.
+It contains three cars, 12 events, free drive and a test track. Some
+scenery has no collision. There is no traffic, online play or licensed music.

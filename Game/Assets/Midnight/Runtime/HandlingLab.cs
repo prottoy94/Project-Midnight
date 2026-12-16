@@ -79,7 +79,8 @@ namespace Midnight
             float back = g?.leftTrigger.ReadValue() ?? 0;
             if (k != null && (k.wKey.isPressed || k.upArrowKey.isPressed)) gas = 1;
             if (k != null && (k.sKey.isPressed || k.downArrowKey.isPressed)) back = 1;
-            return new DriverCommand(steer,gas,back,k?.spaceKey.isPressed == true || g?.buttonSouth.isPressed == true);
+            return new DriverCommand(steer,gas,back,k?.spaceKey.isPressed == true || g?.buttonSouth.isPressed == true,
+                k?.leftShiftKey.isPressed == true || g?.rightShoulder.isPressed == true);
         }
 
         void FixedUpdate()

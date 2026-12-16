@@ -1,161 +1,72 @@
 using System;
+using UnityEngine;
 
 namespace Midnight
 {
-    // Horizontal world coordinates, in metres. The render mesh, AI and timing
-    // gates all sample the same continuous centreline.
-    public readonly struct RoadPoint
-    {
-        public readonly float X, Z, FX, FZ;
-        public RoadPoint(float x,float z,float fx,float fz)
-        {
-            X=x; Z=z; FX=fx; FZ=fz;
-        }
-        public RoadPoint Lane(float offset) => new RoadPoint(X+FZ*offset,Z-FX*offset,FX,FZ);
-        public float Along(float x,float z) => (x-X)*FX + (z-Z)*FZ;
-        public float Across(float x,float z) => (x-X)*FZ - (z-Z)*FX;
-    }
-
+    // Preview appends and catch geometry problems before creating a race overlay.
     public static class QuayRoute
     {
-        public const int Length = 3200, Step = 25, Count = Length/Step;
-        public const float Radius = 92, HalfRoad = 10;
-        const float Straight = 800 - Radius * (float)Math.PI / 2;
-        const float Offset = 212;
-        static float Phase(float d) => (d + Offset + Length) % Length;
-
-        public static string District(float d)
+        public static bool CanAppend(string path,char next)
         {
-            float s = (d+Length)%Length;
-            return s < 800 ? "GARAGE QUAY" : s < 1500 ? "NIGHT MARKET" :
-                s < 2300 ? "NEON CROSS" : "FERRY PIER";
-        }
-
-        public static float UntilTurn(float d) => Math.Max(0,Straight - Phase(d)%800);
-
-        public static RoadPoint At(float metres)
-        {
-            float d = Phase(metres);
-            int quadrant = (int)(d/800);
-            float local = d%800;
-            float a = Math.Max(0,local-Straight)/Radius;
-            float sx = (float)Math.Sin(a), cz = (float)Math.Cos(a);
-            float x = -Straight/2 - Radius*cz;
-            float z = Math.Min(local,Straight)-Straight/2 + Radius*sx;
-            for(int i=0;i<quadrant;i++)
+            if(next<'A'||next>'I') return false;
+            if(string.IsNullOrEmpty(path)) return true;
+            char from=path[path.Length-1];
+            try
             {
-                float old = x; x=z; z=-old;
-                old=sx; sx=cz; cz=-old;
+                CityRoads.Between(from,next);
+                return path.Length<2 || CityRoads.Legal(path[path.Length-2],from,next);
             }
-            // Keep well away from the measurement track in the setup scene.
-            return new RoadPoint(x+1800,z,sx,cz);
+            catch(ArgumentException) { return false; }
         }
 
-        public const int SprintLength=3600;
-        const float Arc=Radius*(float)Math.PI/2;
-
-        // G-H-E uses the existing asphalt in reverse. Turn east towards Glass
-        // Mile, then take the second right into Container Yard.
-        public static RoadPoint Point(float metres,bool sprint)
+        public static Course Validate(EventSpec spec)
         {
-            if(!sprint) return At(metres);
-            if(metres<=1700)
+            if(spec==null || string.IsNullOrWhiteSpace(spec.path)) throw new ArgumentException("Choose a path");
+            if(string.IsNullOrWhiteSpace(spec.id) || spec.id.Length>5 ||
+                spec.id.IndexOfAny(new[]{'|',',',':'})>=0 || string.IsNullOrWhiteSpace(spec.title) ||
+                spec.title.Length>21 || spec.path.Length>10)
+                throw new ArgumentException("Choose a short ID, name and path (limits 5, 21 and 10 characters)");
+            string path="";
+            foreach(char node in spec.path)
             {
-                var p=At(Length-metres);
-                return new RoadPoint(p.X,p.Z,-p.FX,-p.FZ);
+                if(!CanAppend(path,node)) throw new ArgumentException($"{spec.id} invalid turn {path} > {node}");
+                path+=node;
             }
-            var e=At(1500);
-            float t=metres-1700;
-            if(t<Arc)
+            var course=new Course(spec);
+            if(course.Circuit && (course.Line.At(0)-course.Line.At(course.Length)).sqrMagnitude>.01f)
+                throw new ArgumentException(spec.id+" does not close");
+            for(float d=-15;d<course.Length;d+=5)
             {
-                double a=t/Radius;
-                float c=(float)Math.Cos(a),s=(float)Math.Sin(a);
-                return new RoadPoint(e.X+Radius*(1-c),e.Z+Radius*s,s,c);
+                if(Mathf.Abs(course.Forward(d).y)>.18f || Vector3.Angle(course.Forward(d),course.Forward(d+5))>12)
+                    throw new ArgumentException($"{spec.id} excessive grade or turn at {d:0} m");
             }
-            float fx=e.X+Radius+900-Arc;
-            if(t<=900) return new RoadPoint(fx+t-900,e.Z+Radius,1,0);
-            float b=Math.Min(Arc,t-900)/Radius;
-            float x=(float)Math.Sin(b),z=(float)Math.Cos(b);
-            return new RoadPoint(fx+Radius*x,e.Z+Radius*z-Math.Max(0,t-900-Arc),z,-x);
+            return course;
         }
 
-        public static float Bend(float d,bool sprint)
+        // Deterministic steering preview. Unity player validation also drives WheelColliders.
+        public static float Simulate(Course route,float lane,float pace=1)
         {
-            if(!sprint) return UntilTurn(d);
-            if(d>=2600+Arc) return 9999;
-            if(d>=1700+Arc) return Math.Max(0,2600-d);
-            if(d>=1012+Arc) return Math.Max(0,1700-d);
-            if(d>=212+Arc) return Math.Max(0,1012-d);
-            return Math.Max(0,212-d);
-        }
-
-        public static DriverCommand Pursuit(RoadPoint car,float metres,float speed,float lane,bool sprint=false,float top=44)
-        {
-            float look = Math.Clamp(9 + speed*.47f,9,33);
-            RoadPoint aim = Point(metres+look,sprint).Lane(lane);
-            float lateral = car.Across(aim.X,aim.Z);
-            float longitudinal = car.Along(aim.X,aim.Z);
-            float curvature = 2*lateral / Math.Max(4, lateral*lateral+longitudinal*longitudinal);
-            float steer = (float)Math.Atan(2.61f * curvature)*57.29578f/33f * (1+.0018f*speed*speed);
-            // Brake before a bend using v^2 = u^2 + 2as.
-            float target = Math.Min(top,(float)Math.Sqrt(18*18+9*Math.Max(0,Bend(metres,sprint)-20)));
-            if (Math.Abs(lateral)>look*.55f || longitudinal<0) target = 9;
-            return new DriverCommand(steer, (target-speed)*.25f, (speed-target-1)*.24f);
-        }
-    }
-
-    public sealed class LapProgress
-    {
-        public readonly bool Sprint;
-        public LapProgress(bool sprint=false) { Sprint=sprint; }
-        public int Total => Sprint ? QuayRoute.SprintLength : 2*QuayRoute.Length;
-        public int Passed { get; private set; }
-        public float Finish { get; private set; } = -1;
-        public bool Done => Finish>=0;
-        public int Lap => Sprint ? 1 : Math.Min(2,1+Passed/QuayRoute.Count);
-        public int Recoveries { get; private set; }
-        public float Distance { get; private set; }
-        public int Next => (Passed+1)*QuayRoute.Step;
-        public RoadPoint Target => QuayRoute.Point(Next,Sprint);
-        public bool Missed { get; private set; }
-
-        public void Sample(RoadPoint previous,RoadPoint current,float seconds,float dt)
-        {
-            if (Done) return;
-            var gate = Target;
-            float a=gate.Along(previous.X,previous.Z), b=gate.Along(current.X,current.Z);
-            float dx=current.X-previous.X, dz=current.Z-previous.Z;
-            if (dx*dx+dz*dz > 100) { Missed=true; return; }
-            if (a < 0 && b >= 0)
+            const float dt=1f/60;
+            var pose=route.At(-5,lane);
+            var lap=new CityProgress(route);
+            var drive=new DriveModel();
+            var tangent=route.Forward(0);
+            float speed=0, yaw=Mathf.Atan2(tangent.x,tangent.z);
+            for(int tick=1;tick<route.Total*8+1200 && !lap.Done;tick++)
             {
-                float t=-a/(b-a);
-                float offset=gate.Across(previous.X+t*dx, previous.Z+t*dz);
-                if(Math.Abs(offset)>QuayRoute.HalfRoad) { Missed=true; return; }
-                Passed++;
-                Missed=false;
-                if(Passed*QuayRoute.Step == Total)
-                {
-                    Finish=seconds-dt*(1-t);
-                    Distance=Total;
-                    return;
-                }
+                Vector3 f=new Vector3(Mathf.Sin(yaw),0,Mathf.Cos(yaw));
+                var cmd=route.Drive(pose,f,lap.Distance,speed,lane,43,pace);
+                drive.Step(cmd,speed,dt);
+                speed=Mathf.Max(0,speed+(5*drive.Drive-7*drive.Brake-.036f*speed)*dt);
+                yaw+=dt*speed*Mathf.Tan(drive.Steering*33*Mathf.Deg2Rad)/2.61f;
+                var next=pose+new Vector3(Mathf.Sin(yaw),0,Mathf.Cos(yaw))*speed*dt;
+                next.y=route.At(lap.Distance).y;
+                lap.Sample(pose,next,tick*dt,dt);
+                pose=next;
+                if(lap.Missed) break;
             }
-            var last=QuayRoute.Point(Passed*QuayRoute.Step,Sprint);
-            float fraction = last.Along(current.X,current.Z);
-            if(fraction>QuayRoute.Step+4) Missed=true;
-            Distance=Passed*QuayRoute.Step+Math.Clamp(fraction,Passed==0 ? -20f : 0f,QuayRoute.Step-.01f);
+            if(!lap.Done) throw new InvalidOperationException($"{route.Spec.id} missed gate near {lap.Next:0} m, lane {lane}");
+            return lap.Finish;
         }
-
-        public RoadPoint Recover(float lane)
-        {
-            if (Done) return QuayRoute.Point(Distance,Sprint).Lane(lane);
-            Recoveries++;
-            Missed=false;
-            Distance=Passed*QuayRoute.Step;
-            return QuayRoute.Point(Distance,Sprint).Lane(lane);
-        }
-
-        public bool AheadOf(LapProgress other) =>
-            Done ? !other.Done || Finish<other.Finish : !other.Done && Distance>other.Distance;
     }
 }

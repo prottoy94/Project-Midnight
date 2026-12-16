@@ -5,13 +5,14 @@ namespace Midnight
     public readonly struct DriverCommand
     {
         public readonly float Steer, Forward, Back;
-        public readonly bool Handbrake;
-        public DriverCommand(float steer, float forward, float back, bool handbrake = false)
+        public readonly bool Handbrake, Boost;
+        public DriverCommand(float steer, float forward, float back, bool handbrake = false, bool boost = false)
         {
             Steer = Math.Clamp(steer, -1f, 1f);
             Forward = Math.Clamp(forward, 0f, 1f);
             Back = Math.Clamp(back, 0f, 1f);
             Handbrake = handbrake;
+            Boost = boost;
         }
     }
 

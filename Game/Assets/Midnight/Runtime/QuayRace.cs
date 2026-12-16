@@ -7,43 +7,56 @@ namespace Midnight
     [RequireComponent(typeof(Camera))]
     public sealed partial class QuayRace : MonoBehaviour
     {
-        enum Stage { Garage, Grid, Live, Result, Roam }
+        enum Stage { Garage, Workshop, Atlas, Grid, Live, Result, Roam }
         sealed class Bot
         {
             public TrainingCar Car;
-            public LapProgress Progress;
-            public RoadPoint Previous;
-            public float LastAdvance, Furthest, Lane, Top;
+            public CityProgress Progress;
+            public Vector3 Previous;
+            public float LastAdvance, Furthest, Lane, Top, TargetLane;
         }
 
         readonly Bot[] bots=new Bot[3];
-        readonly string[] colors={"FF9836","F03676","46DFC9"};
         Stage stage;
         QuayStreets streets;
         QuaySound sound;
         LocalGarage save;
         TrainingCar player;
-        LapProgress human;
-        RoadPoint previous;
+        CityProgress human;
+        Vector3 previous;
         DriverCommand input;
-        bool sprint,paused,debug,wrongWay,reset,ended,gamepad,paid;
+        bool quick,paused,debug,wrongWay,reset,ended,gamepad,paid;
         float oldStep,yaw,clock,countdown,hold;
         int attempts,place,attemptId,oldCap,oldSync,focus;
         public static readonly bool Check=Debug.isDebugBuild && System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-quayCheck")>=0;
         GarageProfile Data => save.Data;
-        string Title => sprint ? "02    LAST FERRY" : "01    QUAY LIGHTS";
+        CityBook book;
+        Course[] routes;
+        Course route;
+        int selected, difficulty=1, earned, bonus;
+        bool finale;
+        bool InBay=>stage==Stage.Garage || stage==Stage.Atlas || stage==Stage.Workshop;
+        void RestoreCar()=>player.Configure(streets.Kit,Data.Active,Data.Build(Data.Active));
+        int Rivals=>route.Spec.rivals;
+        string Title=>route.Spec.id+"    "+route.Spec.title.ToUpperInvariant();
+        int[] order;
+        float peakSpeed,firstLap;
 
         void Start()
         {
             oldStep=Time.fixedDeltaTime;
             Time.fixedDeltaTime=1f/60;
             var original=GameObject.Find("Test straight").GetComponent<MeshRenderer>().sharedMaterial;
+            book=CityBook.Load();
+            routes=System.Array.ConvertAll(book.events,QuayRoute.Validate);
+            route=routes[0];
             streets=new QuayStreets(original);
+            PrepareMaps();
             sound=new QuaySound(gameObject);
             player=NewCar(false);
             for(int i=0;i<3;i++)
             {
-                bots[i]=new Bot{Car=NewCar(true),Lane=i==0?3:i==1?-6:6,Top=43-i*2};
+                bots[i]=new Bot{Car=NewCar(true),Lane=i==0?2.8f:i==1?-7.3f:7.3f,Top=43-i*2};
                 bots[i].Car.Style(streets.Kit,new[]{"3AABEB","B78AF4","E4DA74"}[i],false);
             }
             var cameraView=GetComponent<Camera>();
@@ -63,12 +76,17 @@ namespace Midnight
                 oldSync=QualitySettings.vSyncCount;
                 Application.targetFrameRate=-1;
                 QualitySettings.vSyncCount=0;
-                Grid(false);
+                Physics.SyncTransforms();
+                if(!Survey()) return;
+                var sequence=new System.Collections.Generic.List<int>{5,9};
+                for(int i=0;i<routes.Length;i++) if(i!=5 && i!=9) sequence.Add(i);
+                order=sequence.ToArray();
+                Grid(order[0],true);
             }
-            else Garage();
+            else { Garage(); if(PhaseOne.OpenAtlas && !Journey) Choose(3); }
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if(Journey) StartCoroutine(CheckCareer());
-            if(Check) Time.timeScale=24;
+            if(Check) Time.timeScale=32;
 #endif
         }
 
@@ -78,92 +96,127 @@ namespace Midnight
             c.Create(streets.Kit,ai);
             return c;
         }
-        static RoadPoint Pose(TrainingCar c)
+        static void Place(TrainingCar car,Vector3 point,Vector3 f)
         {
-            var p=c.Centre; var f=c.transform.forward;
-            return new RoadPoint(p.x,p.z,f.x,f.z);
+            car.Place(point+Vector3.up*.68f,Quaternion.LookRotation(f));
         }
-        static void Place(TrainingCar car,RoadPoint p) =>
-            car.Place(QuayStreets.Pos(p,.68f),QuayStreets.Facing(p));
-        RoadPoint Point(float m)=>QuayRoute.Point(m,sprint);
 
         void Garage()
         {
             Free();
             stage=Stage.Garage;
-            player.Style(streets.Kit,colors[Data.Paint],Data.Tyres);
-            Place(player,QuayStreets.Bay);
+            RestoreCar();
+            Place(player,QuayStreets.Bay,Vector3.forward);
             focus=0;
         }
 
-        void Grid(bool lastFerry)
+        void Grid(int index,bool practice)
         {
-            if(lastFerry && !Data.FerryOpen && !Check) return;
-            sprint=lastFerry;
+            if(!practice && Data.Lock(index)!="") return;
+            RestoreCar();
+            selected=index;
+            route=routes[index];
+            quick=practice;
             stage=Stage.Grid;
-            streets.Event.SetActive(true);
-            streets.Select(sprint,debug);
-            human=new LapProgress(sprint);
-            previous=Point(-5).Lane(-3);
-            Place(player,previous);
+            streets.Select(route,debug);
+            human=new CityProgress(route);
+            previous=route.At(-5,-2.8f);
+            Place(player,previous,route.Forward(-5));
             for(int i=0;i<bots.Length;i++)
             {
                 var b=bots[i];
-                b.Car.gameObject.SetActive(true);
-                b.Progress=new LapProgress(sprint);
-                b.Previous=Point(i==0?-5:-14).Lane(b.Lane);
-                Place(b.Car,b.Previous);
+                b.Car.gameObject.SetActive(i<Rivals);
+                if(i>=Rivals) continue;
+                b.Progress=new CityProgress(route);
+                float d=i==0?-5:-15;
+                b.Previous=route.At(d,b.Lane);
+                Place(b.Car,b.Previous,route.Forward(d));
                 b.LastAdvance=b.Furthest=0;
+                b.TargetLane=b.Lane;
             }
             place=1;
             countdown=3;
-            yaw=QuayStreets.Facing(previous).eulerAngles.y;
+            yaw=Quaternion.LookRotation(route.Forward(-5)).eulerAngles.y;
             clock=hold=0;
+            earned=bonus=0;
+            finale=false;
+            peakSpeed=firstLap=0;
             paid=wrongWay=reset=false;
             attemptId=Data.PaidFinishes+1;
             input=default;
-            streets.Mark(human.Target);
+            streets.Mark(human.Target,route.Forward(human.Next));
+            if(Check) Debug.Log("CITY START "+route.Spec.id);
         }
 
         void Free()
         {
             stage=Stage.Roam;
             foreach(var b in bots) b.Car.gameObject.SetActive(false);
-            streets.Event.SetActive(false);
+            streets.Show(false);
             wrongWay=reset=false;
             input=default;
             hold=0;
+            navigationAt=0;
         }
 
         void Choose(int index)
         {
             switch(index)
             {
-                case 0: Grid(false);break;
-                case 1: Grid(true);break;
-                case 2: save.Commit(Data.Buy());break;
-                case 3: save.Commit(Data.Change(true));break;
-                case 4: save.Commit(Data.Change(false));break;
-                case 5: Free();Place(player,QuayRoute.At(-5));yaw=0;break;
+                case 0: case 3:
+                    quick=index==3;
+                    selected=quick?0:Data.Recommended();
+                    stage=Stage.Atlas;
+                    break;
+                case 1: case 2: EnterShop(index==1); break;
+                case 4:
+                    RestoreCar();
+                    Free();
+                    Place(player,CityRoads.Node('G'),Vector3.forward);
+                    yaw=0;
+                    break;
+                case 5: save.Commit(Data.ChangeVolume()); break;
             }
-            player.Style(streets.Kit,colors[Data.Paint],Data.Tyres);
             sound.Signal();
         }
 
         void Update()
         {
             if(Check || ended || !player) return;
-            if(Journey) { sound.Mix(player,Data.Volume,stage==Stage.Garage); return; }
+            if(Journey) { sound.Mix(player,Data.Volume,InBay); return; }
             var k=Keyboard.current; var g=Gamepad.current;
             if(k?.anyKey.wasPressedThisFrame==true) gamepad=false;
             if(g!=null && (g.leftStick.ReadValue().sqrMagnitude>.1f || g.rightTrigger.isPressed ||
                 g.buttonSouth.wasPressedThisFrame || g.dpad.ReadValue().sqrMagnitude>0)) gamepad=true;
-            sound.Mix(player,Data.Volume,paused || stage==Stage.Garage || stage==Stage.Result);
+            sound.Mix(player,Data.Volume,paused || InBay || stage==Stage.Result);
             bool select=k?.enterKey.wasPressedThisFrame==true || g?.buttonSouth.wasPressedThisFrame==true;
+            bool down=k?.downArrowKey.wasPressedThisFrame==true || g?.dpad.down.wasPressedThisFrame==true;
+            bool up=k?.upArrowKey.wasPressedThisFrame==true || g?.dpad.up.wasPressedThisFrame==true;
+            bool right=k?.rightArrowKey.wasPressedThisFrame==true || g?.dpad.right.wasPressedThisFrame==true;
+            bool left=k?.leftArrowKey.wasPressedThisFrame==true || g?.dpad.left.wasPressedThisFrame==true;
+            if(InBay && (k?.gKey.wasPressedThisFrame==true || g?.buttonNorth.wasPressedThisFrame==true))
+            { Garage();return; }
+            if(stage==Stage.Workshop)
+            {
+                if(up || down) Browse(up?-1:1,0);
+                if(left || right) Browse(0,left?-1:1);
+                if(select) ConfirmShop();
+                return;
+            }
+            if(stage==Stage.Atlas)
+            {
+                if(down) selected=(selected+1)%routes.Length;
+                if(up) selected=(selected+routes.Length-1)%routes.Length;
+                if(right) difficulty=(difficulty+1)%3;
+                if(left) difficulty=(difficulty+2)%3;
+                if(select) Grid(selected,quick);
+                return;
+            }
             if(stage==Stage.Garage)
             {
-                if(k?.downArrowKey.wasPressedThisFrame==true || g?.dpad.down.wasPressedThisFrame==true) focus=(focus+1)%6;
-                if(k?.upArrowKey.wasPressedThisFrame==true || g?.dpad.up.wasPressedThisFrame==true) focus=(focus+5)%6;
+                if(k?.mKey.wasPressedThisFrame==true || g?.buttonWest.wasPressedThisFrame==true) { Choose(3); return; }
+                if(down) focus=(focus+1)%6;
+                if(up) focus=(focus+5)%6;
                 if(select) Choose(focus);
                 return;
             }
@@ -178,43 +231,54 @@ namespace Midnight
             if(stage==Stage.Result && select)
             {
                 if(!paid) { Pay(); if(!paid) return; }
-                Garage();return;
+                Garage();if(quick) stage=Stage.Atlas;return;
             }
             if(k?.gKey.wasPressedThisFrame==true || g?.dpad.up.wasPressedThisFrame==true) { Garage();return; }
-            if(k?.tKey.wasPressedThisFrame==true || g?.buttonWest.wasPressedThisFrame==true) { Grid(sprint);return; }
+            if(k?.tKey.wasPressedThisFrame==true || g?.buttonWest.wasPressedThisFrame==true) { Grid(selected,quick);return; }
             if((k?.fKey.wasPressedThisFrame==true || g?.selectButton.wasPressedThisFrame==true) && stage!=Stage.Roam)
             { Free();return; }
-            if(stage==Stage.Roam && Vector3.Distance(player.Centre,QuayStreets.Pos(QuayStreets.Bay))<9 && player.Speed<2)
+            if(stage==Stage.Roam && Vector3.Distance(player.Centre,QuayStreets.Bay)<9 && player.Speed<2)
             { Garage();return; }
             input=HandlingLab.ReadPedals(k,g);
             reset|=k?.rKey.wasPressedThisFrame==true || g?.buttonNorth.wasPressedThisFrame==true;
             if(k?.f3Key.wasPressedThisFrame==true)
             {
                 debug=!debug;
-                streets.Select(sprint,debug);
+                if(stage!=Stage.Roam) streets.Show(true,debug);
             }
         }
 
         void Pay()
         {
             if(paid || !human.Done) return;
-            paid=save.Commit(Data.Finish(attemptId,sprint,place,Mathf.Max(1,Mathf.RoundToInt(human.Finish*1000))));
+            int ms=Mathf.Max(1,Mathf.RoundToInt(human.Finish*1000));
+            var before=Data;
+            var next=quick?before.Record(route.Spec.id,ms):before.Complete(book,selected,attemptId,place,ms);
+            paid=(quick && next==before) || save.Commit(next);
+            if(!paid || quick) return;
+            earned=Data.Wallet-before.Wallet;
+            if(!before.Qualified(selected) && Data.Qualified(selected))
+                bonus=selected%4==3?GarageBook.Current.crewBonus:GarageBook.Current.firstClear;
+            finale=!before.Champion && Data.Champion;
         }
 
-        RoadPoint Recover(LapProgress progress,TrainingCar car)
+        Vector3 Recover(CityProgress progress,TrainingCar car)
         {
-            var at=Point(progress.Passed*25);
+            float m=progress.Passed*route.Step;
             float best=-1,lane=0;
-            for(int x=-7;x<=7;x+=2)
+            for(int x=-8;x<=8;x+=2)
             {
-                Vector3 p=QuayStreets.Pos(at.Lane(x));
+                Vector3 p=route.At(m,x);
                 float gap=car==player?10000:(player.Centre-p).sqrMagnitude;
-                foreach(var b in bots)
+                for(int i=0;i<Rivals;i++)
+                {
+                    var b=bots[i];
                     if(b.Car!=car && !b.Progress.Done) gap=Mathf.Min(gap,(b.Car.Centre-p).sqrMagnitude);
+                }
                 if(gap>best) {best=gap;lane=x;}
             }
             var spot=progress.Recover(lane);
-            Place(car,spot);
+            Place(car,spot,route.Forward(m));
             return spot;
         }
 
@@ -222,68 +286,91 @@ namespace Midnight
         {
             if(!player || ended || paused) return;
             float dt=Time.fixedDeltaTime;
-            if(stage==Stage.Garage || stage==Stage.Result)
+            if(InBay || stage==Stage.Result)
             {
                 player.Apply(default,true);
                 return;
             }
             if(stage==Stage.Roam)
             {
-                if(reset || player.Centre.y < -2) {Place(player,QuayRoute.At(-5));reset=false;yaw=0;}
+                if(reset || player.Centre.y < -25)
+                {
+                    var e=CityRoads.Closest(player.Centre,out float m);
+                    var f=e.Line.Forward(m);
+                    if(Vector3.Dot(f,player.transform.forward)<0) f=-f;
+                    Place(player,e.Line.At(m),f);
+                    reset=false;yaw=Quaternion.LookRotation(f).eulerAngles.y;
+                }
                 player.Apply(input,false);
                 return;
             }
             if(stage==Stage.Grid)
             {
                 player.Apply(default,true);
-                foreach(var b in bots) b.Car.Apply(default,true);
+                for(int i=0;i<Rivals;i++) bots[i].Car.Apply(default,true);
                 int count=Mathf.CeilToInt(countdown);
                 countdown-=dt;
                 if(countdown<=0) stage=Stage.Live;
-                if(count!=Mathf.CeilToInt(countdown)) sound.Signal(countdown<=0);
+                if(!Check && count!=Mathf.CeilToInt(countdown)) sound.Signal(countdown<=0);
                 reset=false;
                 return;
             }
             clock+=dt;
-            if(Check && clock>300) { Fail("timeout");return; }
-            if(Journey) AutoDrive();
-            if(reset || player.Centre.y < -2)
+            if((Check || Journey) && clock>route.Total/10+40) { Fail("timeout "+route.Spec.id+" at "+human.Distance);return; }
+            if(Check || Journey)
+            {
+                if(human.Missed || player.Centre.y < -25)
+                { Fail($"driver {route.Spec.id} missed {human.Next} at {human.Distance} pos={player.Centre}");return; }
+                input=route.Drive(player.Centre,player.transform.forward,human.Distance,player.ForwardSpeed,-2.8f,43,1);
+                if(Journey) AutoDrive();
+            }
+            if(reset || player.Centre.y < -25)
             {
                 previous=Recover(human,player);
-                yaw=QuayStreets.Facing(previous).eulerAngles.y;
+                yaw=Quaternion.LookRotation(route.Forward(human.Distance)).eulerAngles.y;
                 hold=.3f; reset=false;
             }
-            var now=Pose(player);
-            if(!Check)
+            var now=player.Centre;
+            if(!human.Done)
             {
                 int before=human.Passed;
                 human.Sample(previous,now,clock,dt);
-                if(before!=human.Passed && human.Passed%8==0) sound.Signal(human.Done);
-                streets.Mark(human.Target);
-                var tangent=Point(human.Distance);
-                wrongWay=tangent.FX*(now.X-previous.X)+tangent.FZ*(now.Z-previous.Z)<-3*dt;
+                if(Check)
+                {
+                    peakSpeed=Mathf.Max(peakSpeed,player.Speed*3.6f);
+                    if(firstLap==0 && human.Lap==2) firstLap=clock;
+                }
+                if(!Check && before!=human.Passed && human.Passed%8==0) sound.Signal(human.Done);
+                streets.Mark(human.Target,route.Forward(human.Next));
+                wrongWay=Vector3.Dot(route.Forward(human.Distance),now-previous)<-3*dt;
             }
             previous=now;
             hold-=dt;
-            player.Apply(input,Check || hold>0 || human.Done);
+            player.Apply(input,hold>0 || human.Done);
             place=1;
             int done=0;
-            foreach(var b in bots)
+            for(int i=0;i<Rivals;i++)
             {
+                var b=bots[i];
                 if(!b.Progress.Done) RivalStep(b,dt);
                 if(b.Progress.AheadOf(human)) place++;
                 if(b.Progress.Done) done++;
             }
-            if(Check && done==3)
+            if(ended || !human.Done) return;
+            if(Check)
             {
+                if(done!=Rivals) return;
+                Pay();
+                if(!paid || Data.PaidFinishes!=0 || Data.Wallet!=0 || Data.Best(route.Spec.id)<=0)
+                { Fail("practice profile"); return; }
                 attempts++;
-                Debug.Log($"QUAY FINISH run={attempts} seconds={clock:F2} recoveries=0");
+                Debug.Log($"QUAY FINISH run={attempts} seconds={clock:F2} recoveries=0 id={route.Spec.id} driver={human.Finish:F2} rivals={done} lapMetres={route.Length:F1} splits={human.Sector} lapOne={firstLap:F2} peakKmh={peakSpeed:F1}");
                 Free();
                 if(streets.Event.activeSelf || System.Array.Exists(bots,b=>b.Car.gameObject.activeSelf)) { Fail("cleanup");return; }
-                if(attempts>=12) { ended=true; Debug.Log("QUAY CHECK PASS");Application.Quit(0); }
-                else Grid(attempts>=10);
+                if(attempts>=order.Length) { ended=true; Debug.Log("QUAY CHECK PASS");Application.Quit(0); }
+                else Grid(order[attempts],true);
             }
-            else if(human.Done)
+            else
             {
                 stage=Stage.Result;
                 foreach(var b in bots) b.Car.gameObject.SetActive(false);
@@ -293,25 +380,64 @@ namespace Midnight
 
         void RivalStep(Bot b,float dt)
         {
-            var p=Pose(b.Car);
+            var p=b.Car.Centre;
             var lap=b.Progress;
             lap.Sample(b.Previous,p,clock,dt);
             b.Previous=p;
             if(lap.Done) { b.Car.gameObject.SetActive(false);return; }
             if(lap.Distance>b.Furthest+2) { b.Furthest=lap.Distance; b.LastAdvance=clock; }
-            if(lap.Missed || clock-b.LastAdvance>8 || b.Car.Centre.y < -2)
+            if(lap.Missed || clock-b.LastAdvance>8 || p.y < -25)
             {
-                if(Check) { Fail("AI at "+lap.Distance);return; }
+                if(Check) { Fail($"AI {route.Spec.id} lane={b.Lane} at {lap.Distance} pos={p} missed={lap.Missed}");return; }
                 b.Previous=Recover(lap,b.Car);
                 b.LastAdvance=clock;
                 b.Furthest=lap.Distance;
                 return;
             }
-            float lane=b.Lane;
-            float gap=p.Along(player.Centre.x,player.Centre.z);
-            if(!Check && gap>0 && gap<25 && Mathf.Abs(p.Across(player.Centre.x,player.Centre.z))<2.5f)
-                lane=lane<0?-2:0;
-            b.Car.Apply(QuayRoute.Pursuit(p,lap.Distance,b.Car.ForwardSpeed,lane,sprint,b.Top),false);
+            float pace=book.pace[difficulty], target=b.Lane;
+            float top=b.Top*pace;
+            Vector3 tangent=route.Forward(lap.Distance),side=Vector3.Cross(Vector3.up,tangent).normalized;
+            float gap=Vector3.Dot(player.Centre-p,tangent);
+            if(gap>0 && gap<28 && Mathf.Abs(Vector3.Dot(player.Centre-p,side))<2.6f &&
+                Mathf.Abs(human.Distance-lap.Distance)<36)
+            {
+                target=b.Lane>0?b.Lane-3.6f:b.Lane+3.6f;
+                bool clear=true;
+                for(int i=0;i<Rivals;i++)
+                    if(bots[i]!=b && !bots[i].Progress.Done && (bots[i].Car.Centre-p).sqrMagnitude<20*20 &&
+                        Mathf.Abs(bots[i].TargetLane-target)<3.3f) clear=false;
+                if(!clear || gap<8) top=Mathf.Max(4,player.ForwardSpeed-2);
+                if(!clear) target=b.Lane;
+            }
+            b.TargetLane=Mathf.MoveTowards(b.TargetLane,target,4*dt);
+            b.Car.Apply(route.Drive(p,b.Car.transform.forward,lap.Distance,b.Car.ForwardSpeed,b.TargetLane,top,pace),false);
+        }
+
+        bool Survey()
+        {
+            int probes=0;
+            float km=0;
+            bool SurfaceAt(Vector3 p)
+            {
+                probes++;
+                if(Physics.Raycast(p+Vector3.up*2,Vector3.down,out var hit,4,Physics.DefaultRaycastLayers) &&
+                    Mathf.Abs(hit.point.y-p.y)<.23f && hit.normal.y>.96f) return true;
+                Fail($"seam at {p} hit={hit.point} normal={hit.normal}");
+                return false;
+            }
+            foreach(var road in CityRoads.Links)
+            {
+                km+=road.Line.Length/1000;
+                for(int lane=-10;lane<=10;lane+=10)
+                    for(float m=0;m<road.Line.Length;m+=2)
+                        if(!SurfaceAt(road.Line.Lane(m,lane))) return false;
+            }
+            foreach(var r in routes)
+                for(int lane=-8;lane<=8;lane+=8)
+                    for(float m=-15;m<r.Length;m+=5)
+                        if(!SurfaceAt(r.At(m,lane))) return false;
+            Debug.Log($"CITY SURVEY PASS probes={probes} uniqueKm={km:F3}");
+            return true;
         }
 
         void Fail(string reason)
@@ -325,16 +451,17 @@ namespace Midnight
         {
             if(!player || paused) return;
             var t=player.transform;
-            if(stage==Stage.Garage)
+            if(InBay)
             {
-                transform.position=t.position+new Vector3(6,2.2f,4.6f);
-                transform.LookAt(t.position+new Vector3(0,.36f,-1.8f));
+                bool rear=stage==Stage.Workshop && !showCars && slot>=GarageBook.Aero;
+                transform.position=t.position+new Vector3(5.2f,1.9f,rear?-4.3f:4.1f);
+                transform.LookAt(t.position+(rear?new Vector3(0,.28f,-2.16f):new Vector3(0,-.27f,-2.32f)));
                 return;
             }
             yaw=Mathf.LerpAngle(yaw,t.eulerAngles.y,1-Mathf.Exp(-8*Time.deltaTime));
             var forward=Quaternion.Euler(0,yaw,0)*Vector3.forward;
-            var focus=t.position+Vector3.up;
-            var arm=Vector3.up*1.85f-forward*(7.25f+Mathf.Min(1.4f,player.Speed*.04f));
+            var focus=player.CameraAnchor.position;
+            var arm=Vector3.up*1.85f-forward*(5.16f+GarageBook.Current.cars[player.Model].length*.5f+Mathf.Min(1.4f,player.Speed*.04f));
             if(Physics.SphereCast(focus,.22f,arm.normalized,out var hit,arm.magnitude,
                 Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
                 arm=arm.normalized*Mathf.Max(.2f,hit.distance-.15f);
@@ -349,6 +476,7 @@ namespace Midnight
             if(Check) { Application.targetFrameRate=oldCap; QualitySettings.vSyncCount=oldSync; }
             sound?.Dispose();
             streets?.Dispose();
+            ReleaseMaps();
         }
     }
 }

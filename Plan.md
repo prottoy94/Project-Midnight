@@ -1,8 +1,8 @@
 # Project Midnight | Game and production plan
 
-**Phase 4 · Playable loop prototype** | 14 December 2026 | Working title | [Development instructions](CODEX.md)
+**Phase 6 · Harbour Crown career** | 16 December 2026 | Working title | [Development instructions](CODEX.md)
 
-[City sketch](#city-sketch) · [Race routes](#proposed-event-book) · [Gameplay](#3-how-the-game-plays) · [Technical design](#4-technical-design) · [Phases](#5-phased-production) · [Tests](#repeatable-verification-matrix) · [Progress](#7-phase-ledger)
+[City sketch](#city-sketch) · [Race routes](#measured-event-book) · [Gameplay](#3-how-the-game-plays) · [Technical design](#4-technical-design) · [Phases](#5-phased-production) · [Tests](#repeatable-verification-matrix) · [Progress](#7-phase-ledger)
 
 Build an offline Unity racing game in one connected, fictional harbour city. The player learns the city by racing through it. A familiar junction might be a tight left on a market circuit, a straight shot to the waterfront during a sprint, or the street visible beneath an elevated expressway on a time trial.
 
@@ -68,7 +68,7 @@ Working names and kilometre estimates follow. This diagram shows connectivity. B
       G ========= 2.2 km harbour tunnel ========== I   (below H)
 ~~~
 
-The first pass contains **9 major junctions, 14 two-way links and 15.7 km of unique road centreline**. The direct D–F and G–I links have their own entrances. Crossing over E or under H grants no checkpoint credit there. Curves, smaller side streets and service lanes can be added to a link as needed. Recalculate distances from the built road splines.
+The original sketch estimated 15.7 km. The P5 centreline survey measured **15.213 km on 14 two-way links joining nine major junctions**. D–F passes 16 m above E. G–I passes 16 m below H. Each ramp connects only at its named endpoints. The city remains loaded as one set of roads throughout a race, retry or free drive.
 
 | Area | Identity and landmarks | Driving purpose |
 | --- | --- | --- |
@@ -86,26 +86,26 @@ The first pass contains **9 major junctions, 14 two-way links and 15.7 km of uni
 5. Put overtaking opportunities between narrow segments. Avoid blind crests immediately before hard stops, protruding pavement seams and decorative props that snag cars.
 6. Allow lower detail distant scenery to imply a large metropolis. Build and test driveable streets first. No requirement to enter every building.
 
-### Proposed event book
+### Measured event book
 
-Each sequence is ordered. Distances are per traversal, with the start node repeated to close a circuit. A direct pair such as D–F denotes the bypass. Finish lines, grid depth and actual lap lengths will be placed after driving tests.
+Each sequence is ordered. Distances are per traversal, with the start node repeated to close a circuit. A direct pair such as D–F denotes the bypass. The P5 distances below are measured per lap or one-way run, including rounded turns. Grid lines sit 125 m along the first road. Open routes end 36 m before the final junction centre.
 
 | ID | Event | Format | Junction order | km | Design test |
 | --- | --- | --- | --- | ---: | --- |
-| R01 | Quay Lights | Circuit ×2 | G–D–E–H–G | 3.2 | First playable. Teach braking and a clean exit onto the seafront. |
-| R02 | Last Ferry | Sprint | G–H–E–F–I | 3.6 | Reuse familiar roads in reverse, then branch toward the towers. |
-| R03 | Climb to Dawn | Time trial | H–E–B–A | 2.9 | Carry momentum uphill without missing the turn at B. |
-| R04 | Lantern Run | Circuit ×2 | D–E–H–I–F–D | 5.4 | First crew challenge. Find the ramp above E on the return. |
-| R05 | Deep Water | Sprint | G–I–H–E–D | 4.8 | Brake from tunnel speed for a waterfront turn. |
-| R06 | Double Deck | Time trial | D–F–I–G | 5.0 | Use both grade-separated links without false checkpoints. |
-| R07 | Red Terrace | Circuit ×2 | D–A–B–E–D | 3.9 | Alternate climbing hairpins and a steep descent. |
-| R08 | Closing Time | Sprint | C–B–E–D–G | 3.4 | Second crew challenge. Race from the hills into narrow lanes. |
-| R09 | Skyline Split | Time trial | I–F–C–B–A | 4.5 | Test consistent braking over elevation changes. |
-| R10 | Over the Signs | Circuit ×2 | F–D–E–B–C–F | 5.7 | Race over E and then through it at street level. |
-| R11 | Night Freight | Circuit ×2 | G–I–F–E–H–G | 5.8 | Manage a fast pack into the industrial sector. |
-| R12 | Harbour Crown | Circuit ×2 | G–D–A–B–C–F–I–H–G | 8.4 | Finale. Link all four areas in one sustained race. |
+| R01 | Quay Lights | Circuit ×2 | G–D–E–H–G | 3.218 | First playable. Teach braking and a clean exit onto the seafront. |
+| R02 | Last Ferry | Sprint | G–H–E–F–I | 3.248 | Reuse familiar roads in reverse, then branch toward the towers. |
+| R03 | Climb to Dawn | Time trial | H–E–B–A | 2.658 | Carry momentum uphill without missing the turn at B. |
+| R04 | Lantern Run | Circuit ×2 | D–E–H–I–F–D | 5.294 | First crew challenge. Find the ramp above E on the return. |
+| R05 | Deep Water | Sprint | G–I–H–E–D | 4.410 | Brake from tunnel speed for a waterfront turn. |
+| R06 | Double Deck | Time trial | D–F–I–G | 4.662 | Use both grade-separated links without false checkpoints. |
+| R07 | Red Terrace | Circuit ×2 | D–A–B–E–D | 3.745 | Alternate climbing hairpins and a steep descent. |
+| R08 | Closing Time | Sprint | C–B–E–D–G | 3.369 | Second crew challenge. Race from the hills into narrow lanes. |
+| R09 | Skyline Split | Time trial | I–F–C–B–A | 3.719 | Test consistent braking over elevation changes. |
+| R10 | Over the Signs | Circuit ×2 | F–D–E–B–C–F | 5.564 | Race over E and then through it at street level. |
+| R11 | Night Freight | Circuit ×2 | G–I–F–E–H–G | 5.371 | Manage a fast pack into the industrial sector. |
+| R12 | Harbour Crown | Circuit ×2 | G–D–A–B–C–F–I–H–G | 7.438 | Finale. Link all four areas in one sustained race. |
 
-**Build order** — P3 needs only the four roads of R01 (3.2 km). P4 adds two roads, E–F and F–I, bringing the shared total to 5.1 km. P5 adds the remaining 10.6 km. Keep the first two junctions and a short straight easy to resize until car speed and camera distance are known.
+**Build history** — The flat P4 loop and sprint were replaced with measured paths on the P5 network. Old personal bests remain in legacy save fields. The new leaderboard uses event IDs and starts empty for an upgraded P4 profile.
 
 Reverse paths, different lap counts and weather variants do not inflate the twelve-event target. An event earns a slot when it asks for a distinct driving decision and passes human and AI tests. Shorten or replace similar routes after playtesting.
 
@@ -379,12 +379,74 @@ Do not trade away offline play, a coherent city, enjoyable driving, reliable sav
 | P2 · Handling | Measurements passed | Acceleration and stopping matched across three caps. Compare Grip and Slide over three laps each and test a physical gamepad. |
 | P3 · First race | Automated runs passed | Ten two-lap races with three rivals finished cleanly. Manual driving and pause tests remain open. |
 | P4 · Vertical slice | Windows preview | Both events, garage purchases and saves tested. Human feedback, audio mix and disconnected playthrough still pending. |
-| P5 · Road network | Pending | Validate complete route set and map. |
-| P6 · Career | Pending | Starter-to-finale playthrough and save tests. |
+| P5 · Road network | Windows preview | All 12 events driven in the Windows player. Manual route readability, handling and medal feedback remain open. |
+| P6 · Career | Windows preview | Starter completed all twelve events. Car purchases, post-finale replay, migration and recovery passed. Human balance checks remain open. |
 | P7 · Presentation | Pending | Readability, sound, input and asset review. |
 | P8 · Release | Pending | Verify clean offline distribution and record limitations. |
 
-### Windows checks · 15 December 2026
+### P6 · Harbour Crown · 16 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightCareer-20261216-131234-408/Project Midnight/Midnight.exe`. Press Enter for Garage Quay, Enter for Career, then Enter for Quay Lights. Select Relaxed with the left arrow before the last Enter for an easier grid. M opens Quick race. Use G to leave a preview and keep the saved setup. See [HowToPlay.txt](Tools/HowToPlay.txt) for controls and older saves.
+
+**Campaign** — Pier Nine, Scarlet Ridge and Crown Transit each offer three qualifiers. Finish Quay Lights to open the rest of Pier Nine. Earn a podium or medal on two different qualifiers per chapter, then win R04, R08 and R12 in turn. The last win opens the ending. Racing, shopping and free drive remain available. Each career finish pays 600–900 CR. A first qualifying result adds 300 CR, or 650 CR for the first crew win. Quick race saves personal bests only.
+
+**Cars and tuning** — The Kite RS hatch, Veil S2 coupe and Sumit GT saloon share the wheel, suspension, body and camera rig. Each has its own axle positions, drivetrain, grip and engine tone. Preview tyres, brakes, engine, springs, boost, paint, wheels, sill lighting and body-specific aero. Prices, compatibility, dimensions and crew names are in [Garage.json](Game/Assets/Midnight/Content/Resources/Garage.json). Race prizes, medal times and rival pace are in [CityEvents.json](Game/Assets/Midnight/Content/Resources/CityEvents.json). The three cars and eleven part slots have stable indices. Keep the first twelve routes in ID order. Append extra quick races after R12.
+
+**Save format** — PM3 records purchased and fitted parts separately per car. Purchases are final. Stock and owned parts can be refitted free. PM1 and PM2 retain available times, wallet, finishes, paint, tyre ownership and volume. Legacy saves lack finishing positions, so race again to earn qualifying marks. Start a fresh extraction and copy over a backup of PlayerData before launching to carry progress forward. Leave the originals beside the older build.
+
+**Verification** — Run these commands separately from the project root with the editor closed. Each uses its own QA folder under `LocalOnly/QA`. The driving checks use isolated profiles and a fixed physics step of 1/60 s. The simulated driver runs at accelerated speed outside frame sampling.
+
+- `.\Tools\Phase1.ps1 City` · `20261216-190151-836` · Windows development build `P1-20261216-130243-562`. All twelve routes and 27 rival entries finished at Sport pace without recovery. The road survey passed 54,582 probes. The separate stock career passed on Relaxed.
+- `.\Tools\Phase1.ps1 Playtest` · `20261216-190757-949` · `P1-20261216-130850-362`. All 32 Edit Mode tests passed, including both legacy formats, interrupted purchase, every part, free refitting, duplicate rewards, skipping trials and alternate qualification. The second stock career earned 15,450 CR and won Harbour Crown. Replaying R01 added only 900 CR. Both additional cars finished Double Deck without changing career money. Verified boost and recharge, deck recovery, car swaps, relaunch and backup fallback. Reviewed the garage, route list, results and workshop captures. Adjusted camera framing and projected the underglow onto the road.
+- `.\Tools\Phase1.ps1 Fleet` · `20261216-191053-953` · `P1-20261216-131113-321`. Each stock car started behind all three rivals and finished first at Relaxed pace on R02. Straight-line results below are single simulated runs with no boost. The peak is the highest speed observed over 120 seconds.
+- `.\Tools\Phase1.ps1 Preview` · `20261216-191222-760` · Built the 44.60 MiB local non-development ZIP (168 files) and launched both the original and extracted Windows players through the menu, test track and return. The archive excludes user profiles, QA logs and development symbols.
+
+| Stock car | Drive | 0–100 km/h | Braking from 100 km/h | Observed peak | R02 from back |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Kite RS | FWD | 12.47 s | 67.09 m | 185.4 km/h | 128.68 s |
+| Veil S2 | RWD | 11.47 s | 70.32 m | 194.4 km/h | 126.95 s |
+| Sumit GT | AWD | 7.35 s | 59.30 m | 194.4 km/h | 124.41 s |
+
+**Performance** — RTX 3050 Laptop GPU, Direct3D 12, 1280×720, default settings, one player plus three rivals. Over 360 normal-speed frames per event in the second development run, median / p95 / p99 frame times were 6.95 / 7.11 / 7.26 ms on R01 and 6.95 / 7.08 / 7.15 ms on R02. The scripted career process ran for 148.76 s with a 587 MiB peak working set. Full-route frame capture and 1080p testing remain open.
+
+**Storage and recovery** — D: had 86.14 GiB free before P6 and 84.68 GiB after packaging. Previous builds remain in place. Keep MidnightCity as the P5 fallback. No new tools, music or external assets were added.
+
+**Open** — The low-poly bodies, scenery and synthetic audio are prototypes. Play with a keyboard and a physical controller, check readability, compare cars and collect human results before finalising prices, handling, rival pace and medals. A disconnected Windows playthrough is still pending. P7 covers presentation, input and audio.
+
+### P5 · Midnight City · 15 December 2026
+
+**Play** — Extract the entire ZIP on a writable drive. Run Midnight.exe and press M or select City events. Up and Down select one of twelve quick races. Left and Right change opponent pace. Enter starts the event. R resets to the last gate, F leaves the event and G opens Garage Quay. F3 toggles the guide. From the main menu, Enter still opens the garage and H opens the proving ground. See [HowToPlay.txt](Tools/HowToPlay.txt).
+
+**Changes** — The nine junctions share one set of two-way roads, including the two separated links. The physical mesh, minimap, overview, turn cues, checkpoints and AI use the same paths. Free drive follows the current road toward its next legal junction, then chooses a shortest legal route to G. Saving a quick-race record changes no credits or unlocks. Garage races R01 and R02 remain the paid events. Legacy PM1 records keep their wallet, paid finishes, upgrade, paint and volume when converted to PM2. Keep a separate backup of P4 saves. The extracted P5 package starts with its own PlayerData directory when first saved.
+
+**Authoring** — In Unity use Midnight > City > Route editor. Pick an example, give the draft a unique ID and name, clear the path and click the junction letters in travel order. Close a circuit with its start letter. Choose laps, rivals or the solo gold target. Check the preview arrows and simulate the lines before appending. This writes a new quick race to [CityEvents.json](Game/Assets/Midnight/Content/Resources/CityEvents.json). Preserve the first two garage entries. Pace multipliers and payouts live in the same file. Recheck the map and run the City suite after changes.
+
+**Windows evidence** — Development player `P1-20261215-064157-837`, logs and screenshots in `LocalOnly/QA/20261215-124123-538`. From the project root, run `.\Tools\Phase1.ps1 City` with the editor closed. Passed all 24 Edit Mode tests and 54,582 downward collision probes on the roads, lanes and routes. The physics run drove R06 and R10 first, then the other events. One automated starter car completed 83.325 km of scheduled race distance. All 27 rival entries finished without resets. The simulation used accelerated time, fixed 60 Hz physics and Sport difficulty. Times below are simulated seconds, with splits taken at junction exits. R12 took 4 min 40.54 s on its first lap.
+
+| Event | Rivals | Driver finish (s) | First circuit lap (s) | Splits | Driver peak (km/h) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| R01 | 3 | 247.57 | 127.55 | 8 | 146.7 |
+| R02 | 3 | 128.15 | — | 3 | 129.0 |
+| R03 | 0 | 106.00 | — | 2 | 144.4 |
+| R04 | 3 | 381.60 | 193.78 | 10 | 148.8 |
+| R05 | 3 | 155.47 | — | 3 | 147.3 |
+| R06 | 0 | 146.13 | — | 2 | 149.2 |
+| R07 | 3 | 311.29 | 158.77 | 8 | 121.0 |
+| R08 | 3 | 128.86 | — | 3 | 147.3 |
+| R09 | 0 | 149.29 | — | 3 | 139.4 |
+| R10 | 3 | 424.17 | 215.94 | 10 | 148.8 |
+| R11 | 3 | 378.36 | 191.65 | 10 | 147.3 |
+| R12 | 3 | 553.57 | 280.54 | 16 | 147.3 |
+
+**Garage and recovery** — The isolated profile completed Quay Lights and Last Ferry, changed paint and volume, bought tyres, retained both records and had 1,200 CR after both payments. Five aborts, duplicate payment protection, relaunch and damaged-primary recovery passed. A reset on either crossing kept the car within 1 m of its original deck with four tyres grounded. Checked the map, garage, flyover and tunnel screenshots. On the RTX 3050 Laptop at 1280 × 720, two 360-frame samples at normal simulation speed gave median / p95 / p99 times of 6.95 / 7.05 / 7.12 ms and 6.94 / 7.18 / 7.26 ms. These cover the opening straights only. The player used 587 MiB peak working set in the 67.56 second garage run. The accelerated 12-event run took 108.14 seconds.
+
+**Tuning** — The first checks exposed a duplicated ramp point and an overly tight entry at F. Adjusted the approach and placed the grid before the first bend. R03, R06 and R09 have provisional gold targets of 110, 151 and 154 seconds from the first measured driving pass. Silver and bronze allow 10% and 25% more time. Compare with human runs before finalizing these values. The evidence covers the current starter car. Additional vehicles in P6 need their own maximum-speed, overtaking and braking checks.
+
+**Package** — `LocalOnly/Builds/MidnightCity-20261215-064552-928.zip` (44.6 MiB). The Preview action built a non-development Windows x64 player, extracted the ZIP and ran the Bootstrap / TestTrack / Bootstrap smoke sequence on the packaged executable. Full event driving used the corresponding development player. See `LocalOnly/QA/20261215-124543-332` for the SHA-256 and logs. No saves, music, debug symbols or test logs in the ZIP. All new project files stayed on D: with 86.37 GiB free at the first test and 85.30 GiB after packaging. No new tools or downloads.
+
+**Open** — Test the editor window interactively, manually drive both directions, try a physical gamepad, verify play with networking disconnected and evaluate difficult starts, pause, audio and blocked rivals. Art and sound are prototypes. The supplied music remains outside the package. The city stays loaded as one unit. Review streaming again with production assets. P4 was the fallback for this build. See the P6 entry for subsequent work.
+
+### P1–P4 Windows checks · 15 December 2026
 
 - **P1** — Unity Personal 6000.3.30f1 imported the project, produced the URP scenes and lockfile, ran 19/19 Edit Mode tests and built Windows x64 Mono on D:. The player loaded Bootstrap, TestTrack and Bootstrap again. No new tool downloads. Project Library measured 1.70 GiB.
 - **P2** — The initial 227 m trial ended before the car could stop. Repeated on a separate 540 m pad with the same tune. Observed 30.1, 60.0 and 119.7 FPS. All three runs recorded 12.4667 seconds to 100 km/h and 67.0899 m to stop under full braking. Keep this as a tuning baseline. The handling and rival evidence is in `LocalOnly/QA/20261215-005437-443` for build `P1-20261214-185405-176`.
@@ -393,7 +455,7 @@ Do not trade away offline play, a coherent city, enjoyable driving, reliable sav
 - **Frame times** — RTX 3050 Laptop, D3D12, URP at 1280 × 720 with three opponents. For each route the player sampled 360 frames at normal speed near the start, then accelerated the remainder of the test. Quay Lights p50/p95/p99 measured 6.94/7.10/7.20 ms and Last Ferry 6.94/7.11/7.17 ms. Unity switched to CPU timestamps. These samples do not cover full laps.
 - **Reproduce** — In a fresh PowerShell at the project root, run `.\Tools\Phase1.ps1 Playtest` for scene preparation, editor tests, a development build, smoke checks, both races and reload. Run `.\Tools\Phase1.ps1 PlayerChecks -Player 'path to development Midnight.exe'` for the cap comparison, career and 12 rival runs. Keep the window visible. Use `.\Tools\Phase1.ps1 Preview` after preparation for the non-development build, ZIP, extraction and launch check. ZIPs exclude test profiles, debug information and supplied tracks.
 - **Package** — Harbour-20261215-024640-024.zip (44.6 MiB) passed the extracted scene smoke check. SHA-256 and logs in LocalOnly/QA/20261215-084630-552. Session disk readings on D: went from 88.24 to 85.02 GiB free. Development playthrough took 65.63 s and peaked at 574 MiB working set.
-- **Open** — Human handling and gamepad feedback, pause and recovery drills, audio mix, disconnected launch and playthrough. Several scenery meshes are visual only. Review the waterfront before expanding the city. No P5 work started.
+- **Open** — Human handling and gamepad feedback, pause and recovery drills, audio mix, disconnected launch and playthrough. Several scenery meshes are visual only. Review the waterfront before expanding the city. The P5 entry above supersedes this earlier checkpoint.
 
 ### P1 work log · 14 December 2026
 
@@ -443,7 +505,7 @@ After installation and activation, close the project before running batch comman
 .\Tools\Phase1.ps1 Open
 ~~~
 
-The default editor path is `D:\Project Midnight\LocalOnly\Tools\Unity\6000.3.30f1\Editor\Unity.exe`. Pass `-Editor` with a verified D: path if different. Check runs source checks only. Verify launches separate editor processes to prepare, reopen and run 19 Edit Mode cases, then build. It launches the new player for a 180-frame smoke test. Open is for manual inspection. Individual stages are available as Prepare, Test, Build and Smoke. Smoke requires `-Player` with the full path to the generated Midnight.exe.
+The default editor path is `D:\Project Midnight\LocalOnly\Tools\Unity\6000.3.30f1\Editor\Unity.exe`. Pass `-Editor` with a verified D: path if different. Check runs source checks only. Verify launches separate editor processes to prepare, reopen and run the Edit Mode suite, then build. It launches the new player for a 180-frame smoke test. Open is for manual inspection. Individual stages are available as Prepare, Test, Build and Smoke. Smoke requires `-Player` with the full path to the generated Midnight.exe.
 
 Collect logs, XML, timings and path records in `LocalOnly\QA` and builds in `LocalOnly\Builds`. TEMP, TMP, UPM, Asset Store and Bee are scoped to the runner's child processes. Verify actual disk use and configure GI cache before any light bake. Review active GPU, memory, Library size, frame times and visible scene output. For final P1 acceptance, launch the player from the full build folder while disconnected, open the track, return and quit. The smoke test does not change network settings or prove disconnection.
 
