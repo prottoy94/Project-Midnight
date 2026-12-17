@@ -2,57 +2,147 @@ using UnityEngine;
 
 namespace Midnight
 {
-    // Original procedural placeholder audio. No external audio clips or services.
+    // The four source recordings are streamed. All vehicle and environment sounds
+    // below are synthesised once per scene, then mixed on separate game channels.
     internal sealed class QuaySound
     {
-        readonly AudioSource motor, chime;
-        readonly AudioClip loop, tone;
-        int volume;
-        public QuaySound(GameObject host)
+        static readonly string[] Titles={"The Silence Is The Motor","Tachometer in the Red",
+            "The Law of Acceleration","Highway Lights"};
+        readonly AudioSource motor, exhaust, tyre, spray, wind, traffic, ui, ambience, echo;
+        readonly AudioSource[] radio=new AudioSource[2];
+        readonly AudioClip[] songs=new AudioClip[4];
+        readonly AudioClip intake,pulse,rush,ping,shift,dock;
+        int track=-1,channel,lastGear;
+        float fade,duck,rev=1,limit,level;
+        bool played;
+        public string Title=>track<0?"":Titles[track];
+        public int Track=>track;
+        public bool Playing=>track>=0 && radio[channel].isPlaying;
+        public float MusicLevel=>radio[channel].volume;
+
+        public QuaySound(GameObject host,int first=0)
         {
-            motor=host.AddComponent<AudioSource>();
-            chime=host.AddComponent<AudioSource>();
-            loop=Make("Intake",55,1,false);
-            tone=Make("Gate",620,.2f,true);
-            motor.clip=loop;
-            motor.loop=true;
-            motor.Play();
+            AudioSource Source(AudioClip clip=null)
+            {
+                var src=host.AddComponent<AudioSource>();
+                src.playOnAwake=false;
+                src.volume=0;
+                if(clip!=null) {src.clip=clip;src.loop=true;src.Play();}
+                return src;
+            }
+            intake=Wave("Intake",0);pulse=Wave("Overrun",1);rush=Wave("Water",2);
+            ping=Wave("Timing",3);shift=Wave("Shift",4);dock=Wave("Ferry",5);
+            motor=Source(intake);exhaust=Source(pulse);tyre=Source(rush);spray=Source(rush);
+            traffic=Source(intake);wind=Source(rush);ambience=Source(dock);echo=Source(pulse);
+            echo.time=.14f;
+            ui=Source();
+            radio[0]=Source();radio[1]=Source();
+            for(int i=0;i<4;i++) songs[i]=Resources.Load<AudioClip>("NightRadio"+i);
+            SetTrack(first);
         }
 
-        static AudioClip Make(string id,float hz,float duration,bool fade)
+        static AudioClip Wave(string id,int kind)
         {
-            int length=(int)(22050*duration);
-            var a=new float[length];
+            const int rate=22050;
+            int samples=kind==3?4410:kind==4?2756:rate*2;
+            var a=new float[samples];
+            var rng=new System.Random(191+kind);
+            float filtered=0;
             for(int i=0;i<a.Length;i++)
             {
-                float t=i/(float)length;
-                float phase=2*Mathf.PI*hz*i/22050;
-                a[i]=fade ? Mathf.Sin(phase)*(1-t)*(1-t) :
-                    .45f*Mathf.Sin(phase)+.28f*Mathf.Sin(phase*2)+.16f*Mathf.Sin(phase*3)+.07f*Mathf.Sin(phase*7);
+                float t=i/(float)rate,progress=i/(float)samples;
+                float w=2*Mathf.PI*t;
+                float noise=(float)rng.NextDouble()*2-1;
+                filtered+=.23f*(noise-filtered);
+                float S(float hz)=>Mathf.Sin(w*hz);
+                switch(kind)
+                {
+                    case 0: a[i]=.27f*S(48)+.25f*S(96)+.17f*S(144)+.10f*S(240)+.06f*S(384)+.08f*filtered;break;
+                    case 1: a[i]=(float)System.Math.Tanh(1.45f*S(36)+.64f*S(72)+.38f*S(144)+.33f*filtered)*.72f;break;
+                    case 2: a[i]=.65f*filtered+.28f*noise;break;
+                    case 3: a[i]=(.65f*S(620)+.23f*S(1240))*Mathf.Exp(-5*progress);break;
+                    case 4: a[i]=(.44f*S(92)+.56f*filtered)*Mathf.Exp(-4*progress);break;
+                    default: a[i]=(.45f*S(110)+.3f*S(165)+.06f*S(330))*(.35f+.26f*S(.5f))+.15f*filtered;break;
+                }
             }
-            var clip=AudioClip.Create(id,length,1,22050,false);
+            var clip=AudioClip.Create(id,samples,1,rate,false);
             clip.SetData(a,0);
             return clip;
         }
-
-        public void Mix(TrainingCar car,int level,bool menu)
+        public void Next()=>SetTrack((track+1)%4);
+        public void SetTrack(int next)
         {
-            volume=level;
-            motor.volume=menu ? 0 : .055f*level;
-            motor.pitch=Mathf.Lerp(motor.pitch,car.EngineTone*(1+Mathf.Clamp(car.Speed/(4+Mathf.Abs(car.Gear)*6),0,1.3f)),.1f);
-            chime.volume=.09f*level;
+            if(next==track || songs[next]==null) return;
+            channel=1-channel;
+            var target=radio[channel];
+            target.Stop();target.clip=songs[next];target.volume=0;target.Play();
+            track=next;fade=0;played=false;
         }
 
+        public void Mix(TrainingCar car,int master,bool menu,float load=0,int zone=-1,
+            float rivalDistance=100,float side=0,bool paused=false)
+        {
+            var o=NightOptions.Current;
+            float dt=Mathf.Min(.1f,Time.unscaledDeltaTime);
+            level=master/3f;
+            float scale=level*(paused?.24f:1);
+            fade=Mathf.Min(1,fade+dt*.86f);
+            duck=Mathf.Max(0,duck-dt);
+            float music=scale*o.music*.048f*(duck>0?.44f:1);
+            var now=radio[channel];
+            now.volume=Mathf.MoveTowards(now.volume,music*fade,dt);
+            var old=radio[1-channel];
+            old.volume=Mathf.Min(old.volume,music*(1-fade));
+            if(fade>=1 && old.isPlaying) old.Stop();
+            if(Playing) played=true;
+            if(played && (!Playing || now.time>now.clip.length-1.2f)) Next();
+            ui.volume=level*o.ui*.039f;
+            bool tunnel=zone==5;
+            float engine=scale*o.engines*.1f,fx=scale*o.effects*.1f;
+            float speed=car==null?0:car.Speed;
+            float fast=Mathf.Clamp01(speed/43);
+            int gear=car==null?1:Mathf.Abs(car.Gear);
+            float rpm=1+Mathf.Clamp(speed/(5+gear*6.7f)*1.7f,0,2.45f);
+            rev=Mathf.Lerp(rev,rpm+.16f*load,1-Mathf.Exp(-dt*9));
+            float rate=rev*(car==null?1:car.EngineTone);
+            motor.pitch=rate;
+            exhaust.pitch=rate*.974f;
+            echo.pitch=rate*.986f;
+            void Level(AudioSource s,float target)=>s.volume=Mathf.MoveTowards(s.volume,target,dt*1.5f);
+            Level(motor,menu?0:engine*(.095f+.19f*load+.06f*fast));
+            Level(exhaust,menu?0:engine*(.09f+.15f*load));
+            Level(echo,!menu && tunnel?engine*.19f:0);
+            limit-=dt;
+            if(!menu && lastGear!=0 && lastGear!=gear && limit<=0)
+            {
+                spray.PlayOneShot(shift,1.2f);
+                limit=.24f;
+            }
+            lastGear=gear;
+            wind.pitch=.31f+.49f*fast;
+            Level(wind,menu?0:fx*.19f*fast*fast);
+            spray.pitch=1.23f;
+            Level(spray,menu?0:fx*(.05f+fast*(zone==3 || zone==1?.16f:.068f)));
+            float slip=car==null?0:Mathf.Abs(car.SlipAngle);
+            tyre.pitch=2.12f+fast*.65f;
+            Level(tyre,menu?0:fx*fast*Mathf.InverseLerp(5,26,slip)*.52f);
+            traffic.panStereo=Mathf.Clamp(side/10,-1,1);
+            traffic.pitch=1.4f+fast;
+            Level(traffic,menu?0:engine*.21f*Mathf.Clamp01(1-rivalDistance/37));
+            ambience.pitch=menu?.52f:zone==3?.84f:zone==0?1.34f:.67f;
+            Level(ambience,fx*(menu?.10f:zone==3?.145f:.045f));
+        }
         public void Signal(bool high=false)
         {
-            chime.pitch=high ? 1.5f : 1;
-            if(volume>0) chime.PlayOneShot(tone);
+            duck=high?.85f:.25f;
+            ui.pitch=high?1.5f:1;
+            if(level>0) ui.PlayOneShot(ping);
         }
-
         public void Dispose()
         {
-            motor.Stop(); chime.Stop();
-            Object.Destroy(loop); Object.Destroy(tone);
+            foreach(var s in new[]{motor,exhaust,tyre,spray,traffic,wind,ambience,echo,ui,radio[0],radio[1]})
+                if(s) s.Stop();
+            foreach(var clip in new[]{intake,pulse,rush,ping,shift,dock}) Object.Destroy(clip);
         }
     }
 }

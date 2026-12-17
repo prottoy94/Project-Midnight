@@ -9,12 +9,16 @@ namespace Midnight
     {
         public readonly Vector3[] Points;
         readonly float[] lengths;
+        public Bounds Extent { get; }
         public float Length => lengths[lengths.Length-1];
 
         public RoadLine(List<Vector3> points)
         {
             if(points.Count<2) throw new ArgumentException("Road needs two endpoints");
             Points=points.ToArray();
+            var bounds=new Bounds(Points[0],Vector3.zero);
+            foreach(var point in Points) bounds.Encapsulate(point);
+            Extent=bounds;
             lengths=new float[Points.Length];
             for(int i=1;i<Points.Length;i++)
             {
@@ -75,11 +79,23 @@ namespace Midnight
     {
         public const float HalfWidth=14, Junction=100, Trim=83;
         public static readonly string[] Names={"Ridge Gate","Shrine Bend","Lookout","Night Market",
-            "Neon Cross","Glass Mile","Garage Quay","Ferry Pier","Container Yard"};
+            "Neon Cross","Glass Mile","Garage Quay","Ferry Pier","Container Yard",
+            "Old Town","Tin Street","Canal Steps","Paper Mill","Quarry Bend",
+            "Akari Pass","Cloud Peak","North Point","East Marina","Ocean Park",
+            "Breakwater","Beacon Hill","Terminal One","Cargo Gate","Hangar West",
+            "South Runway","Tea House"};
         public static readonly Vector3[] Nodes={
             new Vector3(1330,51,1350),new Vector3(2280,38,1350),new Vector3(3210,57,1350),
             new Vector3(1380,0,420),new Vector3(2220,0,420),new Vector3(3180,0,420),
-            new Vector3(1380,0,-400),new Vector3(2220,0,-400),new Vector3(3180,0,-400)};
+            new Vector3(1380,0,-400),new Vector3(2220,0,-400),new Vector3(3180,0,-400),
+            new Vector3(-510,34,1630),new Vector3(370,8,420),new Vector3(-500,0,-760),
+            new Vector3(-1280,20,420),new Vector3(100,116,2890),new Vector3(1880,185,3320),
+            new Vector3(3600,155,2800),new Vector3(5020,65,2040),new Vector3(4740,4,560),
+            new Vector3(4680,6,-690),new Vector3(6210,6,-280),new Vector3(6420,50,1460),
+            new Vector3(4230,0,-2150),new Vector3(2100,0,-2250),new Vector3(160,0,-2120),
+            new Vector3(2030,0,-3290),new Vector3(2290,101,2230)};
+        public static char Last => (char)('A'+Nodes.Length-1);
+        public static readonly Rect MapBounds;
         public static readonly List<Street> Links=new List<Street>();
         public static Vector3 Node(char id)=>Nodes[id-'A'];
         public static string Name(char id)=>Names[id-'A'];
@@ -94,6 +110,40 @@ namespace Midnight
             Add("GH",31); Add("HI",-59);
             Add("DF",0,Deck.Bypass);
             Add("GI",0,Deck.Tunnel);
+
+            // The four outer loops share the original junctions. Keep a level
+            // approach at both ends for grids, overlays and reverse travel.
+            Add("JK",96); Add("KL",94); Add("LM",-168); Add("MJ",130);
+            Add("MK",-108); Add("KD",76); Add("JA",-117); CanalRoad();
+            Add("JN",-146); Add("NO",205); Add("OP",-195); Add("PQ",171);
+            Add("NA",215); Add("BZ",62); Add("ZO",-122); Add("ZP",147); Add("PC",170);
+            Add("CQ",115); Add("QR",-160); Add("RS",-110); Add("ST",112); Add("TU",-128);
+            Add("UQ",175); Add("RT",-120); Add("RF",86); Add("IS",92);
+            Add("LX",-135); Add("XW",74); Add("WV",-65); Add("SV",135);
+            Add("XY",-124); Add("YV",150); Add("YW",-33);
+
+            var bounds=Links[0].Line.Extent;
+            foreach(var link in Links) bounds.Encapsulate(link.Line.Extent);
+            MapBounds=Rect.MinMaxRect(bounds.min.x-300,bounds.min.z-300,bounds.max.x+300,bounds.max.z+300);
+        }
+
+        // Exit southwest past the workshop, turning west along the canal.
+        static void CanalRoad()
+        {
+            Vector3 g=Node('G'), l=Node('L');
+            var f=new Vector3(-.68f,0,-.733f).normalized;
+            var a=g+f*140;
+            var b=a+f*235;
+            var d=l+Vector3.right*140;
+            var c=d+Vector3.right*595;
+            var points=new List<Vector3>{g};
+            for(int i=0;i<=640;i++)
+            {
+                float t=i/640f,s=1-t;
+                points.Add(s*s*s*a+3*s*s*t*b+3*s*t*t*c+t*t*t*d);
+            }
+            points.Add(l);
+            Links.Add(new Street("GL",new RoadLine(points),Deck.Street));
         }
 
         static void Add(string id,float bow,Deck deck=Deck.Street)
@@ -191,6 +241,7 @@ namespace Midnight
             float best=float.PositiveInfinity;
             foreach(var e in Links)
             {
+                if(e.Line.Extent.SqrDistance(p)>=best) continue;
                 float m=e.Line.Nearest(p,out float d);
                 if(d>=best) continue;
                 best=d; along=m; road=e;

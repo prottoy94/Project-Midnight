@@ -17,7 +17,8 @@ namespace Midnight
         int count, startFrame;
         static bool returned, enterQuay;
         public static bool OpenAtlas { get; private set; }
-        GUIStyle title, detail, action;
+        NightMenu menu;
+        bool inspecting;
 
         void Awake()
         {
@@ -25,6 +26,17 @@ namespace Midnight
             smoke = Array.IndexOf(Environment.GetCommandLineArgs(), "-midnightSmoke") >= 0;
             startFrame = Time.frameCount;
             trial = HandlingLab.TrialCap() != 0;
+            if(!atTrack && !trial && !QuayRace.Check)
+            {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                inspecting=QuayRace.Journey && Array.IndexOf(Environment.GetCommandLineArgs(),"-midnightLook")>=0;
+#endif
+                if(!QuayRace.Journey || inspecting)
+                    menu=new NightMenu(GetComponent<Camera>(),Launch,smoke || inspecting);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                if(inspecting) StartCoroutine(ReviewTitle());
+#endif
+            }
             if (!smoke)
             {
                 if (atTrack)
@@ -40,7 +52,38 @@ namespace Midnight
                       $"api={SystemInfo.graphicsDeviceType} size={Screen.width}x{Screen.height}");
         }
 
-        void OnDestroy() => Application.logMessageReceived -= OnLog;
+        void OnDestroy()
+        {
+            Application.logMessageReceived-=OnLog;
+            menu?.Dispose();
+        }
+
+        void Launch(bool city,bool map)
+        {
+            OpenAtlas=map;
+            enterQuay=city;
+            Switch();
+        }
+
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        System.Collections.IEnumerator ReviewTitle()
+        {
+            yield return menu.VerifyNavigation();
+            var folder=System.IO.Path.GetDirectoryName(Application.consoleLogPath);
+            foreach(string name in new[]{"Title","Settings","Bindings","Guide","Credits","Confirm"})
+            {
+                menu.Inspect(name);
+                yield return new WaitForSecondsRealtime(.3f);
+                yield return new WaitForEndOfFrame();
+                var image=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
+                image.ReadPixels(new Rect(0,0,Screen.width,Screen.height),0,0);
+                image.Apply();
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,name+".png"),ImageConversion.EncodeToPNG(image));
+                Destroy(image);
+            }
+            inspecting=false;
+        }
+#endif
 
         void OnLog(string message, string stack, LogType type)
         {
@@ -58,6 +101,8 @@ namespace Midnight
         void Update()
         {
             if (switching) return;
+            menu?.Animate();
+            if(inspecting) return;
             if (smoke) { SmokeStep(); return; }
 
             if (trial || QuayRace.Check || QuayRace.Journey)
@@ -69,24 +114,12 @@ namespace Midnight
             var pad = Gamepad.current;
             bool back = keys?.escapeKey.wasPressedThisFrame == true ||
                         pad?.buttonEast.wasPressedThisFrame == true;
-            if (back && !atTrack) { Application.Quit(); return; }
-            if (atTrack)
+            if(atTrack)
             {
-                if (back) Switch();
+                if(back && !(TryGetComponent<QuayRace>(out var race) && race.BackFromChart())) Switch();
                 return;
             }
-            if (keys?.hKey.wasPressedThisFrame == true || pad?.buttonWest.wasPressedThisFrame == true)
-            {
-                enterQuay=false;
-                Switch();
-                return;
-            }
-            OpenAtlas = keys?.mKey.wasPressedThisFrame == true;
-            if (OpenAtlas || keys?.enterKey.wasPressedThisFrame == true || pad?.buttonSouth.wasPressedThisFrame == true)
-            {
-                enterQuay=true;
-                Switch();
-            }
+            menu?.InputStep();
         }
 
         void SmokeStep()
@@ -123,41 +156,7 @@ namespace Midnight
 
         void OnGUI()
         {
-            if (switching || atTrack || smoke || trial) return;
-            if (title == null)
-            {
-                title = new GUIStyle(GUI.skin.label) { fontSize = 46, fontStyle = FontStyle.Bold };
-                title.normal.textColor = Color.white;
-                detail = new GUIStyle(GUI.skin.label) { fontSize = 17 };
-                detail.normal.textColor = new Color(.65f, .89f, .97f);
-                action = new GUIStyle(GUI.skin.button) { fontSize = 18 };
-            }
-            float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
-            var before = GUI.matrix;
-            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
-            GUI.Label(new Rect(54, 45, 900, 35), "06   /   HARBOUR CROWN     •     WINDOWS x64", detail);
-            GUI.Label(new Rect(50, 79, 950, 80), "PROJECT MIDNIGHT", title);
-            GUI.Label(new Rect(54, 153, 1040, 40),
-                "ENTER   Garage     /     M   City events     /     H   Handling lab     /     ESC   Exit", detail);
-            if (GUI.Button(new Rect(54,603,246,54),"Garage   /   Events",action))
-            {
-                OpenAtlas=false;
-                enterQuay=true;
-                Switch();
-            }
-            if (GUI.Button(new Rect(318,603,210,54),"Handling lab",action))
-            {
-                enterQuay=false;
-                Switch();
-            }
-            if (GUI.Button(new Rect(546,603,210,54),"City events",action))
-            {
-                enterQuay=true;
-                OpenAtlas=true;
-                Switch();
-            }
-            if (GUI.Button(new Rect(774,603,116,54),"Quit",action)) Application.Quit();
-            GUI.matrix = before;
+            if(!switching) menu?.Draw();
         }
     }
 }

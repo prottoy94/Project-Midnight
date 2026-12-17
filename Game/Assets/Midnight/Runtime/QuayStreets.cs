@@ -6,7 +6,7 @@ namespace Midnight
 {
     // Construct strips directly, with one mesh per material and link. Only road surfaces,
     // guard rails, closures and the garage participate in the vehicle simulation.
-    internal sealed class QuayStreets
+    internal sealed partial class QuayStreets
     {
         public readonly TrainingGround Kit;
         readonly Transform streets=new GameObject("Midnight city").transform;
@@ -20,13 +20,20 @@ namespace Midnight
         sealed class Surface
         {
             readonly List<Vector3> vertices=new List<Vector3>();
+            List<Vector2> roadUV;
             readonly List<int> indices=new List<int>();
             public void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,bool both=false)
             {
                 int i=vertices.Count;
                 vertices.Add(a);vertices.Add(b);vertices.Add(c);vertices.Add(d);
                 indices.AddRange(new[]{i,i+1,i+2,i,i+2,i+3});
-                if(both) indices.AddRange(new[]{i,i+2,i+1,i,i+3,i+2});
+                if(both) Quad(d,c,b,a);
+            }
+            public void LaneUV(float a,float b)
+            {
+                if(roadUV==null) roadUV=new List<Vector2>();
+                roadUV.Add(new Vector2(-14,a));roadUV.Add(new Vector2(-14,b));
+                roadUV.Add(new Vector2(14,b));roadUV.Add(new Vector2(14,a));
             }
             public void Box(Vector3 centre,Vector3 f,Vector3 size)
             {
@@ -43,7 +50,10 @@ namespace Midnight
             {
                 if(vertices.Count==0) return;
                 var mesh=new Mesh {name=parent.name+" surface",indexFormat=IndexFormat.UInt32};
-                mesh.SetVertices(vertices); mesh.SetTriangles(indices,0); mesh.RecalculateNormals();
+                if(mat.GetFloat("_Kind")==9) indices.Reverse();
+                mesh.SetVertices(vertices);
+                if(roadUV!=null) mesh.SetUVs(0,roadUV);
+                mesh.SetTriangles(indices,0); mesh.RecalculateNormals();
                 owned.Add(mesh);
                 var child=new GameObject(solid?"Drive surface":"Detail",typeof(MeshFilter),typeof(MeshRenderer));
                 child.transform.SetParent(parent,false);
@@ -66,15 +76,17 @@ namespace Midnight
             groups.Clear();
         }
 
-        public QuayStreets(Material original)
+        public QuayStreets(Material original,bool titleOnly=false)
         {
             var night=Resources.Load<Material>("HarbourNight");
             Kit=new TrainingGround(night?night:original,false);
-            foreach(var road in CityRoads.Links) BuildLink(road);
-            for(char id='A';id<='I';id++) Intersection(id);
+            foreach(var road in CityRoads.Links)
+                if(!titleOnly || NightDistrict.Zone(road.Id)<6) BuildLink(road);
+            for(char id='A';id<=(titleOnly?'I':CityRoads.Last);id++) Intersection(id);
+            Horizon();
             Garage();
             Flush(streets,world);
-            beacon=Kit.Part(streets,"Next gate",Vector3.zero,new Vector3(26,.05f,.48f),Gold);
+            beacon=Kit.Part(streets,"Next gate",Vector3.zero,new Vector3(25,.025f,.19f),Gold);
             Show(false);
         }
 
@@ -94,7 +106,7 @@ namespace Midnight
             bool tunnel=e.Level==Deck.Tunnel;
             bool bypass=e.Level==Deck.Bypass;
             bool quay=e.Id=="DG";
-            string left=tunnel?Gold:bypass?"6BDFFF":Mint;
+            string left=tunnel?Gold:bypass?"6BDFFF":DistrictColour(NightDistrict.Zone(e.Id));
             string right=tunnel?"FF7750":bypass?"BD90FF":Coral;
             int count=Mathf.CeilToInt((l.Length-196)/3);
             for(int i=0;i<count;i++)
@@ -102,6 +114,7 @@ namespace Midnight
                 float a=Mathf.Lerp(98,l.Length-98,(float)i/count);
                 float b=Mathf.Lerp(98,l.Length-98,(float)(i+1)/count);
                 Stripe(road,l,a,b,0,28,0);
+                road.LaneUV(a,b);
                 if(i%3==0) Stripe(Paint("91A2B9"),l,a,b,0,.17f,.042f);
                 bool inside=tunnel && a>230 && b<l.Length-230;
                 float height=inside?8.8f:1.12f;
@@ -117,7 +130,7 @@ namespace Midnight
                         var end=edge+l.Side(i==0?a:b)*(j*6);
                         walls.Quad(edge,end,end+top,edge+top,true);
                     }
-                    var light=Paint(j<0?left:right);
+                    var light=Paint(j<0?left:right,6);
                     Stripe(light,l,a,b,12.95f*j,.26f,.05f);
                     var offset=Vector3.up*(inside?3.2f:.78f)-l.Side(a)*(.12f*j);
                     light.Quad(p+offset,q+offset,q+offset+Vector3.up*.15f,p+offset+Vector3.up*.15f,true);
@@ -128,8 +141,10 @@ namespace Midnight
                             light.Box(p-l.Side(a)*j*6.5f+Vector3.up*8.45f,f,new Vector3(9,.16f,.55f));
                         else
                         {
-                            Paint("354765").Box(p+Vector3.up*3,f,new Vector3(.3f,6,.3f));
-                            light.Box(p+Vector3.up*6,f,new Vector3(.6f,.34f,2));
+                            var pole=p+Up*6;
+                            Solid(Steel,p+Up*3,f,.19f,6,.19f);
+                            Solid(Steel,pole-l.Side(a)*j*1.5f,f,3.25f,.2f,.31f);
+                            light.Box(pole-l.Side(a)*j*2.35f-Up*.15f,f,new Vector3(1.6f,.19f,.55f));
                         }
                     }
                 }
@@ -142,41 +157,21 @@ namespace Midnight
                     Paint("263354").Quad(l.Lane(a,-14)-Vector3.up*.4f,l.Lane(a,14)-Vector3.up*.4f,
                         l.Lane(b,14)-Vector3.up*.4f,l.Lane(b,-14)-Vector3.up*.4f);
             }
-            road.Build(parent,Kit.Tint(quay?"232E48":RoadColour(e),quay?3:5),world,true);
-            walls.Build(parent,Kit.Tint(tunnel?"222C49":"384668"),world,true);
-            if(!bypass && !tunnel) Skyline(e);
+            road.Build(parent,Kit.Tint(quay?"232E48":RoadColour(e),10+RoadFinish(e)),world,true);
+            walls.Build(parent,Kit.Tint(tunnel?"343656":"384668",16),world,true);
+            DirectionSigns(e);
+            int zone=NightDistrict.Zone(e.Id);
+            if(zone>=6) OuterDistrict(e,zone);
+            else if(!bypass && !tunnel) Skyline(e);
             Flush(parent,world);
+            Extras(e,parent);
         }
-        static string RoadColour(Street e)=>e.Level==Deck.Tunnel?"21263F":e.Level==Deck.Bypass?"2C3854":"283349";
-
-        void Skyline(Street e)
+        static int RoadFinish(Street e)
         {
-            var line=e.Line;
-            bool market=e.Id=="DE",harbour=e.Id=="GH" || e.Id=="HI";
-            for(int k=0;158+42*k<line.Length-125;k++)
-            {
-                float d=158+42*k;
-                var f=line.Forward(d);f.y=0;f.Normalize();
-                for(int side=-1;side<=1;side+=2)
-                {
-                    if(harbour && side==1) continue;
-                    var p=line.Lane(d,side*(37+(k%3)*4));
-                    bool clear=true;
-                    foreach(var other in CityRoads.Links)
-                    {
-                        if(e==other || other.Level==Deck.Tunnel) continue;
-                        other.Line.Nearest(p,out float sq);
-                        if(sq<38*38) { clear=false; break; }
-                    }
-                    if(!clear) continue;
-                    float h=(p.y>20?9:market?18:28)+(k*29+11*side+41)%(p.y>20?18:62);
-                    string accent=market?(k%2==0?"FF923C":Coral):(k%3==0?Mint:"7079F0");
-                    Paint(k%2==0?"192543":"223054",1).Box(p+Vector3.up*(h*.5f-10),f,new Vector3(26,h+20,31));
-                    Paint(accent).Box(p+Vector3.up*h,f,new Vector3(26.2f,.5f,31.2f));
-                    Paint(accent).Box(p-line.Side(d)*side*13.2f+Vector3.up*6,f,new Vector3(.5f,market?7:2,market?3:15));
-                }
-            }
+            int zone=NightDistrict.Zone(e.Id);
+            return zone==6?1:zone==7?0:zone==8?3:zone==9?4:zone;
         }
+        static string RoadColour(Street e)=>e.Level==Deck.Tunnel?"22283B":e.Level==Deck.Bypass?"2C3854":"283349";
 
         void Intersection(char id)
         {
@@ -198,6 +193,17 @@ namespace Midnight
             }
             disc.Quad(centre+new Vector3(-.05f,0,-.05f),centre+new Vector3(-.05f,0,.05f),
                 centre+new Vector3(.05f,0,.05f),centre+new Vector3(.05f,0,-.05f));
+            foreach(var f in open)
+            {
+                var r=Vector3.Cross(Up,f);
+                for(int i=-6;i<=6;i++)
+                    Solid("657687",centre+f*89+r*(i*1.92f)+Up*.024f,f,.84f,.01f,3);
+                for(int j=-1;j<=1;j+=2)
+                {
+                    Solid(Steel,centre+f*84+r*j*26+Up*5,f,.43f,10,.45f);
+                    Solid(Ice,centre+f*84+r*j*26+Up*10,f,1.7f,.44f,1.3f,6);
+                }
+            }
             disc.Build(streets,Kit.Tint("222E47",5),world,true);
             ring.Build(streets,Kit.Tint("3D4E65"),world,true);
             Flush(streets,world);
@@ -210,13 +216,19 @@ namespace Midnight
             void Trim(float x,float y,float z,float w,float h,float depth,string color)
                 =>Paint(color).Box(at+new Vector3(x,y,z),Vector3.forward,new Vector3(w,h,depth));
             Trim(-5.4f,2.5f,0,.3f,5,12,"132138");
-            Trim(-2,5,0,8,.3f,16,Mint);
-            for(int j=0;j<12;j++) Trim(-5.17f,.25f+j*.39f,0,.12f,.075f,12,"294168");
+            Trim(-1,5.15f,0,10,.28f,19,"0E172A");
+            for(int j=0;j<19;j++) Trim(-5.17f,.16f+j*.26f,0,.12f,.052f,14,"283855");
             for(int j=-1;j<=1;j+=2)
             {
-                Trim(j*2.4f,.04f,0,.09f,.04f,14,Mint);
-                Trim(-5,2.6f,j*7,.6f,5,.8f,Coral);
+                Trim(j*2.4f,.04f,0,.046f,.035f,10,Mint);
+                Trim(-5,2.6f,j*6.3f,.6f,5,.67f,"1F304B");
+                Trim(-4.6f,2.6f,j*6.3f,.15f,5,.27f,Coral);
+                for(int k=0;k<8;k++) Trim(-1.6f+k*.74f,.045f,j*3.5f,.41f,.016f,.11f,Ice);
+                for(int k=0;k<3;k++) Trim(-3.95f,1+j*.1f,j*(4.4f+.43f*k),1.13f,2.12f,.4f,k==1?Coral:Steel);
+                Trim(-2,4.4f,j*3.9f,6,.12f,.18f,Ice);
             }
+            Sign("MIDNIGHT",at+new Vector3(-4.88f,2.56f,-2.18f),Vector3.right,.098f,Ice);
+            Trim(-5,1.57f,0,.1f,.09f,11,Mint);
             for(int d=-175;d<=165;d+=20)
             {
                 bool hue=(d+175)%40==0;
@@ -265,7 +277,7 @@ namespace Midnight
             // Close only unused exits. The deck over E and tunnel under H never join those nodes.
             var closures=new Surface();
             string path=course.Spec.path;
-            foreach(char node in "ABCDEFGHI")
+            for(char node='A';node<=CityRoads.Last;node++)
             {
                 if(!path.Contains(node)) continue;
                 foreach(var e in CityRoads.Links)

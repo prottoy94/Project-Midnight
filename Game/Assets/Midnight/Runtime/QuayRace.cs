@@ -61,13 +61,14 @@ namespace Midnight
             }
             var cameraView=GetComponent<Camera>();
             cameraView.nearClipPlane=.09f;
-            cameraView.farClipPlane=730;
+            if(Journey || Check) NightOptions.StartSession(true);
+            Preferences.Apply(streets,cameraView);
             var folder=Path.GetDirectoryName(Application.dataPath);
             if(Application.isEditor) folder=Path.GetFullPath(Path.Combine(folder,"../LocalOnly/QA"));
             else if(Directory.GetParent(folder)?.Name=="Builds")
                 folder=Path.GetFullPath(Path.Combine(folder,"../../QA"));
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
-            if(Journey || Check) folder=Path.Combine(Evidence,Check?"SoakProfile":"JourneyProfile");
+            if(Journey || Check) folder=Path.Combine(Evidence,Check?"SoakProfile":Flag("-midnightLow")?"LowProfile":Flag("-midnightHigh")?"HighProfile":"JourneyProfile");
 #endif
             save=new LocalGarage(Path.Combine(folder,"PlayerData","garage.pm"));
             if(Check)
@@ -105,6 +106,7 @@ namespace Midnight
         {
             Free();
             stage=Stage.Garage;
+            if(sound.Track!=0) sound.SetTrack(0);
             RestoreCar();
             Place(player,QuayStreets.Bay,Vector3.forward);
             focus=0;
@@ -118,6 +120,9 @@ namespace Midnight
             route=routes[index];
             quick=practice;
             stage=Stage.Grid;
+            nextZone=0;
+            if(!Check) sound.SetTrack(1+index%3);
+            radioUntil=Time.unscaledTime+4;
             streets.Select(route,debug);
             human=new CityProgress(route);
             previous=route.At(-5,-2.8f);
@@ -127,6 +132,7 @@ namespace Midnight
                 var b=bots[i];
                 b.Car.gameObject.SetActive(i<Rivals);
                 if(i>=Rivals) continue;
+                b.Car.Style(streets.Kit,Liveries[CrewIndex+i],false);
                 b.Progress=new CityProgress(route);
                 float d=i==0?-5:-15;
                 b.Previous=route.At(d,b.Lane);
@@ -167,6 +173,7 @@ namespace Midnight
                     quick=index==3;
                     selected=quick?0:Data.Recommended();
                     stage=Stage.Atlas;
+                    Filter(0);
                     break;
                 case 1: case 2: EnterShop(index==1); break;
                 case 4:
@@ -183,17 +190,26 @@ namespace Midnight
         void Update()
         {
             if(Check || ended || !player) return;
-            if(Journey) { sound.Mix(player,Data.Volume,InBay); return; }
-            var k=Keyboard.current; var g=Gamepad.current;
+            AudioStep();
+            if(Journey) return;
+            ReadControls(Keyboard.current,Gamepad.current);
+        }
+
+        void ReadControls(Keyboard k,Gamepad g)
+        {
             if(k?.anyKey.wasPressedThisFrame==true) gamepad=false;
             if(g!=null && (g.leftStick.ReadValue().sqrMagnitude>.1f || g.rightTrigger.isPressed ||
                 g.buttonSouth.wasPressedThisFrame || g.dpad.ReadValue().sqrMagnitude>0)) gamepad=true;
-            sound.Mix(player,Data.Volume,paused || InBay || stage==Stage.Result);
             bool select=k?.enterKey.wasPressedThisFrame==true || g?.buttonSouth.wasPressedThisFrame==true;
             bool down=k?.downArrowKey.wasPressedThisFrame==true || g?.dpad.down.wasPressedThisFrame==true;
             bool up=k?.upArrowKey.wasPressedThisFrame==true || g?.dpad.up.wasPressedThisFrame==true;
             bool right=k?.rightArrowKey.wasPressedThisFrame==true || g?.dpad.right.wasPressedThisFrame==true;
             bool left=k?.leftArrowKey.wasPressedThisFrame==true || g?.dpad.left.wasPressedThisFrame==true;
+            if(stage==Stage.Roam && ChartControls(k,g,up,down,left,right,select)) return;
+            if((InBay?k?.nKey.wasPressedThisFrame==true:NightOptions.Press(k,NightOptions.Skip)) ||
+                (!InBay && g?.dpad.left.wasPressedThisFrame==true))
+            {sound.Next();radioUntil=Time.unscaledTime+4;}
+
             if(InBay && (k?.gKey.wasPressedThisFrame==true || g?.buttonNorth.wasPressedThisFrame==true))
             { Garage();return; }
             if(stage==Stage.Workshop)
@@ -205,8 +221,10 @@ namespace Midnight
             }
             if(stage==Stage.Atlas)
             {
-                if(down) selected=(selected+1)%routes.Length;
-                if(up) selected=(selected+routes.Length-1)%routes.Length;
+                if(down) StepEvent(1);
+                if(up) StepEvent(-1);
+                if(k?.tabKey.wasPressedThisFrame==true || g?.rightShoulder.wasPressedThisFrame==true) Filter(1);
+                if(g?.leftShoulder.wasPressedThisFrame==true) Filter(-1);
                 if(right) difficulty=(difficulty+1)%3;
                 if(left) difficulty=(difficulty+2)%3;
                 if(select) Grid(selected,quick);
@@ -220,7 +238,7 @@ namespace Midnight
                 if(select) Choose(focus);
                 return;
             }
-            if(k?.pKey.wasPressedThisFrame==true || g?.startButton.wasPressedThisFrame==true)
+            if(NightOptions.Press(k,NightOptions.Pause) || g?.startButton.wasPressedThisFrame==true)
             {
                 paused=!paused;
                 Time.timeScale=paused?0:1;
@@ -233,15 +251,16 @@ namespace Midnight
                 if(!paid) { Pay(); if(!paid) return; }
                 Garage();if(quick) stage=Stage.Atlas;return;
             }
-            if(k?.gKey.wasPressedThisFrame==true || g?.dpad.up.wasPressedThisFrame==true) { Garage();return; }
-            if(k?.tKey.wasPressedThisFrame==true || g?.buttonWest.wasPressedThisFrame==true) { Grid(selected,quick);return; }
-            if((k?.fKey.wasPressedThisFrame==true || g?.selectButton.wasPressedThisFrame==true) && stage!=Stage.Roam)
+            if(NightOptions.Press(k,NightOptions.Home) || g?.dpad.up.wasPressedThisFrame==true) { Garage();return; }
+            if(NightOptions.Press(k,NightOptions.Restart) || g?.buttonWest.wasPressedThisFrame==true) { Grid(selected,quick);return; }
+            if((NightOptions.Press(k,NightOptions.Free) || g?.selectButton.wasPressedThisFrame==true) && stage!=Stage.Roam)
             { Free();return; }
             if(stage==Stage.Roam && Vector3.Distance(player.Centre,QuayStreets.Bay)<9 && player.Speed<2)
             { Garage();return; }
             input=HandlingLab.ReadPedals(k,g);
-            reset|=k?.rKey.wasPressedThisFrame==true || g?.buttonNorth.wasPressedThisFrame==true;
-            if(k?.f3Key.wasPressedThisFrame==true)
+            Assist();
+            reset|=NightOptions.Press(k,NightOptions.Recover) || g?.buttonNorth.wasPressedThisFrame==true;
+            if(NightOptions.Press(k,NightOptions.Guide) || g?.dpad.right.wasPressedThisFrame==true)
             {
                 debug=!debug;
                 if(stage!=Stage.Roam) streets.Show(true,debug);
@@ -450,6 +469,7 @@ namespace Midnight
         void LateUpdate()
         {
             if(!player || paused) return;
+            ShadowStep();
             var t=player.transform;
             if(InBay)
             {
@@ -458,10 +478,10 @@ namespace Midnight
                 transform.LookAt(t.position+(rear?new Vector3(0,.28f,-2.16f):new Vector3(0,-.27f,-2.32f)));
                 return;
             }
-            yaw=Mathf.LerpAngle(yaw,t.eulerAngles.y,1-Mathf.Exp(-8*Time.deltaTime));
+            yaw=Mathf.LerpAngle(yaw,t.eulerAngles.y,1-Mathf.Exp((Preferences.steady?-5:-8)*Time.deltaTime));
             var forward=Quaternion.Euler(0,yaw,0)*Vector3.forward;
             var focus=player.CameraAnchor.position;
-            var arm=Vector3.up*1.85f-forward*(5.16f+GarageBook.Current.cars[player.Model].length*.5f+Mathf.Min(1.4f,player.Speed*.04f));
+            var arm=Vector3.up*1.85f-forward*(5.16f+GarageBook.Current.cars[player.Model].length*.5f+(Preferences.steady?.66f:Mathf.Min(1.4f,player.Speed*.04f)));
             if(Physics.SphereCast(focus,.22f,arm.normalized,out var hit,arm.magnitude,
                 Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
                 arm=arm.normalized*Mathf.Max(.2f,hit.distance-.15f);
@@ -474,6 +494,9 @@ namespace Midnight
             if(paused || Journey || Check) Time.timeScale=1;
             if(oldStep>0) Time.fixedDeltaTime=oldStep;
             if(Check) { Application.targetFrameRate=oldCap; QualitySettings.vSyncCount=oldSync; }
+            Shader.SetGlobalVector("_PaceA",Vector4.zero);
+            Shader.SetGlobalVector("_PaceB",Vector4.zero);
+            Shader.SetGlobalVector("_PaceC",Vector4.zero);
             sound?.Dispose();
             streets?.Dispose();
             ReleaseMaps();

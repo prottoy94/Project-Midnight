@@ -19,7 +19,7 @@ namespace Midnight.Editor
 
         void OnEnable()
         {
-            minSize=new Vector2(500,675);
+            minSize=new Vector2(675,715);
             book=CityBook.Load();
             LoadEvent(0);
         }
@@ -61,16 +61,21 @@ namespace Midnight.Editor
             else draft.rivals=EditorGUILayout.IntSlider("Rivals",Math.Max(1,draft.rivals),1,3);
             EditorGUILayout.LabelField("Path",draft.path);
             EditorGUILayout.BeginHorizontal();
-            for(char node='A';node<='I';node++)
+            for(char node='A';node<=CityRoads.Last;node++)
+            {
+                if(node=='N') { EditorGUILayout.EndHorizontal(); EditorGUILayout.BeginHorizontal(); }
                 using(new EditorGUI.DisabledScope(!QuayRoute.CanAppend(draft.path,node)))
                     if(GUILayout.Button(new GUIContent(node.ToString(),CityRoads.Name(node)))) { draft.path+=node; GUI.changed=true; }
+            }
             if(GUILayout.Button("Undo") && draft.path.Length>0) { draft.path=draft.path.Substring(0,draft.path.Length-1); GUI.changed=true; }
             if(GUILayout.Button("Clear")) { draft.path=""; GUI.changed=true; }
             EditorGUILayout.EndHorizontal();
             if(EditorGUI.EndChangeCheck()) Refresh();
             Rect box=GUILayoutUtility.GetRect(460,340);
             EditorGUI.DrawRect(box,new Color(.03f,.045f,.1f));
-            Vector3 Plot(Vector3 p)=>new Vector3(box.x+box.width*(p.x-1080)/2400,box.y+box.height*(1520-p.z)/2220,0);
+            var world=CityRoads.MapBounds;
+            Vector3 Plot(Vector3 p)=>new Vector3(box.x+box.width*(p.x-world.xMin)/world.width,
+                box.y+box.height*(world.yMax-p.z)/world.height,0);
             Handles.BeginGUI();
             Color old=Handles.color;
             foreach(var link in CityRoads.Links)
@@ -92,10 +97,11 @@ namespace Midnight.Editor
             }
             Handles.color=old;
             Handles.EndGUI();
-            for(char node='A';node<='I';node++)
+            for(char node='A';node<=CityRoads.Last;node++)
             {
                 var p=Plot(CityRoads.Node(node));
-                GUI.Label(new Rect(p.x-44,p.y-21,128,20),node+"  "+CityRoads.Name(node),EditorStyles.whiteMiniLabel);
+                EditorGUI.DrawRect(new Rect(p.x-9,p.y-9,18,18),Color.black);
+                GUI.Label(new Rect(p.x-6,p.y-10,21,21),new GUIContent(node.ToString(),CityRoads.Name(node)),EditorStyles.whiteMiniLabel);
             }
             EditorGUILayout.HelpBox(status,MessageType.Info);
             using(new EditorGUI.DisabledScope(preview==null))

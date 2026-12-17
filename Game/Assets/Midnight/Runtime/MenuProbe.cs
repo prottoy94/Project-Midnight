@@ -1,0 +1,98 @@
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+using System;
+using System.Collections;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+namespace Midnight
+{
+    // Test-player devices only. No OS input injection or user profile writes.
+    internal sealed class MenuProbe : IDisposable
+    {
+        readonly Keyboard keyboard=InputSystem.AddDevice<Keyboard>();
+        readonly Gamepad pad=InputSystem.AddDevice<Gamepad>();
+        readonly Action<Keyboard,Gamepad> read;
+        public MenuProbe(Action<Keyboard,Gamepad> action) { read=action; }
+        public IEnumerator KeyTap(Key key)
+        {
+            InputSystem.QueueStateEvent(keyboard,new KeyboardState(key));
+            yield return null;
+            read(keyboard,pad);
+            InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+            yield return null;
+        }
+        public IEnumerator Tap(GamepadButton key)
+        {
+            InputSystem.QueueStateEvent(pad,new GamepadState().WithButton(key));
+            yield return null;
+            read(keyboard,pad);
+            InputSystem.QueueStateEvent(pad,new GamepadState());
+            yield return null;
+        }
+        public void Dispose()
+        {
+            InputSystem.RemoveDevice(keyboard);
+            InputSystem.RemoveDevice(pad);
+        }
+    }
+
+    public sealed partial class QuayRace
+    {
+        IEnumerator InspectControls()
+        {
+            Garage();
+            using(var probe=new MenuProbe(ReadControls))
+            {
+                yield return probe.Tap(GamepadButton.South);
+                if(!Expect(stage==Stage.Atlas && !quick,"pad career")) yield break;
+                yield return probe.Tap(GamepadButton.RightShoulder);
+                if(!Expect(filter==1 && visible.Count==1,"pad filter")) yield break;
+                yield return probe.Tap(GamepadButton.North);
+                yield return probe.Tap(GamepadButton.DpadDown);
+                yield return probe.Tap(GamepadButton.South);
+                yield return probe.Tap(GamepadButton.DpadRight);
+                if(!Expect(stage==Stage.Workshop && previewCar==1 && Data.Active==0,"pad preview")) yield break;
+                yield return probe.Tap(GamepadButton.North);
+                yield return probe.KeyTap(Key.DownArrow);
+                yield return probe.KeyTap(Key.DownArrow);
+                yield return probe.KeyTap(Key.Enter);
+                yield return probe.KeyTap(Key.RightArrow);
+                if(!Expect(stage==Stage.Workshop && slot==0 && option==1 && !Data.Tyres,"keyboard preview")) yield break;
+                yield return probe.KeyTap(Key.G);
+                yield return probe.KeyTap(Key.M);
+                yield return probe.KeyTap(Key.DownArrow);
+                yield return probe.KeyTap(Key.Enter);
+                if(!Expect(stage==Stage.Grid && quick && selected==1,"keyboard grid")) yield break;
+                yield return probe.Tap(GamepadButton.Start);
+                if(!Expect(paused,"pad pause")) yield break;
+                yield return probe.KeyTap(Key.P);
+                if(!Expect(!paused,"keyboard resume")) yield break;
+                Preferences.Rebind(NightOptions.Home,Key.K);
+                yield return probe.KeyTap(Key.K);
+                Preferences.Rebind(NightOptions.Home,Key.G);
+                if(!Expect(stage==Stage.Garage && Data.PaidFinishes==0,"remapped garage")) yield break;
+                Choose(4);
+                yield return probe.KeyTap(Key.Tab);
+                if(!Expect(planning && paused && Time.timeScale==0,"open full map")) yield break;
+                yield return probe.Tap(GamepadButton.DpadRight);
+                if(!Expect(cursor=='T' && destination=='G' && trip.Metres>4000,"select breakwater")) yield break;
+                yield return Snap("CityMap");
+                yield return probe.Tap(GamepadButton.South);
+                if(!Expect(!paused && !planning && destination=='T' && Time.timeScale==1,"navigate")) yield break;
+                yield return probe.Tap(GamepadButton.LeftShoulder);
+                yield return probe.KeyTap(Key.DownArrow);
+                yield return probe.KeyTap(Key.Tab);
+                if(!Expect(!planning && destination=='T' && trip.Path.EndsWith("T"),"cancel change")) yield break;
+                yield return probe.KeyTap(Key.Tab);
+                yield return probe.KeyTap(Key.LeftArrow);
+                yield return probe.KeyTap(Key.Enter);
+                if(!Expect(!planning && destination=='G' && trip.Arrived,"home")) yield break;
+                Garage();
+                Debug.Log("MIDNIGHT WORLD MAP PASS");
+            }
+            Debug.Log("MIDNIGHT CONTROLS PASS");
+        }
+    }
+}
+#endif

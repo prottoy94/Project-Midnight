@@ -8,7 +8,7 @@ namespace Midnight
     {
         public static bool CanAppend(string path,char next)
         {
-            if(next<'A'||next>'I') return false;
+            if(next<'A'||next>CityRoads.Last) return false;
             if(string.IsNullOrEmpty(path)) return true;
             char from=path[path.Length-1];
             try

@@ -66,21 +66,23 @@ namespace Midnight
             var k = Keyboard.current;
             var g = Gamepad.current;
             input = ReadPedals(k,g);
-            reset |= k?.rKey.wasPressedThisFrame == true || g?.buttonNorth.wasPressedThisFrame == true;
+            reset |= NightOptions.Press(k,NightOptions.Recover) || g?.buttonNorth.wasPressedThisFrame == true;
             toggle |= k?.tabKey.wasPressedThisFrame == true || g?.buttonWest.wasPressedThisFrame == true;
         }
 
         internal static DriverCommand ReadPedals(Keyboard k,Gamepad g)
         {
             float steer = g?.leftStick.ReadValue().x ?? 0;
-            if (k != null && (k.leftArrowKey.isPressed || k.aKey.isPressed)) steer = -1;
-            if (k != null && (k.rightArrowKey.isPressed || k.dKey.isPressed)) steer = 1;
+            if (k != null && (k.leftArrowKey.isPressed || NightOptions.Held(k,NightOptions.Left))) steer = -1;
+            if (k != null && (k.rightArrowKey.isPressed || NightOptions.Held(k,NightOptions.Right))) steer = 1;
             float gas = g?.rightTrigger.ReadValue() ?? 0;
             float back = g?.leftTrigger.ReadValue() ?? 0;
-            if (k != null && (k.wKey.isPressed || k.upArrowKey.isPressed)) gas = 1;
-            if (k != null && (k.sKey.isPressed || k.downArrowKey.isPressed)) back = 1;
-            return new DriverCommand(steer,gas,back,k?.spaceKey.isPressed == true || g?.buttonSouth.isPressed == true,
-                k?.leftShiftKey.isPressed == true || g?.rightShoulder.isPressed == true);
+            if (k != null && (NightOptions.Held(k,NightOptions.Gas) || k.upArrowKey.isPressed)) gas = 1;
+            if (k != null && (NightOptions.Held(k,NightOptions.Brake) || k.downArrowKey.isPressed)) back = 1;
+            bool swap=NightOptions.Current.swapPad;
+            bool face=g?.buttonSouth.isPressed==true, shoulder=g?.rightShoulder.isPressed==true;
+            return new DriverCommand(steer,gas,back,NightOptions.Held(k,NightOptions.Hand) || (swap?shoulder:face),
+                NightOptions.Held(k,NightOptions.Boost) || (swap?face:shoulder));
         }
 
         void FixedUpdate()
@@ -186,7 +188,7 @@ namespace Midnight
             GUI.Label(new Rect(38,61,452,32),$"LAPS {laps}   TIME {lapTime:F2}   BEST {best:F2}",hud);
             GUI.Label(new Rect(38,92,452,32),$"CONTACT {car.ContactCount}/4    SECTOR {lapGate}/4",hud);
             GUI.Box(new Rect(22,653,1220,46),"");
-            GUI.Label(new Rect(38,663,1190,34),"WASD  DRIVE     SPACE  HANDBRAKE     TAB  CHANGE SETUP     R  RESET     ESC  MENU",hud);
+            GUI.Label(new Rect(38,663,1190,34),$"ARROWS   DRIVE     {NightOptions.KeyName(4)}   HANDBRAKE     TAB   SETUP     {NightOptions.KeyName(6)}   RESET     ESC   MENU",hud);
             GUI.matrix = matrix;
         }
     }

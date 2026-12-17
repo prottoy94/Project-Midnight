@@ -1,7 +1,7 @@
 # Run in a fresh PowerShell process. Only child processes inherit these cache paths.
 [CmdletBinding()]
 param(
-    [ValidateSet('Check','Prepare','Test','Build','Smoke','Verify','Handling','Race','RaceSoak','City','Playtest','PlayerChecks','Preview','Fleet','Open')]
+    [ValidateSet('Check','Prepare','Test','Build','Smoke','Verify','Handling','Race','RaceSoak','City','Playtest','PlayerChecks','Preview','Fleet','Look','Night','PresetChecks','RoadChecks','Open')]
     [string]$Action = 'Check',
     [string]$Editor,
     [string]$Player
@@ -13,6 +13,33 @@ $game = Join-Path $root Game
 $local = Join-Path $root LocalOnly
 $version = '6000.3.30f1'
 if (!$Editor) { $Editor = "$local\Tools\Unity\$version\Editor\Unity.exe" }
+
+# Only the four approved originals may enter Resources. Generated copies are ignored.
+function Sync-MidnightRadio {
+    $order = @(
+        '4B3ABEA6F533D98DBCD58B77FBF924471A07181B3CC93785B9153C07A3F464FC',
+        '4E9DF5809A13588584B40BA8C8572BFAE33A5A68CE970A6CF95734EE187BDF53',
+        '43064A1313D22AB1A441A0B837B41B8AB50137DC17A52EAFD15F13063BE8CDE5',
+        '3DDF69F9849821CA063BF6F5980B43343AA41524EC2B80CF5B4F9CA2204A3DB2'
+    )
+    $tracks = @{}
+    foreach ($mp3 in Get-ChildItem -LiteralPath "$root\Music and Audio" -File -Filter *.mp3) {
+        $tracks[(Get-FileHash -LiteralPath $mp3.FullName -Algorithm SHA256).Hash] = $mp3.FullName
+    }
+    for ($i=0; $i -lt $order.Count; $i++) {
+        $hash = $order[$i]
+        if (!$tracks.ContainsKey($hash)) { throw "Missing approved song $i. Check the originals and Credits.md." }
+        $dest = "$game\Assets\Midnight\Content\Resources\NightRadio$i.mp3"
+        if (!(Test-Path -LiteralPath $dest)) {
+            Copy-Item -LiteralPath $tracks[$hash] -Destination $dest
+        }
+        if ((Get-FileHash -LiteralPath $dest).Hash -ne $hash) { throw "Unexpected audio file at $dest" }
+        if (!(Test-Path -LiteralPath "$dest.meta")) {
+            $guid=$hash.Substring(0,32).ToLowerInvariant()
+            @("fileFormatVersion: 2","guid: $guid","AudioImporter:","  externalObjects: {}","  serializedVersion: 7","  defaultSettings:","    serializedVersion: 2","    loadType: 2","    sampleRateSetting: 0","    sampleRateOverride: 44100","    compressionFormat: 1","    quality: 0.8","    conversionMode: 0","    preloadAudioData: 0","  platformSettingOverrides: {}","  forceToMono: 0","  normalize: 0","  loadInBackground: 1","  ambisonic: 0","  3D: 0","  userData:","  assetBundleName:","  assetBundleVariant:") | Set-Content -LiteralPath "$dest.meta" -Encoding ASCII
+        }
+    }
+}
 
 function Assert-ProjectSources {
     $pin = Get-Content "$game\ProjectSettings\ProjectVersion.txt" -First 1
@@ -67,12 +94,10 @@ function Invoke-EditorStage([string]$Name,[string[]]$Flags,[string]$Marker) {
     Invoke-CheckedProcess $Editor $argsForUnity $log $Marker 1800
 }
 
-Assert-ProjectSources
 $free = (Get-PSDrive D).Free
 Write-Host "D: $([math]::Round($free/1GB,2)) GiB free. Editor found: $(Test-Path -LiteralPath $Editor)"
-if ($Action -eq 'Check') { return }
 if ($free -lt 20GB) { throw 'Recheck D: peak usage and the 15 GiB reserve.' }
-if ($Action -notin 'Smoke','PlayerChecks') {
+if ($Action -notin 'Check','Smoke','PlayerChecks','PresetChecks','RoadChecks') {
     if ($Editor -notlike 'D:\*' -or !(Test-Path -LiteralPath $Editor -PathType Leaf)) {
         throw "Unity editor required on D: at $Editor or supply -Editor."
     }
@@ -81,6 +106,9 @@ if ($Action -notin 'Smoke','PlayerChecks') {
     }
     if (Test-Path "$game\Temp\UnityLockfile") { throw 'Close the Unity project before command-line runs.' }
 }
+if ($Action -notin 'Check','Smoke','PlayerChecks','PresetChecks','RoadChecks') { Sync-MidnightRadio }
+Assert-ProjectSources
+if ($Action -eq 'Check') { return }
 $qa = "$local\QA\$(Get-Date -Format yyyyMMdd-HHmmss-fff)"
 $paths = @{
     TEMP = "$local\Temp"
@@ -102,7 +130,7 @@ try {
         Start-Process -FilePath $Editor -ArgumentList ('-projectPath "' + $game + '" -logFile "' + $qa + '\Editor.log" -upmLogFile "' + $qa + '\UPM.log"')
         return
     }
-    if ($Action -in 'Prepare','Verify','Handling','Race','RaceSoak','City','Playtest') {
+    if ($Action -in 'Prepare','Verify','Handling','Race','RaceSoak','City','Playtest','Night') {
         Invoke-EditorStage Prepare @('-executeMethod','Midnight.Editor.PhaseOneBuild.Prepare','-quit') 'MIDNIGHT PREPARE PASS'
         foreach ($item in 'Packages\packages-lock.json','Assets\Midnight\Scenes\Bootstrap.unity','Assets\Midnight\Scenes\TestTrack.unity','Assets\Midnight\Content\MidnightURP.asset') {
             if (!(Test-Path "$game\$item")) { throw "Setup did not produce $item" }
@@ -110,20 +138,20 @@ try {
         $bytes = (Get-ChildItem "$game\Library" -Recurse -File | Measure-Object Length -Sum).Sum
         "LibraryBytes=$bytes" | Add-Content "$qa\metrics.txt"
     }
-    if ($Action -in 'Test','Verify','Handling','Race','RaceSoak','City','Playtest') {
+    if ($Action -in 'Test','Verify','Handling','Race','RaceSoak','City','Playtest','Night') {
         $xml = "$qa\results.xml"
         Invoke-EditorStage Test @('-runTests','-testPlatform','EditMode','-assemblyNames','Midnight.Tests','-testResults',$xml) ''
         $tests = ([xml](Get-Content $xml -Raw)).'test-run'
         if ($tests.result -ne 'Passed' -or [int]$tests.passed -lt 24 -or [int]$tests.failed -ne 0) { throw "Check $xml" }
     }
-    if ($Action -in 'Build','Preview','Fleet','Verify','Handling','Race','RaceSoak','City','Playtest') {
+    if ($Action -in 'Build','Preview','Fleet','Look','Verify','Handling','Race','RaceSoak','City','Playtest','Night') {
         $method = if ($Action -eq 'Preview') { 'Preview' } else { 'Build' }
         Invoke-EditorStage Build @('-executeMethod',"Midnight.Editor.PhaseOneBuild.$method",'-quit') 'MIDNIGHT BUILD PASS'
         $line = (Select-String "$qa\Build.log" -Pattern 'MIDNIGHT BUILD PASS (.+?\.exe)' | Select-Object -Last 1)
         $Player = $line.Matches[0].Groups[1].Value.Replace('/','\')
         Write-Host "Windows $method output: $Player"
     }
-    if ($Action -in 'Smoke','Preview','Verify','Handling','Race','RaceSoak','City','Playtest','PlayerChecks') {
+    if ($Action -in 'Smoke','Preview','Verify','Handling','Race','RaceSoak','City','Playtest','Night','PlayerChecks') {
         if (!$Player -or !(Test-Path -LiteralPath $Player -PathType Leaf)) { throw 'Specify -Player with the built Midnight.exe.' }
         $Player = (Resolve-Path -LiteralPath $Player).Path
         if ($Player -notlike "$local\Builds\P1-*\Midnight.exe") { throw 'Expected a local Phase 1 build.' }
@@ -135,7 +163,7 @@ try {
     if ($Action -eq 'Preview') {
         # Only package fresh Unity output. Never include a previous player profile or a debug folder.
         $base = Split-Path -Parent $Player
-        $id = 'MidnightCareer-' + (Split-Path -Leaf $base).Substring(3)
+        $id = 'MidnightOuterRoads-' + (Split-Path -Leaf $base).Substring(3)
         $zip = "$local\Builds\$id.zip"
         $target = "$local\Builds\$id"
         if ((Test-Path -LiteralPath $zip) -or (Test-Path -LiteralPath $target)) { throw 'Build ID is in use.' }
@@ -151,6 +179,27 @@ try {
                 [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,$file.FullName,"Project Midnight/$rel",[IO.Compression.CompressionLevel]::Fastest) | Out-Null
             }
             [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,"$PSScriptRoot\HowToPlay.txt",'Project Midnight/HowToPlay.txt') | Out-Null
+            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,"$root\Credits.md",'Project Midnight/Credits.md') | Out-Null
+            # Retain the licence and acknowledgement documents from each pinned package.
+            $pins=(Get-Content "$game\Packages\packages-lock.json" -Raw | ConvertFrom-Json).dependencies
+            foreach($pkg in $pins.PSObject.Properties) {
+                if($pkg.Name -like 'com.unity.modules.*') { continue }
+                $found = $false
+                foreach($folder in Get-ChildItem -LiteralPath "$game\Library\PackageCache" -Directory -Filter ($pkg.Name+'@*')) {
+                    $manifest=Get-Content -LiteralPath "$($folder.FullName)\package.json" -Raw | ConvertFrom-Json
+                    if($manifest.name -ne $pkg.Name -or $manifest.version -ne $pkg.Value.version) { continue }
+                    $prefix="Project Midnight/Notices/$($pkg.Name)-$($manifest.version)/"
+                    foreach($doc in 'LICENSE.md','Third Party Notices.md') {
+                        $src=Join-Path $folder.FullName $doc
+                        if(Test-Path -LiteralPath $src) {
+                            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,$src,$prefix+$doc) | Out-Null
+                            if($doc -eq 'LICENSE.md') { $found=$true }
+                        }
+                    }
+                    break
+                }
+                if(!$found) { throw "Missing package licence for $($pkg.Name)" }
+            }
         } finally { $archive.Dispose() }
         [IO.Compression.ZipFile]::ExtractToDirectory($zip,$target)
         $extracted = "$target\Project Midnight\Midnight.exe"
@@ -190,6 +239,32 @@ try {
             }
         }
     }
+    if ($Action -in 'Look','Night') {
+        $log = "$qa\Look.log"
+        Invoke-CheckedProcess $Player @('-midnightLook','-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$log) $log 'MIDNIGHT LOOK PASS' 300
+        Select-String -LiteralPath $log -CaseSensitive -Pattern '^MIDNIGHT ' | ForEach-Object { $_.Line }
+    }
+    if ($Action -in 'PresetChecks','RoadChecks') {
+        if (!$Player) { throw 'Specify the development build with -Player.' }
+        $Player = (Resolve-Path -LiteralPath $Player).Path
+        if ($Player -notlike "$local\Builds\P1-*\Midnight.exe") { throw 'Use the local development player.' }
+    }
+    if ($Action -in 'Night','PresetChecks') {
+        foreach ($preset in 'Low','High') {
+            $log = "$qa\$preset.log"
+            $w,$h = if ($preset -eq 'Low') { '1280','720' } else { '1920','1080' }
+            Invoke-CheckedProcess $Player @("-midnight$preset",'-screen-fullscreen','0','-screen-width',$w,'-screen-height',$h,'-logFile',$log) $log "MIDNIGHT $preset PASS" 1400
+            $specs = (Get-Content "$game\Assets\Midnight\Content\Resources\CityEvents.json" -Raw | ConvertFrom-Json).events
+            $checks = @(Select-String -LiteralPath $log -Pattern '^MIDNIGHT ROUTE ')
+            if ($checks.Count -ne $specs.Count) { throw "Incomplete $preset route set" }
+            foreach ($spec in $specs) {
+                if (!($checks.Line -match ("^MIDNIGHT ROUTE $preset " + [regex]::Escape($spec.id) + " .* recoveries=0$"))) {
+                    throw "Missing $preset run for $($spec.id)"
+                }
+            }
+            Select-String -LiteralPath $log -Pattern '^MIDNIGHT (RENDER|SETTING)' | ForEach-Object { $_.Line }
+        }
+    }
     if ($Action -eq 'Fleet') {
         $log = "$qa\Fleet.log"
         Invoke-CheckedProcess $Player @('-midnightFleet','-screen-fullscreen','0','-screen-width','960','-screen-height','540','-logFile',$log) $log 'MIDNIGHT FLEET PASS' 600
@@ -202,7 +277,7 @@ try {
             Select-String -LiteralPath $log -SimpleMatch 'MIDNIGHT ' | ForEach-Object { $_.Line }
         }
     }
-    if ($Action -in 'RaceSoak','City','PlayerChecks') {
+    if ($Action -in 'RaceSoak','City','PlayerChecks','RoadChecks') {
         $log = "$qa\QuayCheck.log"
         Invoke-CheckedProcess $Player @('-quayCheck','-screen-fullscreen','0','-screen-width','960','-screen-height','540','-logFile',$log) $log 'QUAY CHECK PASS' 4000
         $finished = @(Select-String -LiteralPath $log -Pattern 'QUAY FINISH run=\d+ seconds=[0-9.,]+ recoveries=0')

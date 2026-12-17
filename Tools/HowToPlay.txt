@@ -1,5 +1,5 @@
-PROJECT MIDNIGHT    /    HARBOUR CROWN
-Windows x64    |    Local prototype    |    Single player
+PROJECT MIDNIGHT    /    OUTER ROADS
+Windows x64    |    Phase 8 preview    |    Single player
 
 Extract the whole ZIP to a writable folder. Keep Midnight.exe with its
 neighbouring files. Open Midnight.exe. No Unity installation is needed.
@@ -11,8 +11,27 @@ toggle F3 for a continuous line. Finish in any position to open R02 and
 R03. Return with Enter after the result saves.
 
 Use Up and Down to pick an event. Left and Right change rival pace.
-Try Relaxed for your first run. Pink marks the start and teal marks
-the route. The distance shown is per lap. G returns to the garage.
+Try Relaxed for your first run. Tab or RB cycles the map filters. The
+route preview identifies the start, travel direction, total distance
+and elevation range. The list shows distance per lap. G goes back.
+
+SETTINGS
+On the title screen choose Settings. Use Up and Down to select a row,
+Left and Right to change it and Esc or B to go back. Options save beside
+your garage. Low reduces the internal resolution and roadside detail.
+Choose HUD size, heading or north up, steady camera, reduced flashes,
+turn symbols and driving assists. Steering and braking assists use the
+marked route during races. You are always in control of the accelerator.
+
+Choose Keyboard bindings and Enter to change an action. Press a new key
+or Esc to cancel. An assigned key swaps with the one you are changing.
+Menu navigation and the arrow keys stay available. The pad button
+setting swaps handbrake and boost.
+
+RADIO
+N switches tracks on the title screen, in the garage and on the road.
+Mix music, engines, effects and UI separately under Settings. Garage
+volume controls the full mix. See Credits.md for the original titles.
 
 CAREER
 Each crew runs three qualifiers and a challenge. Earn marks on two
@@ -39,11 +58,27 @@ are final. You can finish the career without buying anything.
 QUICK RACE AND FREE DRIVE
 Press M from the main menu or garage to open every route. Quick races
 save personal bests without affecting career progress or credits.
-R03, R06 and R09 are solo time trials. Try Double Deck to drive the
-flyover and the tunnel. For open roads, select Free drive in the garage.
-Follow directions to the yellow marker and park near the workshop.
+Press Tab or RB to cycle filters. Outer roads lists the ten new events.
+From All events on a pad, press LB once to reach Outer roads. Try R13
+Silk Circuit in the Old Quarter or R18 Eastbound along the coast. R03,
+R06, R09, R16, R19 and R22 are solo time trials. The twelve career
+events and their unlock requirements are unchanged.
 
-DRIVING
+CITY MAP
+Choose Free drive in the garage. Press Tab or LB on the road to pause
+and open the city map. Use the arrows, D-pad or mouse to select a
+junction. Press Enter or A to set your destination and resume. Tab or
+LB cancels the change. Your car is marked in pink, the route in mint.
+The city map faces north. Driving directions update as you change roads.
+Follow the destination signs at each junction. The flyover above E and
+tunnel below H connect at their ends only.
+
+Try O for Akari Pass, J for Old Town, T for Breakwater or V for Terminal
+One. All roads are open immediately. These are waypoints, not race
+starts. Visit Garage Quay at G and stop by the workshop to enter, or
+use the garage shortcut. Destinations last for the current session.
+
+DEFAULT DRIVING CONTROLS
 W or Up           Accelerate
 S or Down         Brake, then keep holding at rest to reverse
 A/D or Left/Right Steer
@@ -60,7 +95,9 @@ Esc               Main menu, then quit
 On a gamepad, steer with the left stick, use the triggers for pedals and
 the bottom face button for handbrake or confirmation. Use the D-pad to
 choose garage options. The top face button recovers the car on the road
-or closes a preview. The right shoulder button activates boost.
+or closes a preview. The right shoulder button activates boost. On the
+road D-pad Up opens the garage, Left changes songs, and Right toggles the
+guide. Start pauses. X restarts. B returns to the main menu.
 
 HANDLING LAB
 Press H on the main menu. Drive clockwise between the coloured lines.
@@ -75,6 +112,7 @@ Earn marks by racing again. A damaged save can fall back to
 garage.pm.bak. If saving fails, check folder permissions and free space.
 Retry from the results screen before leaving.
 
-This early preview uses original placeholder geometry and synthetic audio.
-It contains three cars, 12 events, free drive and a test track. Some
-scenery has no collision. There is no traffic, online play or licensed music.
+New career asks before replacing your progress. Back up PlayerData first.
+This preview includes three cars, 22 events, free drive, a test track
+and four songs. Decorative scenery is non-solid. There is no traffic
+or online mode.

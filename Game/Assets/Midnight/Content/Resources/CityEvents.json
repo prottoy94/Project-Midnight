@@ -13,6 +13,16 @@
     {"id":"R09","title":"Skyline Split","path":"IFCBA","format":"Trial","laps":1,"rivals":0,"gold":154},
     {"id":"R10","title":"Over the Signs","path":"FDEBCF","format":"Circuit","laps":2,"rivals":3,"gold":0},
     {"id":"R11","title":"Night Freight","path":"GIFEHG","format":"Circuit","laps":2,"rivals":3,"gold":0},
-    {"id":"R12","title":"Harbour Crown","path":"GDABCFIHG","format":"Circuit","laps":2,"rivals":3,"gold":0}
+    {"id":"R12","title":"Harbour Crown","path":"GDABCFIHG","format":"Circuit","laps":2,"rivals":3,"gold":0},
+    {"id":"R13","title":"Silk Circuit","path":"JKLMJ","format":"Circuit","laps":1,"rivals":3,"gold":0},
+    {"id":"R14","title":"Canal Dash","path":"MKDGLX","format":"Sprint","laps":1,"rivals":3,"gold":0},
+    {"id":"R15","title":"Ridge to Ridge","path":"AJNOPQ","format":"Sprint","laps":1,"rivals":3,"gold":0},
+    {"id":"R16","title":"Tea House Climb","path":"NABZO","format":"Trial","laps":1,"rivals":0,"gold":180},
+    {"id":"R17","title":"Above the Clouds","path":"OPCBZP","format":"Sprint","laps":1,"rivals":3,"gold":0},
+    {"id":"R18","title":"Eastbound","path":"CQUTSRF","format":"Sprint","laps":1,"rivals":3,"gold":0},
+    {"id":"R19","title":"Tide Line","path":"QRT","format":"Trial","laps":1,"rivals":0,"gold":109},
+    {"id":"R20","title":"Last Departure","path":"ISVWX","format":"Sprint","laps":1,"rivals":3,"gold":0},
+    {"id":"R21","title":"Runway Lights","path":"RSVYX","format":"Sprint","laps":1,"rivals":3,"gold":0},
+    {"id":"R22","title":"Cargo Shift","path":"XWY","format":"Trial","laps":1,"rivals":0,"gold":99}
   ]
 }

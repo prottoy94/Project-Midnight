@@ -34,7 +34,7 @@ All entries below are relative to `D:\Project Midnight`. Create them only when n
 | --- | --- | --- |
 | `Game\` | Unity project and its project-local generated data | Track source, content, metadata, package pins and settings |
 | `SourceArt\` | Authored editable originals and necessary source files | Select deliberately, include provenance and a backup plan |
-| `Music and Audio\` | User-supplied music originals, listed in Plan.md | Preserve filenames and originals. Verify rights before sharing or distributing. |
+| `Music and Audio\` | User-supplied music originals, listed in Plan.md | Preserve the four originals. Their owner approved inclusion in the game on 16 December 2026. See Credits.md. |
 | `LocalOnly\Downloads\` | Installers, archives and downloaded source packs | Exclude from version control |
 | `LocalOnly\Tools\` | New tools, Unity editors and required modules | Exclude |
 | `LocalOnly\Temp\` | Per-process temporary and extraction space | Exclude |
@@ -123,6 +123,10 @@ Known issues and recovery point
 Next step or player decision
 ~~~
 
-**For the next session** — Read the P6 evidence in Plan.md. The current Windows package and extracted player are in `LocalOnly/Builds/MidnightCareer-20261216-131234-408` and the matching ZIP. The P5 MidnightCity preview is retained. Use Enter for Garage Quay and Career, M for Quick race and H for the handling lab.
+**For the next session** — Read the P8 ledger in Plan.md. The current Windows preview is `LocalOnly/Builds/MidnightOuterRoads-20261217-022333-436/Project Midnight/Midnight.exe` and its matching ZIP. The P7 Harbour Nights package remains available. Enter opens the garage. Choose Free drive then Tab or LB for the city map. M opens Quick race. The Outer roads filter shows R13–R22.
 
-Use Unity 6000.3.30f1 on D: with `Tools/Phase1.ps1`. City checks the campaign, save recovery and all routes with rivals. Fleet measures the three stock cars. Preview builds, packages, extracts and launches a fresh local Windows player. Keep `R01` through `R12` in order and preserve the car and part indices used by PM3 saves. Use Midnight > City > Route editor to append quick races. Human handling, balance, controller, sound and disconnected playthrough checks remain open. Start P7 when requested.
+Use Unity 6000.3.30f1 on D: through `Tools/Phase1.ps1`. The runner verifies the original music before launching Unity. Test runs Edit Mode checks. Look builds and runs the scene, input, music and map checks. Pass the resulting development executable with `-Player` to RoadChecks for all drivers and PresetChecks for Low and High. Night includes the tests, Look and both presets. City checks the career, save recovery and rivals. Fleet checks stock cars. Preview packages and launches an extracted Windows player with the credits and package notices.
+
+Keep the PM3 car and part indices and race IDs stable. Only the first twelve routes award career progress. Append Quick Race routes in Midnight > City > Route editor. The A–Z labels currently use every single Latin letter. Extend the ID and map representation before adding more intersections. Keep the original routes and street levels connected. Preserve `PlayerData/preferences.json` alongside the garage save.
+
+The P8 preview keeps every road open. District locks, additional shops and career changes remain undecided. The revised next phase is P9 architecture and environment. Wait for a request before starting it. Physical controls, audio, human balance and disconnected play still need review. Publishing requires separate authorisation.

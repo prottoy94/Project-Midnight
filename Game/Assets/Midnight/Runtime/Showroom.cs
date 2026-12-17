@@ -83,7 +83,7 @@ namespace Midnight
             Text(59,105,$"{Data.Wallet:N0} CR       /       {Data.PaidFinishes} FINISHES",17,Teal);
             string[] names={Data.Champion?"Career   /   Replay":"Career   /   Chapter 0"+(chapter+1),
                 $"My cars     {1+(Data.Owns(1)?1:0)+(Data.Owns(2)?1:0)} / 3","Customise","Quick race    /    All routes",
-                "Free drive","Volume    /    "+VolumeNames[Data.Volume]};
+                "Free drive    /    City map","Volume    /    "+VolumeNames[Data.Volume]};
             for(int i=0;i<names.Length;i++)
             {
                 int y=154+i*59;
@@ -94,6 +94,9 @@ namespace Midnight
             Text(58,602,gamepad?"D-PAD   Select     A   Confirm":"Arrows   Select      Enter   Confirm",16,Muted);
             Text(58,642,gamepad?"X   Quick race     B   Main menu":"M   Quick race      Esc   Main menu",16,Muted);
             var car=Catalog.cars[Data.Active];
+            Box(511,32,352,82,Ink);
+            Text(529,41,gamepad?"RADIO    /    NOW PLAYING":"N    /    NEXT TRACK",14,Rose);
+            Text(528,66,sound.Title,20,Color.white);
             Box(880,32,368,99,Ink);
             Text(904,41,car.name,28,Color.white);
             Text(905,86,car.body+"    /    "+car.drive,17,Teal);

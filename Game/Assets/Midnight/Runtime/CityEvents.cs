@@ -45,7 +45,7 @@ namespace Midnight
         public readonly RoadLine Line;
         public readonly bool Circuit,Trial;
         public readonly int Gates;
-        public readonly float Step,Total;
+        public readonly float Step,Total,Altitude;
         public readonly List<float> Turns=new List<float>();
         public readonly List<float> Splits=new List<float>();
         readonly List<float> bearings=new List<float>();
@@ -109,6 +109,9 @@ namespace Midnight
             }
             if(Circuit) Road(CityRoads.Between(path[0],path[1]),path[0],CityRoads.Trim,Start);
             Line=new RoadLine(points);
+            float low=points[0].y,high=low;
+            foreach(var point in points) { low=Mathf.Min(low,point.y);high=Mathf.Max(high,point.y); }
+            Altitude=high-low;
             Gates=Mathf.CeilToInt(Length/25);
             Step=Length/Gates;
             Total=Length*spec.laps;

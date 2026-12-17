@@ -1,6 +1,6 @@
 # Project Midnight | Game and production plan
 
-**Phase 6 · Harbour Crown career** | 16 December 2026 | Working title | [Development instructions](CODEX.md)
+**Phase 8 · Outer Roads** | 17 December 2026 | Working title | [Development instructions](CODEX.md)
 
 [City sketch](#city-sketch) · [Race routes](#measured-event-book) · [Gameplay](#3-how-the-game-plays) · [Technical design](#4-technical-design) · [Phases](#5-phased-production) · [Tests](#repeatable-verification-matrix) · [Progress](#7-phase-ledger)
 
@@ -36,7 +36,7 @@ Gameplay numbers below are design targets for testing. Change them when driving 
 | Handling prototype | One placeholder car, isolated test course, chase camera, reset and telemetry. |
 | First race | One city loop in simple geometry, one AI driver, countdown, legal lap, finish, restart. |
 | Vertical slice | A small end-to-end sample. One car, two routes, three AI opponents, a lit waterfront block, garage, one performance part, one cosmetic change, rewards and durable saves. |
-| Offline 1.0 candidate | One free-roam city, four neighbourhoods, twelve authored events, three car archetypes, up to five AI opponents, career, quick race, time trials, tuning, settings and a tested Windows package. |
+| Original offline candidate through P7 | One free-roam city, four neighbourhoods, twelve authored events, three car archetypes, up to five AI opponents, career, quick race, time trials, tuning, settings and a tested Windows package. |
 | Expansion candidates | Dedicated drift scoring, drag races, more districts and cars, cockpit view, traffic, active weather, police, other platforms and multiplayer. Each needs its own decision and budget. |
 
 The first three event formats are sprint, circuit and solo time trial. Drifting as a driving technique can exist well before a judged drift event. Fixed wet streets provide the signature look without committing to weather simulation. Race roads can be closed to ambient traffic in the first release.
@@ -46,6 +46,19 @@ The first three event formats are sprint, circuit and solo time trial. Drifting 
 Use one road network for free driving, event selection, navigation, opponents and race boundaries. A race selects a path and temporary objects on those streets. Fixing a kerb in free roam must also fix it in every race. Keep the full city physically open once it exists. Gate career challenges through results, keeping exploration available.
 
 ### City sketch
+
+The current map extends the A–I core in the original sketch below. It has **70.260 km of unique centreline, 47 two-way roads and 26 junctions**. The original flyover D–F and tunnel G–I still skip E and H. Purple lines indicate those connections on the full map. Every other road joins at its two named endpoints. The final surveyed length supersedes the first P8 layout.
+
+| Area | Junctions | Links added in P8 |
+| --- | --- | --- |
+| Old Quarter | J Old Town, K Tin Street, L Canal Steps, M Paper Mill | JK, KL, LM, MJ, MK, KD, JA, GL |
+| Akari Pass | N Quarry Bend, O Akari Pass, P Cloud Peak, Z Tea House | JN, NO, OP, PQ, NA, BZ, ZO, ZP, PC |
+| East Harbour | Q North Point, R East Marina, S Ocean Park, T Breakwater, U Beacon Hill | CQ, QR, RS, ST, TU, UQ, RT, RF, IS |
+| Airport | V Terminal One, W Cargo Gate, X Hangar West, Y South Runway | LX, XW, WV, SV, XY, YV, YW |
+
+In Free drive, press Tab or LB to open the map. Pick a letter or a name using arrows, D-pad or mouse. Enter or A sets the waypoint. Tab or LB cancels. The other roads stay open. The highlighted path uses the current road and heading, then follows legal exits. Distance counts from the car to the chosen junction, so a destination behind the driver may give a longer route until the car turns around. G is Garage Quay. Stop at the workshop to enter. Waypoints last until changing scenes.
+
+#### Original city centre
 
 Working names and kilometre estimates follow. This diagram shows connectivity. Bend streets, vary block sizes and use elevation when building the actual layout.
 
@@ -108,6 +121,23 @@ Each sequence is ordered. Distances are per traversal, with the start node repea
 **Build history** — The flat P4 loop and sprint were replaced with measured paths on the P5 network. Old personal bests remain in legacy save fields. The new leaderboard uses event IDs and starts empty for an upgraded P4 profile.
 
 Reverse paths, different lap counts and weather variants do not inflate the twelve-event target. An event earns a slot when it asks for a distinct driving decision and passes human and AI tests. Shorten or replace similar routes after playtesting.
+
+#### Outer roads · Quick Race
+
+These P8 events share the free-drive network. Distances are from the Windows player's route logs. The new medal times are provisional.
+
+| ID | Event | Format | Junction order | km | Gold |
+| --- | --- | --- | --- | ---: | ---: |
+| R13 | Silk Circuit | Circuit | J–K–L–M–J | 5.907 | — |
+| R14 | Canal Dash | Sprint | M–K–D–G–L–X | 6.834 | — |
+| R15 | Ridge to Ridge | Sprint | A–J–N–O–P–Q | 8.742 | — |
+| R16 | Tea House Climb | Time trial | N–A–B–Z–O | 5.090 | 180 s |
+| R17 | Above the Clouds | Sprint | O–P–C–B–Z–P | 6.660 | — |
+| R18 | Eastbound | Sprint | C–Q–U–T–S–R–F | 9.630 | — |
+| R19 | Tide Line | Time trial | Q–R–T | 3.160 | 109 s |
+| R20 | Last Departure | Sprint | I–S–V–W–X | 7.035 | — |
+| R21 | Runway Lights | Sprint | R–S–V–Y–X | 7.488 | — |
+| R22 | Cargo Shift | Time trial | X–W–Y | 2.813 | 99 s |
 
 ### Building a route without duplicating a city
 
@@ -174,7 +204,7 @@ A qualifying result is a podium in a pack race or a bronze time in a trial. Deri
 
 ### Soundtrack inventory
 
-The player supplied four MP3s in `Music and Audio\` at the project root. Windows reports 192 kbps for all four and about 10 minutes 57 seconds combined. Durations are rounded. Placement and release permissions remain unverified.
+The player supplied four MP3s in `Music and Audio\` at the project root. Windows reports 192 kbps for all four and about 10 minutes 57 seconds combined. Durations are rounded. The owner approved all four songs for distribution within Project Midnight on 16 December 2026.
 
 | Source file | Duration |
 | --- | ---: |
@@ -183,7 +213,7 @@ The player supplied four MP3s in `Music and Audio\` at the project root. Windows
 | `가속의_법칙.mp3` | 2m 57s |
 | `高速のライト.mp3` | 2m 58s |
 
-In P4, audition the tracks against garage ambience, free driving and an R01 race. Check loudness, transitions and whether engine shifts remain audible. Assign tracks by listening. Use a configurable playlist that avoids immediate repeats. Create original audio or source compatible licensed material only for identified gaps. In P7, verify credits and distribution rights for each track before packaging.
+The P7 radio uses all four songs. See [Credits.md](Credits.md) for the original titles and permission record. The mix and order are provisional until a player has compared music, shift sounds and directions during a race.
 
 ## 4. Technical design
 
@@ -317,7 +347,28 @@ Verify eligibility for Unity Personal and confirm that every required build and 
 
 **Gate** — Each area can be recognised from road level. No critical directions depend on colour alone. All required menus work with the target devices. Every distributed asset has documented rights and attribution. No unfinished substitutes in release-critical views.
 
-### P8 · Optimisation, release candidate and handover
+### P8 · Outer Roads
+
+Expand the connected city before preparing a release. Preserve the PM3 career, car indices and R01–R12. Keep all streets drivable during this preview. Give players a way to plan a drive, recognise an exit and try the new roads against a clock or opponents. Avoid changing rewards until the expanded career is designed.
+
+**Gate** — Check the complete road surface and every approach, make every new road part of a playable route, drive the old and new routes in Windows, confirm free drive map controls and verify a packaged preview.
+
+### Proposed sequence after the expansion
+
+Each phase needs a separate request. These are working priorities. The scale of the final game and district access rules remain open.
+
+| Phase | Player-facing work | Check before moving on |
+| --- | --- | --- |
+| P9 | Architecture and environment | Give each district a recognisable skyline and roadside landmarks. Inspect junctions, terrain gaps, night readability and frame times at driving speed. |
+| P10 | Traffic and activity | Add adjustable ambient drivers and junction behaviour. Check crossings, blocked lanes and race transitions. |
+| P11 | Overworld interaction | Extend the P8 map to drive-up race starts, meets, shop discovery and route guidance. Test departure and return on the same streets. |
+| P12 | Vehicles and customisation | Improve body geometry and fitting options with handling and compatibility checks. |
+| P13 | Events and rivals | Prototype additional race rules and roaming challenges, verify scoring and retry behaviour. |
+| P14 | Career and story | Test crew invites, progression, save migration and rewards. Decide whether to gate new road access before implementing it. |
+| P15 | Presentation | Assess weather, lighting and cinematics against visibility and performance. |
+| P16 | Audio, balancing and optimisation | Tune the mix, handling, targets and performance after playtesting. |
+
+### P17 · Optimisation, release candidate and handover
 
 1. Freeze content, fix defects by severity and profile the worst routes. Run the matrix below in a standalone build with a fresh profile and an upgraded one. Test a longer session and repeated event changes.
 2. Build a versioned Windows x64 package. Include the entire player output, controls, credits, version, known issues and save guidance. Exclude editor files, source, private test profiles and unused assets.
@@ -381,8 +432,82 @@ Do not trade away offline play, a coherent city, enjoyable driving, reliable sav
 | P4 · Vertical slice | Windows preview | Both events, garage purchases and saves tested. Human feedback, audio mix and disconnected playthrough still pending. |
 | P5 · Road network | Windows preview | All 12 events driven in the Windows player. Manual route readability, handling and medal feedback remain open. |
 | P6 · Career | Windows preview | Starter completed all twelve events. Car purchases, post-finale replay, migration and recovery passed. Human balance checks remain open. |
-| P7 · Presentation | Pending | Readability, sound, input and asset review. |
-| P8 · Release | Pending | Verify clean offline distribution and record limitations. |
+| P7 · Presentation | Windows preview | Four districts, sound, menu and navigation implemented. Both presets completed all routes. Physical controller and human audio feedback remain open. |
+| P8 · Outer Roads | Windows preview | Eight districts and a city map. All 22 events tested. |
+| P9 · Architecture and environment | Proposed next | Review the road expansion before committing to the architectural style. |
+| P10–P17 · Further development and release | Proposed | See the sequence in section 5. Clean disconnected verification remains open. |
+
+### P8 · Outer Roads · 17 December 2026
+
+**Play** — Start `LocalOnly/Builds/MidnightOuterRoads-20261217-022333-436/Project Midnight/Midnight.exe` or extract the matching ZIP to a writable drive. Enter opens Garage Quay. Pick Free drive and press Tab or LB to choose a destination. From the garage select T for a 5.02 km drive to Breakwater. Press M in the main menu for Quick race, then cycle to Outer roads or press Up from R01 to reach R22. See [HowToPlay.txt](Tools/HowToPlay.txt) for controls and save transfer. Keep the P7 build and the original save as a rollback point.
+
+**Decisions** — Continued the world expansion discussed after P7. The former release phase is now proposed for P17. P8 adds 33 two-way links and 17 junctions to one connected map. It keeps all roads open for evaluation. A hybrid progression rule was discussed, but no specific gates were selected. R13–R22 are Quick Race events with personal bests. The original twelve career events, payouts and PM3 layout are unchanged. Street-side event entry, shops, traffic and a longer career remain future proposals.
+
+**Implementation** — `CityRoads` measures the bounds of all the streets, including the canal exit past the garage. The road meshes, signs, event closures, race editor, minimap and free drive map use those shared links. `CityChart` reuses a base chart and a working copy regardless of event count. `StreetPlan` uses the current street, travel direction and legal turns. `OuterDistrict` adds four starter sets of roadside details. Terrain, bridges and buildings need the P9 art pass. The title backdrop builds the original core only. The driving scene loads the full network.
+
+**How to reproduce** — Close the project in Unity 6000.3.30f1. Run these PowerShell commands at the project root. Use the path printed by Look for a new build.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Look
+$player = 'LocalOnly\Builds\P1-20261217-021248-224\Midnight.exe'
+.\Tools\Phase1.ps1 RoadChecks -Player $player
+.\Tools\Phase1.ps1 PresetChecks -Player $player
+.\Tools\Phase1.ps1 Preview
+~~~
+
+**Evidence** — Directories under `LocalOnly/QA`.
+
+- `20261217-080016-193` and `20261217-080542-116` · The first road layout measured 70.831 km. The 41 original and initial expansion tests passed, but a new test found both exits from Paper Mill too sharp on approach from Tin Street. Moving M 270 m east fixed this. The earlier layout was never packaged.
+- `20261217-081210-406` · 42 of 42 Edit Mode tests passed. Coverage includes the 94 incoming directions to 26 destinations, correct overpass and tunnel routing, added road clearance, event coverage, marks, profiles and all simulated driver lines.
+- `20261217-081238-388` · Development build `P1-20261217-021248-224`. Menu navigation, simulated keyboard and gamepad controls, changing and cancelling a destination, the radio and 15 camera and wheel-contact checks passed. See `CityMap.png`, `OuterRaces.png`, `JK.png`, `NO.png`, `ST.png` and `XW.png`.
+- `20261217-081419-094` · 175,323 surface probes, 22 driver finishes and 48 rival finishes without driver or rival recovery. This hidden Windows check used a disposable save, took 175.31 s and peaked at 539 MiB.
+- `20261217-081714-806` · Low at 1280×720 (75% internal scale) and High at 1920×1080 (full scale). All 22 routes on each preset completed with zero player recoveries and no career payout. These runs use 60 Hz physics with accelerated driving between 180-frame real-time samples on the RTX 3050 Laptop GPU using Direct3D 12. The samples describe those windows only. Low ran for 179.78 s with a peak working set of 704 MiB. High ran for 178.72 s with a peak working set of 703 MiB.
+
+| Event | Low median ms | Low p95 ms | High median ms | High p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| R01 | 6.94 | 6.95 | 6.94 | 7.05 |
+| R06 | 6.95 | 6.95 | 6.95 | 7.10 |
+| R10 | 6.95 | 6.95 | 6.95 | 7.13 |
+| R13 | 6.95 | 6.95 | 6.94 | 7.19 |
+| R16 | 6.95 | 6.95 | 6.95 | 7.12 |
+| R18 | 6.95 | 6.95 | 6.94 | 7.07 |
+| R21 | 6.95 | 7.12 | 6.96 | 7.09 |
+
+**Package** — `20261217-082319-643` · The non-development player and the separately extracted executable passed the launch, test scene and return check. The archive is 55.99 MiB. SHA-256 `B27A09945776CFC20C099F35B28A037F8173A5E22F4CC5FEBEB15029C39F6C1A`. All 190 entries matched the extracted files. The build contains the guide, credits and 20 licence and notice files. No raw MP3s, player profiles, debug symbols or QA logs were found. Automated driving checks used the development player.
+
+**Storage and open checks** — D: started at 83.47 GiB free and finished at 82.43 GiB. No new tools or downloads, paid services or uploads. Still pending are a physical controller, human navigation, handling, time trial balance, audio and a fully disconnected playthrough. The next proposed phase is P9 architecture and environmental detail.
+
+### P7 · Harbour Nights · 16 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightNights-20261216-161208-445/Project Midnight/Midnight.exe` or extract the matching ZIP on a writable drive first. Enter starts or continues in Garage Quay. M opens Quick race. Tab or the right shoulder cycles the filters. N skips songs. From Settings choose a graphics preset, adjust the mix, switch navigation modes or change the driving keys. See [HowToPlay.txt](Tools/HowToPlay.txt) and [Credits.md](Credits.md).
+
+**City** — Look for lanterns and warm stalls in Night Market, terraced roofs and gates in Ridge Heights, blue light strips and tall offices on Glass Mile, and cranes, water and a cable-stayed span at South Docks. The skyway and ferry tunnel have separate visual and audio cues. The new detail batches share the existing street network. Scenery is decorative. The roads, walls and garage remain the collision boundaries. Wet reflections, headlights and contact shadows use a custom shader. They are stylised approximations.
+
+**Interface** — The live title scene shows the saved car. New career defaults to keeping the current profile and needs explicit confirmation to overwrite it. Options live in `PlayerData/preferences.json` separately from PM3 progress. Low runs at 75% internal resolution and removes secondary street detail and rival contact shadows. High uses the full render scale. Driving options include a steady camera, reduced flashes, turn symbols, a selectable HUD size, north-up or rotating map, steering and braking help, keyboard rebinding and a pad button swap. The map shows text, node letters and direction arrows. Race previews include cumulative distance and the elevation range. Rival names and liveries change by crew.
+
+**Audio and provenance** — The owner authorised all four songs for distribution with the game. [Credits.md](Credits.md) records the sources and display names. The runner checks SHA-256 against the approved originals and prepares four local streaming copies under Resources. The player starts with The Silence Is The Motor and rotates the other three by event. These placements are provisional. The mix has separate engine, effects, music and UI levels plus the saved garage master setting. The audio check detected playback on all four stereo streams and verified that the music level dipped for an important cue. It does not assess how the mix sounds to a person. The packaged Notices directory contains 20 package licence and acknowledgement files matched to the package lock. No new external assets or tools were downloaded.
+
+**Verification** — Use Unity 6000.3.30f1 and `Tools/Phase1.ps1` on D: with the editor closed. Each evidence directory below is under `LocalOnly/QA`.
+
+- `Night` · `20261216-215659-936` · 39 Edit Mode tests passed. Development build `P1-20261216-155751-118` completed all twelve quick races on both presets, with a fresh test profile for each. The controller did not use player assists. An early screen capture showed that rotating the GUI clipping rectangle let the chart extend past its panel. Replaced it with a fixed crop sampled at up to 30 Hz. Shifted the atlas down to clear the elevation label and removed the duplicate timer.
+- `Look` · `20261216-220201-140` · Development build `P1-20261216-160226-182`. The virtual keyboard and pad reached settings, bindings, the career map, filtered lists, both garage previews and the race grid. Pause, resume and the remapped garage action passed. Captures cover the opening screen, options, help, credits, reset confirmation, garage, map, time trials and start. Wheel contact and chase distance checks passed at seven street-level viewpoints including the raised and lower decks.
+- `PresetChecks -Player "LocalOnly\Builds\P1-20261216-160226-182\Midnight.exe"` · `20261216-220411-055` · Both presets passed the 54,582-probe surface survey and all twelve routes with the final HUD. Each run used Sport pace, accelerated time between samples and a 60 Hz physics step. No driver recovery or career payout occurred. The sampling windows each cover 180 frames at normal speed on an RTX 3050 Laptop GPU using Direct3D 12. The figures describe these windows only.
+- `Look` · `20261216-221003-075` · The 1080p skyway view exposed a gap below distant buildings. Extended the hill foundations to the basin, added a floor below the deepest road and placed midrise blocks with at least 108 m of horizontal clearance from road samples. Repeated the menu, radio, input and street-level checks including the skyway after this visual change. The route runs and frame timings in the table below precede this scenery adjustment.
+- `Preview` · `20261216-221158-931` · The non-development player and its extracted copy both passed the title, test track and return sequence. The ZIP is 55.98 MiB with SHA-256 `4E19D5787791FB7BEC95DC3F7A4FE5DD49C049F5C520B082D388FA9E1689DDFA`. All 190 entries matched their extracted files by SHA-256. It contains the game, instructions, credits and notices. The songs are embedded in the Unity player data. The archive check found no personal profiles, original MP3 files, development symbols or QA logs.
+
+| Preset and window | Route | Median ms | p95 ms | p99 ms | Worst ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Low 1280×720 | R01 | 6.94 | 7.07 | 7.15 | 7.32 |
+| Low 1280×720 | R06 | 6.94 | 7.05 | 7.11 | 7.17 |
+| Low 1280×720 | R10 | 6.95 | 7.06 | 7.15 | 7.21 |
+| High 1920×1080 | R01 | 6.94 | 7.04 | 7.18 | 11.58 |
+| High 1920×1080 | R06 | 6.95 | 7.06 | 7.15 | 7.33 |
+| High 1920×1080 | R10 | 6.94 | 7.09 | 7.22 | 7.93 |
+
+**Storage** — D: started at 85.45 GiB free and ended at 83.57 GiB. The two final preset processes peaked at 599 and 646 MiB respectively. Keep the P6 MidnightCareer package as the previous playable version.
+
+**Open** — Verify accessibility and navigation with a physical controller, listen to the soundtrack and engine balance, and assess readability and handling during a human playthrough. A clean-machine disconnected test and release optimisation moved to the later release phases. No external upload was made.
 
 ### P6 · Harbour Crown · 16 December 2026
 
