@@ -1,5 +1,5 @@
-PROJECT MIDNIGHT    /    OUTER ROADS
-Windows x64    |    Phase 8 preview    |    Single player
+PROJECT MIDNIGHT    /    LANTERN ROW
+Windows x64    |    Phase 9.3 preview    |    Single player
 
 Extract the whole ZIP to a writable folder. Keep Midnight.exe with its
 neighbouring files. Open Midnight.exe. No Unity installation is needed.
@@ -74,9 +74,47 @@ Follow the destination signs at each junction. The flyover above E and
 tunnel below H connect at their ends only.
 
 Try O for Akari Pass, J for Old Town, T for Breakwater or V for Terminal
-One. All roads are open immediately. These are waypoints, not race
-starts. Visit Garage Quay at G and stop by the workshop to enter, or
-use the garage shortcut. Destinations last for the current session.
+One. All streets are open immediately. Start races from the garage or
+Quick race menu. Visit Garage Quay at G and stop by the workshop to
+enter, or use the garage shortcut. Destinations last for the session.
+
+FIVE WAYS    /    NIGHT MARKET
+Choose Free drive and go straight from Garage Quay towards D. For the
+view facing Moon Market, turn back from E on the road to D. Take the
+signed ramp to F for the flyover. Follow the arrows and brake early.
+The amber lamps are static caution markers. The metal rails mark the
+driving boundary. Other districts still use the wider junctions.
+
+Follow the lanterns on the roads to G and E for the tea houses,
+workshops and hotels. Look for neon shop emblems, vending machines
+and the striped stalls in front of the hall. The lanes between the shops
+are scenery behind the rail. Use High for the extra service wires,
+shop displays, stools and fittings.
+
+R01, R04, R07, R08, R10, R12 and R14 have revised racing lines at D.
+Previous best times stay in the save. A new personal best for these
+routes starts with your first finish on this layout. Your garage and
+career progression carry over when you copy your PlayerData folder
+to this preview with the game closed.
+
+AFTERGLOW NIGHT DRIVE
+For a waterfront drive from the garage, choose S for Ocean Park and
+follow the coast past Ferry Pier. The observation wheel marks Ocean
+Park. Turn toward V for Terminal One to see the airport.
+
+Look for these district landmarks on the way into each junction.
+   A to B    Ridge Heights      Five-storey shrine at Shrine Bend
+   E to D    Night Market       Moon Market entrance
+   E to F    Glass Mile         Prism towers and skybridge
+   G to H    South Docks        Ferry Pier clock
+   M to K    Old Quarter        Vista cinema on Tin Street
+   Z to O    Akari Pass         Broadcast tower above the ridge
+   R to S    East Harbour       Ocean Park observation wheel
+   W to V    Airport            Terminal One and control tower
+
+High graphics adds a glow around bright signs. Use Reduce flashes to
+soften it or Low to turn it off. Landmarks are scenery viewed from
+the road. They do not change career progress or offer activities.
 
 DEFAULT DRIVING CONTROLS
 W or Up           Accelerate

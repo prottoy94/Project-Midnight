@@ -102,9 +102,11 @@ namespace Midnight
             char next=road.Id[forward?1:0];
             char from=road.Other(next);
             float left=forward?road.Line.Length-d:d;
-            if(d<=CityRoads.Junction || road.Line.Length-d<=CityRoads.Junction)
+            float rangeA=road.Id[0]==MarketRoad.Node?32:CityRoads.Junction;
+            float rangeB=road.Id[1]==MarketRoad.Node?32:CityRoads.Junction;
+            if(d<=rangeA || road.Line.Length-d<=rangeB)
             {
-                next=road.Id[d<=CityRoads.Junction?0:1];
+                next=road.Id[d<=rangeA?0:1];
                 from='-';
                 left=0;
             }

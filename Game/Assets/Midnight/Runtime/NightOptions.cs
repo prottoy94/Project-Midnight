@@ -92,6 +92,7 @@ namespace Midnight
         internal void Apply(QuayStreets streets, Camera view)
         {
             streets.Detail(high);
+            streets.Lighting(view,high,still);
             view.farClipPlane=high?1650:780;
             if(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
                 urp.renderScale=high?1:.75f;

@@ -1,11 +1,16 @@
 # Run in a fresh PowerShell process. Only child processes inherit these cache paths.
 [CmdletBinding()]
 param(
-    [ValidateSet('Check','Prepare','Test','Build','Smoke','Verify','Handling','Race','RaceSoak','City','Playtest','PlayerChecks','Preview','Fleet','Look','Night','PresetChecks','RoadChecks','Open')]
+    [ValidateSet('Check','Prepare','Test','Build','Smoke','Verify','Handling','Race','RaceSoak','City','Playtest','PlayerChecks','Preview','Fleet','Look','Night','PresetChecks','RoadChecks','CareerChecks','Open')]
     [string]$Action = 'Check',
     [string]$Editor,
-    [string]$Player
+    [string]$Player,
+    [ValidateSet('Low','High')]
+    [string]$OnlyPreset
 )
+if ($OnlyPreset -and $Action -ne 'PresetChecks') {
+    throw '-OnlyPreset is for PresetChecks. Night always checks both settings.'
+}
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 if ($root -notlike 'D:\*') { throw 'Use the D: project checkout.' }
@@ -97,7 +102,7 @@ function Invoke-EditorStage([string]$Name,[string[]]$Flags,[string]$Marker) {
 $free = (Get-PSDrive D).Free
 Write-Host "D: $([math]::Round($free/1GB,2)) GiB free. Editor found: $(Test-Path -LiteralPath $Editor)"
 if ($free -lt 20GB) { throw 'Recheck D: peak usage and the 15 GiB reserve.' }
-if ($Action -notin 'Check','Smoke','PlayerChecks','PresetChecks','RoadChecks') {
+if ($Action -notin 'Check','Smoke','PlayerChecks','PresetChecks','RoadChecks','CareerChecks') {
     if ($Editor -notlike 'D:\*' -or !(Test-Path -LiteralPath $Editor -PathType Leaf)) {
         throw "Unity editor required on D: at $Editor or supply -Editor."
     }
@@ -106,7 +111,7 @@ if ($Action -notin 'Check','Smoke','PlayerChecks','PresetChecks','RoadChecks') {
     }
     if (Test-Path "$game\Temp\UnityLockfile") { throw 'Close the Unity project before command-line runs.' }
 }
-if ($Action -notin 'Check','Smoke','PlayerChecks','PresetChecks','RoadChecks') { Sync-MidnightRadio }
+if ($Action -notin 'Check','Smoke','PlayerChecks','PresetChecks','RoadChecks','CareerChecks') { Sync-MidnightRadio }
 Assert-ProjectSources
 if ($Action -eq 'Check') { return }
 $qa = "$local\QA\$(Get-Date -Format yyyyMMdd-HHmmss-fff)"
@@ -163,7 +168,7 @@ try {
     if ($Action -eq 'Preview') {
         # Only package fresh Unity output. Never include a previous player profile or a debug folder.
         $base = Split-Path -Parent $Player
-        $id = 'MidnightOuterRoads-' + (Split-Path -Leaf $base).Substring(3)
+        $id = 'MidnightLanternRow-' + (Split-Path -Leaf $base).Substring(3)
         $zip = "$local\Builds\$id.zip"
         $target = "$local\Builds\$id"
         if ((Test-Path -LiteralPath $zip) -or (Test-Path -LiteralPath $target)) { throw 'Build ID is in use.' }
@@ -244,13 +249,14 @@ try {
         Invoke-CheckedProcess $Player @('-midnightLook','-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$log) $log 'MIDNIGHT LOOK PASS' 300
         Select-String -LiteralPath $log -CaseSensitive -Pattern '^MIDNIGHT ' | ForEach-Object { $_.Line }
     }
-    if ($Action -in 'PresetChecks','RoadChecks') {
+    if ($Action -in 'PresetChecks','RoadChecks','CareerChecks') {
         if (!$Player) { throw 'Specify the development build with -Player.' }
         $Player = (Resolve-Path -LiteralPath $Player).Path
         if ($Player -notlike "$local\Builds\P1-*\Midnight.exe") { throw 'Use the local development player.' }
     }
     if ($Action -in 'Night','PresetChecks') {
         foreach ($preset in 'Low','High') {
+            if ($OnlyPreset -and $OnlyPreset -ne $preset) { continue }
             $log = "$qa\$preset.log"
             $w,$h = if ($preset -eq 'Low') { '1280','720' } else { '1920','1080' }
             Invoke-CheckedProcess $Player @("-midnight$preset",'-screen-fullscreen','0','-screen-width',$w,'-screen-height',$h,'-logFile',$log) $log "MIDNIGHT $preset PASS" 1400
@@ -270,7 +276,7 @@ try {
         Invoke-CheckedProcess $Player @('-midnightFleet','-screen-fullscreen','0','-screen-width','960','-screen-height','540','-logFile',$log) $log 'MIDNIGHT FLEET PASS' 600
         Select-String -LiteralPath $log -SimpleMatch 'MIDNIGHT ' | ForEach-Object { $_.Line }
     }
-    if ($Action -in 'Playtest','City','PlayerChecks') {
+    if ($Action -in 'Playtest','City','PlayerChecks','CareerChecks') {
         foreach ($stage in 'Journey','Reload') {
             $log = "$qa\$stage.log"
             Invoke-CheckedProcess $Player @("-midnight$stage",'-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$log) $log "MIDNIGHT $($stage.ToUpperInvariant()) PASS" 1500

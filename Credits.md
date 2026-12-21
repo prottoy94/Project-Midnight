@@ -1,4 +1,4 @@
-# Project Midnight · Harbour Nights
+# Project Midnight · Lantern Row
 
 An offline, single-player racing game set in an original harbour city.
 
@@ -17,7 +17,7 @@ The game mixes streamed stereo copies with its engine sounds and fades the music
 
 ## Art and sound
 
-Project Midnight's game code, fictional cars, signs, street layouts, crew identities, 3D scenery and surface shaders were developed for this project with Codex. The game generates its vehicle, road, harbour and interface effects in code. The pixel signs use a project-specific letter grid. Menus use Unity's built-in GUI font. No external car models, branded liveries, font files or sound-effect packs are included.
+Project Midnight's game code, fictional cars, signs, street layouts, crew identities, 3D scenery and surface shaders were developed for this project with Codex. The game generates its vehicle, road, harbour and interface effects in code. The pixel signs use a project-specific letter grid. The Moon Market buildings, sign strokes, neon emblems, cart designs, street fittings, printed graphics and procedural materials are original to Project Midnight. Menus use Unity's built-in GUI font. No external car models, branded liveries, font files or sound-effect packs are included.
 
 ## Technology
 

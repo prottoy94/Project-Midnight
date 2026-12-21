@@ -68,8 +68,8 @@ namespace Midnight
         {
             var l=e.Line;
             int zone=NightDistrict.Zone(e.Id);
-            bool hill=zone==0,market=zone==1,glass=zone==2,port=zone==3;
-            string[] signs=hill?new[]{"RIDGE","INN","SUMMIT"}:market?new[]{"SORA","RAMEN","ARCADE","MARKET"}:
+            bool hill=zone==0,glass=zone==2,port=zone==3;
+            string[] signs=hill?new[]{"RIDGE","INN","SUMMIT"}:
                 glass?new[]{"LUMEN","METRO","APEX"}:new[]{"FERRY","PIER","DOCK"};
             for(int k=0;148+39*k<l.Length-130;k++)
             {
@@ -87,25 +87,23 @@ namespace Midnight
                         other.Line.Nearest(p,out float sq);
                         if(sq<38*38) { clear=false;break; }
                     }
-                    if(!clear) continue;
+                    if(!clear || CityLandscape.Reserved(p,26)) continue;
                     int index=k+(side>0?1:0);
-                    float h=hill?9+index%4*2:glass?65+(k*53+43*side+71)%123:market?21+(index*17)%39:16+index%3*8;
-                    string accent=hill?Honey:market?(index%2==0?Honey:Pink):glass?(index%2==0?Blue:Mint):index%2==0?Honey:Blue;
+                    float h=hill?9+index%4*2:glass?65+(k*53+43*side+71)%123:16+index%3*8;
+                    string accent=hill?Honey:glass?(index%2==0?Blue:Mint):index%2==0?Honey:Blue;
                     if(hill && index%3!=0)
                     {
                         Solid("16263A",p-Up*((p.y+21)*.5f),f,27,p.y+31,40);
                         for(int j=-1;j<=1;j++)
                         {
                             var foot=p+f*j*10-outwards*8;
-                            float size=4+(k+j+3)%4;
-                            for(int tier=0;tier<4;tier++)
-                                Solid(tier%2==0?"143742":"122939",foot+Up*(5+tier*2),f,size-tier*1.1f,4,size-tier*1.1f);
+                            Cedar(foot+Up*5,f,4.5f+(k+j+3)%4);
                             Solid(Honey,foot-outwards*5+Up*3,f,.7f,1.5f,.7f,6);
                         }
                         continue;
                     }
-                    float foundation=hill?p.y+26:16;
-                    Solid(index%2==0?"152441":"212845",p+Up*((h-foundation)*.5f),f,26,h+foundation,34,1);
+                    float foundation=p.y+28;
+                    Solid(index%2==0?"152441":"212845",p+Up*((h-foundation)*.5f),f,26,h+foundation,34,glass?19:1);
                     Solid(accent,p+Up*h,f,26.25f,.4f,34.3f,6);
                     Solid(Wall,p+Up*(h+2),f,15,4,20);
                     var front=p-outwards*13.2f;
@@ -127,31 +125,28 @@ namespace Midnight
                     for(int j=-2;j<=2;j++)
                     {
                         var door=front+f*j*6.2f-outwards*1.13f;
-                        Solid(market?"B8553B":"315678",door+Up*2.2f,f,.2f,3.9f,5.4f,7);
+                        Solid("315678",door+Up*2.2f,f,.2f,3.9f,5.4f,7);
                         Solid(accent,door+Up*4.38f,f,3.8f,.36f,5.95f);
-                        if(market) Solid(Honey,door+Up*3.55f-outwards*1.62f,f,.68f,1.18f,.68f,6);
                     }
                     Sign(signs[index%signs.Length],front+Up*6.7f-outwards*.74f,-outwards,.32f,accent);
-                    if(index%2==0 || market)
+                    if(glass && index%3==0)
                     {
-                        var blade=front+Up*(market?10:12)-outwards*2.8f;
-                        Solid(Wall,blade,f,5.9f,10,.48f);
-                        Solid(accent,blade-outwards*2.91f,f,.24f,10,.6f,6);
-                        for(int a=-1;a<=1;a+=2)
-                            for(int j=-1;j<=1;j++)
-                                Sign((hill?"INN":market?"JOY":glass?"LUX":"BAY")[1-j].ToString(),blade+Up*j*3+f*a*.33f,f*a,.27f,accent);
+                        var high=front+Up*14-outwards*1.5f;
+                        for(int level=0;level<4;level++)
+                            Solid(Blue,high+Up*level*5,f,3.6f,.21f,26,6);
+                        StreetBlade(front+Up*11-outwards*3,f,outwards,3,Mint);
                     }
-                }
-                if(market && k%3==1)
-                {
-                    var mid=l.At(d)+Up*9;
-                    Beam(mid-l.Side(d)*20+Up*3,mid,.08f,Wall);
-                    Beam(mid,mid+l.Side(d)*20+Up*3,.08f,Wall);
-                    for(int j=-6;j<=6;j++)
+                    else if(hill && index%2==0)
+                        StreetBlade(front+Up*10-outwards*3,f,outwards,2,Honey);
+                    else if(port)
                     {
-                        var lantern=mid+l.Side(d)*j*3+Up*(Mathf.Abs(j)*.45f-.48f);
-                        Solid(j%2==0?Honey:Coral,lantern,f,.77f,1.03f,.78f,6);
-                        Solid(Wall,lantern+Up*.56f,f,.68f,.14f,.68f);
+                        for(int j=-1;j<=1;j++)
+                        {
+                            var crate=front+f*j*9-outwards*2.35f+Up*1.52f;
+                            Solid((j+index)%2==0?"813849":"305274",crate,f,3.8f,3,8.7f,16);
+                            for(int k2=-4;k2<=4;k2++)
+                                Solid(Steel,crate-outwards*1.93f+f*k2,f,.085f,2.97f,.14f);
+                        }
                     }
                 }
                 if(hill && k%6==2)
@@ -176,6 +171,7 @@ namespace Midnight
             fine.Add(props);
             for(float d=139;d<l.Length-124;d+=18)
             {
+                if(MarketRoad.Active(e,d)) continue;
                 var f=l.Forward(d);
                 for(int j=-1;j<=1;j+=2)
                 {
@@ -192,6 +188,7 @@ namespace Midnight
 
         static bool ClearForBlock(Vector3 pos)
         {
+            if(CityLandscape.Reserved(pos,40)) return false;
             foreach(var node in CityRoads.Nodes)
                 if((new Vector2(pos.x-node.x,pos.z-node.z)).sqrMagnitude<165*165) return false;
             foreach(var link in CityRoads.Links)
@@ -228,8 +225,7 @@ namespace Midnight
                         if((x+z)%3==0) Solid(Blue,p+Up*h,north,43.4f,.5f,46.4f,6);
                     }
             }
-            Solid("142946",new Vector3(2300,-7,-1980),north,8400,1,2850,8);
-            Solid("142946",new Vector3(5530,-7,1110),north,3800,1,3330,8);
+
             // A lit cable-stayed span across the bay.
             Solid(Steel,new Vector3(2160,27,-780),north,2600,5,27);
             Solid(Honey,new Vector3(2160,30,-780),north,2600,.75f,27.2f,6);
@@ -257,7 +253,7 @@ namespace Midnight
                 float a=i*2.39996f;
                 var offset=new Vector3(Mathf.Cos(a)*1420,0,Mathf.Sin(a)*1400);
                 var p=new Vector3(2240,0,460)+offset;
-                if(!ClearForBlock(p)) continue;
+                if(p.z<-540 || !ClearForBlock(p)) continue;
                 float h=92+((i*59)%217);
                 Solid(i%2==0?"192842":"222747",p+Up*(h*.5f-20),north,48,h+40,51,1);
                 if(i%3==0) Solid(i%2==0?Pink:Blue,p+Up*h,north,48.5f,1.8f,51.5f,6);

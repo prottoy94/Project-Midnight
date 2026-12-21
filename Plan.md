@@ -1,6 +1,6 @@
 # Project Midnight | Game and production plan
 
-**Phase 8 · Outer Roads** | 17 December 2026 | Working title | [Development instructions](CODEX.md)
+**Phase 9.3 · Lantern Row** | 22 December 2026 | Working title | [Development instructions](CODEX.md)
 
 [City sketch](#city-sketch) · [Race routes](#measured-event-book) · [Gameplay](#3-how-the-game-plays) · [Technical design](#4-technical-design) · [Phases](#5-phased-production) · [Tests](#repeatable-verification-matrix) · [Progress](#7-phase-ledger)
 
@@ -101,20 +101,20 @@ The original sketch estimated 15.7 km. The P5 centreline survey measured **15.21
 
 ### Measured event book
 
-Each sequence is ordered. Distances are per traversal, with the start node repeated to close a circuit. A direct pair such as D–F denotes the bypass. The P5 distances below are measured per lap or one-way run, including rounded turns. Grid lines sit 125 m along the first road. Open routes end 36 m before the final junction centre.
+Each sequence is ordered. Distances are per traversal, with the start node repeated to close a circuit. A direct pair such as D–F denotes the bypass. The P9.1 distances below are measured per lap or one-way run, including the revised turns at D. Grid lines sit 125 m along the first road. Open routes end 36 m before the final junction centre.
 
 | ID | Event | Format | Junction order | km | Design test |
 | --- | --- | --- | --- | ---: | --- |
-| R01 | Quay Lights | Circuit ×2 | G–D–E–H–G | 3.218 | First playable. Teach braking and a clean exit onto the seafront. |
+| R01 | Quay Lights | Circuit ×2 | G–D–E–H–G | 3.241 | First playable. Teach braking and a clean exit onto the seafront. |
 | R02 | Last Ferry | Sprint | G–H–E–F–I | 3.248 | Reuse familiar roads in reverse, then branch toward the towers. |
 | R03 | Climb to Dawn | Time trial | H–E–B–A | 2.658 | Carry momentum uphill without missing the turn at B. |
-| R04 | Lantern Run | Circuit ×2 | D–E–H–I–F–D | 5.294 | First crew challenge. Find the ramp above E on the return. |
+| R04 | Lantern Run | Circuit ×2 | D–E–H–I–F–D | 5.318 | First crew challenge. Find the ramp above E on the return. |
 | R05 | Deep Water | Sprint | G–I–H–E–D | 4.410 | Brake from tunnel speed for a waterfront turn. |
 | R06 | Double Deck | Time trial | D–F–I–G | 4.662 | Use both grade-separated links without false checkpoints. |
-| R07 | Red Terrace | Circuit ×2 | D–A–B–E–D | 3.745 | Alternate climbing hairpins and a steep descent. |
-| R08 | Closing Time | Sprint | C–B–E–D–G | 3.369 | Second crew challenge. Race from the hills into narrow lanes. |
+| R07 | Red Terrace | Circuit ×2 | D–A–B–E–D | 3.766 | Alternate climbing hairpins and a steep descent. |
+| R08 | Closing Time | Sprint | C–B–E–D–G | 3.392 | Second crew challenge. Race from the hills into narrow lanes. |
 | R09 | Skyline Split | Time trial | I–F–C–B–A | 3.719 | Test consistent braking over elevation changes. |
-| R10 | Over the Signs | Circuit ×2 | F–D–E–B–C–F | 5.564 | Race over E and then through it at street level. |
+| R10 | Over the Signs | Circuit ×2 | F–D–E–B–C–F | 5.587 | Race over E and then through it at street level. |
 | R11 | Night Freight | Circuit ×2 | G–I–F–E–H–G | 5.371 | Manage a fast pack into the industrial sector. |
 | R12 | Harbour Crown | Circuit ×2 | G–D–A–B–C–F–I–H–G | 7.438 | Finale. Link all four areas in one sustained race. |
 
@@ -129,7 +129,7 @@ These P8 events share the free-drive network. Distances are from the Windows pla
 | ID | Event | Format | Junction order | km | Gold |
 | --- | --- | --- | --- | ---: | ---: |
 | R13 | Silk Circuit | Circuit | J–K–L–M–J | 5.907 | — |
-| R14 | Canal Dash | Sprint | M–K–D–G–L–X | 6.834 | — |
+| R14 | Canal Dash | Sprint | M–K–D–G–L–X | 6.857 | — |
 | R15 | Ridge to Ridge | Sprint | A–J–N–O–P–Q | 8.742 | — |
 | R16 | Tea House Climb | Time trial | N–A–B–Z–O | 5.090 | 180 s |
 | R17 | Above the Clouds | Sprint | O–P–C–B–Z–P | 6.660 | — |
@@ -353,13 +353,26 @@ Expand the connected city before preparing a release. Preserve the PM3 career, c
 
 **Gate** — Check the complete road surface and every approach, make every new road part of a playable route, drive the old and new routes in Windows, confirm free drive map controls and verify a packaged preview.
 
-### Proposed sequence after the expansion
+### P9 · Architecture and environment
+
+Give each district a recognisable skyline and roadside landmark. Inspect junctions, terrain clearance, night readability and frame times while driving. Preserve the shared streets and separate levels. See the phase ledger for the tested preview.
+
+### P9.1 · Night Market road pilot
+
+Review one district from the driver's seat before rolling out changes to the rest of the city. Rebuild the five-way intersection at D, the two market roads and the three approaches. Keep the shortcut, old quarter connection, all 18 legal turns and all event IDs. Test the actual geometry in both driving modes. See the phase ledger for the current preview.
+
+### Environment phases after the road pilot
 
 Each phase needs a separate request. These are working priorities. The scale of the final game and district access rules remain open.
 
 | Phase | Player-facing work | Check before moving on |
 | --- | --- | --- |
-| P9 | Architecture and environment | Give each district a recognisable skyline and roadside landmarks. Inspect junctions, terrain gaps, night readability and frame times at driving speed. |
+| P9.2 | Architecture and materials | Moonlight preview covers the hall and both market streets. See the driving comparisons and checks in the phase ledger. |
+| P9.3 | Street detail | Lantern Row adds shop displays, signs, service lanes, seating and utility lines. See the before-and-after viewer in the phase ledger. |
+| P9.4 | Night lighting | Tune street lights, shadows and wet surface reflections. Check turn cues at speed. |
+| P9.5 | Weather | Add rain, puddles and atmospheric depth with adjustable settings and a clear alternative. |
+| P9.6 | District variation | Extend the tested road and art treatment in stages with individual plans for the other neighbourhoods. Retain garage access and both split levels. |
+| P9.7 | Graphics performance | Measure memory, frame times and transitions on both presets before introducing traffic. |
 | P10 | Traffic and activity | Add adjustable ambient drivers and junction behaviour. Check crossings, blocked lanes and race transitions. |
 | P11 | Overworld interaction | Extend the P8 map to drive-up race starts, meets, shop discovery and route guidance. Test departure and return on the same streets. |
 | P12 | Vehicles and customisation | Improve body geometry and fitting options with handling and compatibility checks. |
@@ -434,8 +447,221 @@ Do not trade away offline play, a coherent city, enjoyable driving, reliable sav
 | P6 · Career | Windows preview | Starter completed all twelve events. Car purchases, post-finale replay, migration and recovery passed. Human balance checks remain open. |
 | P7 · Presentation | Windows preview | Four districts, sound, menu and navigation implemented. Both presets completed all routes. Physical controller and human audio feedback remain open. |
 | P8 · Outer Roads | Windows preview | Eight districts and a city map. All 22 events tested. |
-| P9 · Architecture and environment | Proposed next | Review the road expansion before committing to the architectural style. |
-| P10–P17 · Further development and release | Proposed | See the sequence in section 5. Clean disconnected verification remains open. |
+| P9 · Architecture and environment | Windows preview | Eight landmark approaches, terrain, full route and package checks. |
+| P9.1 · Five Ways | Windows preview | Night Market roads and intersection, revised turns, checks and saved best times. |
+| P9.2 · Moonlight | Windows preview | Market architecture, original surface finishes and moving comparisons with P9.1. |
+| P9.3 · Lantern Row | Windows preview | Fitted shopfronts, signs, service alleys, forecourt stalls, seating and overhead lines at Night Market. |
+| P9.4 · Night lighting | Proposed next | Tune light falloff, shadows and wet street reflections. Check the racing cues on both presets. |
+| P9.5–9.7 · Environment | Proposed | Add weather, extend the treatment district by district and profile the city. |
+| P10 · Traffic and activity | Proposed | Test ambient drivers and interactions with races. |
+| P11–P17 · Further development and release | Proposed | See the sequence in section 5. Clean disconnected verification remains open. |
+
+### P9.3 · Lantern Row · 22 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightLanternRow-20261221-193632-615/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. In Garage Quay choose Free drive and head straight from G towards D. Turn towards E for the tea houses and take the return road from E for the view of the hall. Try R01 and R10 for two different entries at speed. High shows additional fittings. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder.
+
+**Review** — Open `LocalOnly/QA/20261222-012748-940/LanternRow.html`. Select a view, drag the divider or use the slider and Before / After buttons. The 20 views include 16 comparisons with Moonlight, one geometry detail comparison and three new close-ups. The hall, shop and street inspections use development-only cameras. The route views use the chase camera. Expect small differences in the timing, vehicle positions and HUD. The Low / High view holds camera and output size fixed while toggling street detail. The race comparisons use the full preset settings. Keep these four folders together under `LocalOnly/QA` for the local links.
+
+| Captures | Moonlight | Lantern Row |
+| --- | --- | --- |
+| Driving and inspection | `20261218-143729-915` | `20261222-012748-940` |
+| R01 and R10 | `20261218-143950-613` | `20261222-013011-771` |
+
+**Street detail** — The 63 market sites now have shop fittings, two-sided neon emblems, cloth signs, local prints, menu boards, lit vending machines, counters, display racks, bicycles and plants. Four striped food stalls and two banners frame the East Hall doors. Nine groups of seating and plants follow the junction kerbs. The two roads have 42 service lanes, 51 poles and 47 cable spans. Utility boxes, extra wires, stools, individual products, bicycle spokes and smaller fittings use the High switch. All additions are original project art generated locally.
+
+**Implementation** — `MarketPassage` projects both side walls, including sign and canopy depth, onto a common axis to find the usable strip between neighbours. It skips narrow gaps and fits seating to the corner arc. `MarketServices`, `MarketFittings` and `MarketForecourt` feed the existing market material. New surface codes 16–19 in `MarketMaterials.hlsl` draw posters, vending displays, emblems and menus. The building, service, seating and cable meshes total 844,956 vertices across 62 batches including High detail, plus the separate hall. Development and editor builds check the generated fixtures against their envelopes. These are scenery meshes without new colliders. The road graph, controls, vehicle handling, gates, race routes, career and save format remain unchanged. The service lanes are behind the rails. Shops and stalls have no interactions.
+
+**Reproduce** — Close the editor and run these commands from the project root. Substitute the executable printed by Look if rebuilding. Tests use disposable profiles and the existing D: paths.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Look
+.\Tools\Phase1.ps1 PresetChecks -Player 'LocalOnly\Builds\P1-20261221-192759-785\Midnight.exe'
+.\Tools\Phase1.ps1 Preview
+~~~
+
+**Evidence** — IDs refer to `LocalOnly/QA`.
+
+- `20261222-011430-345` caught a planned alley only 8 mm from the Koharu frontage on D–E. Included the front projections in the wall calculation, reserved 0.25 m on each side and omitted narrow gaps. `20261222-011633-643` passed all 53 tests.
+- `20261222-012030-248` and `20261222-012138-892` passed the first full street and camera checks. A lamp blocked the stall inspection view. Moved that camera, varied repeated posters and added low planting and seats to the wide corners.
+- `20261222-012613-695` caught two proposed seats too close together. Switched to one unit on the short arc. `20261222-012717-206` passed all 54 editor tests. The minimum sampled road offsets were 5.22 m for the alley footprints, 2.02 m for the seating areas and 1.94 m for the main cable paths in plan view.
+- `20261222-012748-940` · Development player `P1-20261221-192759-785` passed menu, map, virtual controls, all four music outputs, 15 street cameras and eight landmark approaches. All five approaches to D maintained wheel contact and camera clearance at 91.3–91.6 km/h. The additional run through the shops measured 97.4 km/h. Reviewed the actual game captures including the seating and revised stall camera.
+- `20261222-013011-771` · All 22 Quick Race events on both Low and High completed with all gates and zero test-driver recoveries or career payouts. Each preset checked all 18 legal market turns, 40 rail locations and 229,498 city probes across 70.260 km. The viewer passed scripted checks for all 20 selectors and 17 sliders. The 36 unique images decoded at the expected resolutions.
+
+**Frame times** — RTX 3050 Laptop GPU, Direct3D 12 and Sport pace. Low used 1280×720 at 75% internal resolution. High used 1920×1080 at 100%. Each setting ran nine 180-frame real-time samples during otherwise accelerated driving. R01 and R10 have three rivals each. Low took 183.97 s and peaked at 860 MiB of process working memory. High took 184.43 s and peaked at 905 MiB. The table shows milliseconds. See the two logs for the other windows.
+
+| Market approach | Median | p95 | p99 | Maximum | Moonlight p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| R01 Low | 6.95 | 7.11 | 7.16 | 7.65 | 6.95 |
+| R01 High | 6.94 | 7.12 | 7.24 | 7.34 | 6.95 |
+| R10 Low | 6.94 | 7.12 | 7.19 | 7.24 | 6.95 |
+| R10 High | 6.95 | 7.08 | 7.17 | 7.23 | 6.95 |
+
+The 659.69 ms R10 Low stall in the first P9.2 sample was absent from its repeat and from these P9.3 samples. The cause is still unknown. These short measurements do not describe extended play or other hardware.
+
+**Packaging** — `20261222-013621-094` · The release build and a fresh ZIP extraction both launched, ran 180 test track frames and returned to the title. The full driving tests used a development build. All 190 archived files matched the extraction by SHA-256, including the guide, credits and 20 notices. The 58.12 MiB ZIP excludes loose MP3s, game profiles, logs and debugging symbols. SHA-256 `BFAB1BD12B10B5C5BDBF17A0ACC80C17CD7C75953DB0BACC8DB5E61EF22C23E4`.
+
+**Limits and next step** — D: had 81.27 GiB free at the start and 79.73 GiB at the last check. The existing Unity GI cache on C: contained no files. No downloads, spending, new dependencies or publication. The earlier Moonlight build remains available. The city remains stylised. Traffic, pedestrians and interactive shops are absent. Physical controls, human handling and audio review, play with networking disconnected and other hardware remain unverified. The proposed P9.4 pass covers lighting, shadows and wet road reflections. Keep lane markings, signs and racing gates readable from all five approaches.
+
+### P9.2 · Moonlight · 18 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightMoonlight-20261218-084631-703/Project Midnight/Midnight.exe`. A matching ZIP sits beside its folder. In Garage Quay choose Free drive and go straight from G toward D. At the five-way junction turn toward E for the market bend, then take E–D for the view of the hall. In Quick race try R01 from the quay and R10 from the flyover. Each extraction starts with a separate PlayerData directory. To carry progress forward, close the game first and copy the previous PlayerData into a fresh extraction. Keep the old copy.
+
+**Review** — Open `LocalOnly/QA/20261218-143729-915/Moonlight.html`. Drag across the image or use the slider and Before / After buttons. The ten paired free-drive shots compare the same streets with Five Ways. Four additional pairs show R01 and R10 on both presets. Time, vehicle position and HUD text may differ slightly. Shops is a moving chase view. Hall, Hana and Tea use fixed development cameras for close inspection. The viewer needs the two P9.1 folders `20261217-133503-242` and `20261217-132217-246`, and both P9.2 folders `20261218-143729-915` and `20261218-143950-613`. These captures stay outside the playable archive.
+
+**Market buildings** — Eight corner sites and 55 plots along D–G and D–E replace the earlier rows. The five building types are apartments, brick workshops, timber tea houses, hotels and station buildings. Roofline, setbacks, bay widths, windows and signs vary with the site. Shop doors are 2.18 m tall and upper floors are spaced 3.1 m apart. The covered market hall occupies the original MoonGate landmark plot. Its curved roof, paired columns, lanterns and rooftop disc mark the junction from the road.
+
+**Implementation** — `MarketLayout` supplies stable site dimensions and seeds. `MarketBuildings`, `MarketShops` and `MarketHall` create non-colliding scenery. The rows, corners and cable lights use 36 mesh batches with 528,904 vertices including optional details, plus the separate hall. Per-quad colours, finish codes and window IDs feed surface 24 in `HarbourNight.shader` and `MarketMaterials.hlsl`. The latter draws tile, brick, timber, shutters, metal, paper, glass and lit paving. Interior layers shift with the viewing angle. The same shop remains open or shuttered on both settings. High adds hardware, air conditioners and extra surface grain.
+
+**Scope** — These buildings are scenery. The interiors are visual effects and the doors do not open. Other districts retain their previous architecture. Repeated modules and the stylised vehicle bodies remain visible. The roads, rail colliders, shortcuts, event IDs, career, best-time keys and PM3 save schema are unchanged. The ride through the market still uses the 9.1 road layout. Traffic, pedestrians and enterable services are outside this phase.
+
+**Reproduce** — From the D: checkout with the editor closed, run the commands below. Replace the development path with the one printed by Look for a fresh run. PresetChecks runs both settings by default. Add `-OnlyPreset Low` or `-OnlyPreset High` to repeat one. The Night command still runs both.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Look
+.\Tools\Phase1.ps1 PresetChecks -Player 'LocalOnly\Builds\P1-20261218-083747-438\Midnight.exe'
+.\Tools\Phase1.ps1 Preview
+~~~
+
+**Development evidence** — All IDs below are under `LocalOnly/QA`.
+
+- `20261218-141846-240` caught overlap on the bend and an encroachment near the flyover. Narrowed the affected frontages and stopped the north row before the elevated road. `20261218-142215-132` passed the revised layout checks. The nearest sampled building envelope was 3.16 m from the road edge or curved kerb.
+- `20261218-142941-160` and `20261218-143104-316` passed the first full editor and visual runs. Review showed repetitive displays and a fixed shutter position. Varied the interiors and shutter placement, wrapped the windows around exposed corners, added a hall entrance, separated the paving surfaces and removed the D3D11 shader warning.
+- `20261218-143635-147` passed 51 of 51 Edit Mode tests with no skips. `20261218-143729-915` built `P1-20261218-083747-438` and passed menu, map, virtual controls, all four recordings, 15 street cameras and eight landmark approaches. All five D approaches maintained four contacts and camera clearance at 91.3–91.6 km/h. The additional G–D pass recorded 97.3 km/h. Reviewed the rendered chase and architecture views.
+- `20261218-143950-613` · The development player on Low and High completed all 22 Quick Race events per preset with every gate passed, no test-driver recoveries and no career payouts. Each survey checked 229,498 points across 70.260 km, including 54,085 market probes for the 18 turns and 40 rail checks. The comparison viewer passed scripted control checks for 18 views and 14 slider pairs. All 32 linked images decoded with the expected dimensions.
+- `20261218-144824-182` · The first Low sample on the R10 market approach had a 659.69 ms stall. Repeated all 22 races on Low using the same player and `-OnlyPreset Low`. All 22 passed again with zero recoveries in 185.07 s at a peak of 800 MiB. The maximum in the repeat R10 market window was 6.95 ms. The initial hitch remains unexplained. Recheck frame pacing during extended driving.
+
+**Performance** — RTX 3050 Laptop GPU, Direct3D 12. Low used 1280×720 at 75% internal resolution. High used 1920×1080 at 100%. The nine measurement windows per run use 180 real-time frames each with accelerated driving in between. The first run on Low took 186.71 s and peaked at 740 MiB. High took 192.72 s and peaked at 843 MiB. These are sampled frame times in milliseconds from one machine.
+
+| Market approach | Median | p95 | p99 | Maximum |
+| --- | ---: | ---: | ---: | ---: |
+| R01 Low | 6.95 | 6.95 | 6.95 | 6.95 |
+| R01 High | 6.95 | 6.95 | 6.95 | 6.95 |
+| R10 Low | 6.95 | 6.95 | 388.88 | 659.69 |
+| R10 High | 6.95 | 6.95 | 6.96 | 7.00 |
+| R10 Low repeat | 6.95 | 6.95 | 6.95 | 6.95 |
+
+**Packaging** — `20261218-144611-309` · Both the non-development player and a fresh extraction launched, loaded the test track, drew 180 measured frames and returned to the title. The 58.11 MiB ZIP matched all 190 extracted files by SHA-256, including the guide, credits and 20 notice documents. No raw MP3s, logs, debugging symbols or saves were in the archive. ZIP SHA-256 `A44019994AF3549E964A0AADDC0C458147E52EAFA6552E240C205E8263A7E1D9`.
+
+**Storage and follow-up** — D: had 81.83 GiB free at the start and 80.9 GiB at the last check. The existing GI cache directory on C: contained zero files. No additional downloads, cost or publishing. The D3D12 log reports the same optional info queue query failure as P9.1. The visual and driving checks completed. A human handling and audio review, physical controller test, fully disconnected run and performance on other hardware remain open. P9.3 is proposed for shop fittings, utility lines, signs and service alleys. Preserve the five sight lines, the existing road boundaries and access to both elevated routes.
+
+### P9.1 · Five Ways · 17 December 2026
+
+**Windows preview** — Play `LocalOnly/Builds/MidnightFiveWays-20261217-073702-639/Project Midnight/Midnight.exe`. The matching ZIP includes [the updated guide](Tools/HowToPlay.txt). In Garage Quay choose Free drive. Drive straight ahead towards D or use Tab / LB to mark Night Market. Approach D from E to see the Moon Market sign. In Quick race try R01 for the right turn from the garage and R10 for the sharper return from the flyover.
+
+**Review** — Open `LocalOnly/QA/20261217-133503-242/FiveWays.html` for three before-and-after views, all five entries to the junction and two close views of the lane markings. The sliders use the original Phase 9 frames in `LocalOnly/QA/20261217-104210-764`. The in-game clock, HUD and car position can vary slightly between captures. Keep these local QA folders together. No comparison images ship with the game.
+
+**What changed** — This is a road pilot in Night Market. The 25 other intersections still have their earlier geometry. At D the former 100 m radius asphalt disc is replaced by five street openings and tangent kerb arcs. D–E and D–G narrow from 28 m to 18 m between rails with four roughly 3.6 m lanes and space for gutters and markings. The approaches from A, F and K join the same section. A 120 m taper connects each arm to the old width. The street graph remains 70.260 km with all 47 roads, both split levels and all 22 events. Amber markers are static and the rail collision remains continuous at crossings. No traffic or pedestrians yet.
+
+**Systems** — `MarketRoad` defines the widths, corner fillets and 30 m target racing radius. `MarketBlock` and `MarketSquare` share the street meshes and guardrails between free drive and races. `HarbourNight.shader` adds repair seams, worn paint, filtered hatching, road grain and rail openings. `CityEvents` samples the width profile along each course. The pack moves closer together in the market. The grid, checkpoints, racing gates, reset positions, temporary closures, finish stripes and navigation use the new geometry. D now registers arrival within 32 m along a connected street. The garage, route IDs, awards, campaign and PM3 format are unchanged.
+
+**Times and saves** — The seven events that traverse a turn at D use a separate `-M1` personal best key. That includes the mild bend on R12. Records from the prior line remain in the save. R05 finishes on the straight and R06 starts on it. Neither needs a different key. To bring progress forward, close the game, preserve the old folder and copy its PlayerData folder into a fresh extraction beside Midnight.exe. The new preview starts separately by default.
+
+| Event | P9.1 metres per lap or sprint | Turn |
+| --- | ---: | --- |
+| R01 | 3240.6 | G–D–E |
+| R04 | 5317.9 | F–D–E |
+| R07 | 3766.3 | E–D–A |
+| R08 | 3391.7 | E–D–G |
+| R10 | 5587.4 | F–D–E |
+| R12 | 7437.7 | G–D–A |
+| R14 | 6857.2 | K–D–G |
+
+**Reproduce** — Close the editor and use PowerShell at the project root. Use the development executable from Night for RoadChecks and the one from Look for CareerChecks. The runner sets working directories and uses separate test profiles.
+
+~~~powershell
+.\Tools\Phase1.ps1 Night
+.\Tools\Phase1.ps1 RoadChecks -Player 'LocalOnly\Builds\P1-20261217-072319-665\Midnight.exe'
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Look
+.\Tools\Phase1.ps1 CareerChecks -Player 'LocalOnly\Builds\P1-20261217-073528-437\Midnight.exe'
+.\Tools\Phase1.ps1 Preview
+~~~
+
+**Evidence** — Under `LocalOnly/QA` on D:.
+
+- `20261217-131520-209` · The first editor test assumed 16 legal turns. The existing rules allow 18, excluding U-turns and only A–D–F and its reverse. The corrected test explicitly covers both E–D–F and F–D–E. `20261217-131721-491` then passed 48/48.
+- `20261217-131749-641` · Development player `P1-20261217-071758-251` passed the first five approach checks. The view from E showed a blank back on the sign and thin hatch lines flickered out in distant views. Added the district name on the reverse face and filtered the hatching in the shader. Set back the two shops near the north road and replaced the glowing base of the gate with steps.
+- `20261217-131922-115` · RoadChecks used the first development player on the same drive surfaces. All 22 Quick Race events and all assigned rivals reached the finish with zero recoveries. This run took 178.49 s and peaked at 641 MiB.
+- `20261217-132217-246` · Performance build `P1-20261217-072319-665`. All 48 Edit Mode tests, startup, menu, map, controls, radio, 15 street and eight landmark captures passed. Five additional moving views at 91.6 km/h checked four-wheel contact and camera clearance. The smallest sampled separation from an outside driving line to a curved kerb was 3.52 m, measured from the car centre. The physics survey checked all 18 turns, 40 rail positions and 229,498 road points per preset. Low and High each ran all 22 races with no test driver recoveries or career payouts.
+- `20261217-133142-818` and `20261217-133219-033` · After the performance build, corrected the winding on the two arrowheads and removed the straight-ahead stem on the ramp. Assigned the landscape shader result through a single return path. All 48 editor tests and the extra close-up camera checks passed in `P1-20261217-073230-754`. The images showed the side arrows pointing inwards. Corrected the two lane assignments for incoming traffic.
+- `20261217-133503-242` · Repeated the visual checks in `P1-20261217-073528-437`. The five moving checks passed at 90.4–93.4 km/h. Reviewed the two corrected lane views. The late changes affected visuals and test capture only. No collision mesh, course or physics change. Checked all 10 gallery selectors and three slider pairs in script.
+- `20261217-133422-254` · CareerChecks on `P1-20261217-073230-754` completed all twelve events with the starter, then replayed R01, bought and tested both other cars and checked recovery on both split levels. Reload and backup repair passed. The disposable PM3 profile contained the six new career best keys. The High Quick Race save also included R14-M1.
+
+**Performance** — RTX 3050 Laptop GPU, Direct3D 12, 60 Hz physics and Sport pace. Low ran at 1280×720 with 75% internal resolution, High at 1920×1080 with 100%. Each row is a 180-frame normal-speed sample with accelerated driving between windows. R01 and R10 each have three opponents. The Market samples start on the approach to the first turn. Low took 182.94 s and peaked at 818 MiB. High took 184.57 s and peaked at 816 MiB. The maximum over the nine 180-frame samples was 14.56 ms on Low and 14.00 ms on High. These short samples do not establish a minimum frame rate.
+
+| Route | Low median ms | Low p95 ms | High median ms | High p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| R01 | 6.95 | 6.95 | 6.94 | 6.98 |
+| R01-Market | 6.95 | 6.95 | 6.94 | 6.98 |
+| R06 | 6.95 | 6.95 | 6.94 | 7.11 |
+| R10 | 6.94 | 7.06 | 6.94 | 7.10 |
+| R10-Market | 6.95 | 7.04 | 6.95 | 7.12 |
+| R13 | 6.95 | 7.07 | 6.95 | 7.12 |
+| R16 | 6.94 | 7.14 | 6.94 | 7.10 |
+| R18 | 6.95 | 7.14 | 6.95 | 7.10 |
+| R21 | 6.95 | 7.09 | 6.95 | 7.06 |
+
+**Packaging** — `20261217-133642-974` · The non-development player and an extraction of its ZIP both passed startup, test track and return. All 190 archived files matched the extraction by SHA-256, including the guide, credits and 20 licence and notice documents. ZIP size 58.09 MiB. SHA-256 `7BECCB4C0A82B8577116CFE6C11525F6340C439A1279951C8513FF19FCE3E60C`. The full driving tests used development players.
+
+**Storage and limitations** — D: had 81.47 GiB free before this phase and 80.3 GiB after verification. No tools or assets downloaded, no cost, no upload. The existing Unity GI cache folder on C: contained no files when checked. The earlier D3D11 landscape warning was absent from the final development and release build logs. In-game tests used D3D12. Keep P9 Afterglow as a rollback copy. Physical controller checks, handling feedback, audio and a disconnected playthrough remain open. The next proposed phase is P9.2 architecture and materials at Night Market.
+
+### P9 · Afterglow · 17 December 2026
+
+**Play** — Run `LocalOnly/Builds/MidnightAfterglow-20261217-045049-901/Project Midnight/Midnight.exe` or extract the matching ZIP to a writable folder. From Garage Quay select Free drive. Press Tab or LB to set a waypoint. Try H for the clock, S for the wheel and V for Terminal One. The [player guide](Tools/HowToPlay.txt) lists the test approaches. Leave the P8 extraction and its PlayerData intact when transferring a save.
+
+**Visual review** — On the development machine open `LocalOnly/QA/20261217-104210-764/Afterglow.html`. Eight approaches and ten comparison scenes use the local Unity screenshots. Keep `20261217-081238-388` beside that directory for the Phase 8 views. The gallery stays outside the game package and Git.
+
+| District | Landmark | Approach | Capture |
+| --- | --- | --- | --- |
+| Ridge Heights | Five-storey shrine | Ridge Gate to Shrine Bend | Shrine.png |
+| Night Market | Moon Market gate | Neon Cross to Night Market | MoonGate.png |
+| Glass Mile | Prism towers and elevated walkway | Neon Cross to Glass Mile | Prism.png |
+| South Docks | Ferry Pier clock | Garage Quay to Ferry Pier | TideClock.png |
+| Old Quarter | Vista cinema | Paper Mill to Tin Street | Cinema.png |
+| Akari Pass | Broadcast tower | Tea House to Akari Pass | Relay.png |
+| East Harbour | Ocean Park wheel | East Marina to Ocean Park | Wheel.png |
+| Airport | Terminal One and control tower | Cargo Gate to Terminal One | Terminal.png |
+
+**Scope** — The same 70.260 km street graph, 26 junctions, 22 events and PM3 saves remain in use. Scenery is decorative and static. The eight attractions have no interiors or interactions. Architectural details include arcades, striped awnings, original sign artwork, rooftop trim, stepped roofs, glass panels, hangars and the elevated road structure. The free drive arrival notice now sits above the map. The camera looks slightly higher in Free drive. Race camera and collision geometry are unchanged.
+
+**Implementation** — `CityLandscape` holds the landmark plots and shapes the ground around road and junction samples. `CityRelief` builds the terrain in chunks, adds walkways and bridge supports, and uses the installed Universal Render Pipeline for bloom and edge smoothing on High. Reduce flashes lowers the bloom intensity. `CityLandmarks`, `CityArcade` and `CityJunctions` build meshes in batches. `HarbourNight.shader` handles glass, window lighting, water, sky, road paint and wet surface highlights. All are stylised approximations. No light baking, new packages or third-party art.
+
+**Reproduce** — With Unity 6000.3.30f1 closed, run these commands from the project root. Substitute the development build path from Look on a new run.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Look
+.\Tools\Phase1.ps1 PresetChecks -Player 'LocalOnly\Builds\P1-20261217-044220-589\Midnight.exe'
+.\Tools\Phase1.ps1 Preview
+~~~
+
+**Test evidence** — Paths below are under `LocalOnly/QA`.
+
+- `20261217-103120-480` and `20261217-103556-087` · Initial clearance and camera review. The first approach captures showed a panel covering part of the skyline, a cropped wheel and wide, unmarked junctions. Moved the notice and wheel, adjusted free drive framing and added paint, kerbs and street furniture.
+- `20261217-104048-954` · The test XML passed but the log check rejected an HLSL compiler error. Renamed the reserved identifier used for the circular lane markings.
+- `20261217-104148-529` · All 44 Edit Mode tests and the log check passed. The minimum gap across 113,680 terrain probes was 1.40 m. Checks include landmark footprint clearance from all streets and the 26 junction discs.
+- `20261217-104210-764` · Development build `P1-20261217-044220-589` passed menu, map, virtual keyboard and controller, radio, 15 street camera checks and eight landmark approaches. For each approach the test settled the wheels, set a forward velocity of 30 m/s and checked contact and camera distance while coasting at 99.2–99.3 km/h. All 18 gallery selectors and the ten Phase 8 image switches were checked in script.
+- `20261217-104427-403` · PresetChecks drove all 22 Quick Race routes per preset with no test driver recovery or career payout. Each pass also checked 175,323 points on the drivable surfaces. Low used a 1280×720 window with 75% internal scale. High used 1920×1080 at full scale. Low ran for 180.19 s with a peak working set of 826 MiB. High ran for 180.43 s with a peak working set of 819 MiB. Frame times below cover 180 normal-speed frames on each sampled route, with accelerated driving between samples, 60 Hz physics, Sport pace and Direct3D 12 on the RTX 3050 Laptop GPU.
+
+| Event | Low median ms | Low p95 ms | High median ms | High p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| R01 | 6.94 | 7.15 | 6.95 | 6.95 |
+| R06 | 6.95 | 7.13 | 6.95 | 6.95 |
+| R10 | 6.95 | 7.10 | 6.95 | 10.40 |
+| R13 | 6.95 | 7.04 | 6.94 | 7.12 |
+| R16 | 6.95 | 7.03 | 6.94 | 7.09 |
+| R18 | 6.94 | 7.04 | 6.95 | 7.10 |
+| R21 | 6.94 | 7.01 | 6.94 | 7.11 |
+
+Peak working sets rose by 122 MiB on Low and 116 MiB on High compared with P8. High p95 on Over the Signs (R10) increased from 7.13 to 10.40 ms. Every sampled High frame was below 16.7 ms. These short test windows do not guarantee 60 fps throughout the game.
+
+**Package** — `20261217-105036-852` · Both the non-development build and the extracted player completed startup, test scene and return. The archive measures 58.08 MiB. All 190 entries matched their extracted copies by SHA-256. The guide, credits and 20 licence and notice documents are included. Archive SHA-256 `60FCE48BAFCE98886E934E14DD9552EBA3443D0A7B27B8F4A503EDA678276725`. The driving and image tests above ran in the development build.
+
+**Storage** — D: began at 83.14 GiB free and ended at 81.61 GiB. No downloads or paid services. Unity referenced an existing GI cache directory on C: which contained no files when checked. All source files, screenshots, evidence and packages stay on D:. Nothing was published.
+
+**Open** — Test with a physical controller, assess night readability, audio and race balance with a person, and verify a disconnected playthrough. Tall structures extend above the camera when driving close. P10 traffic and street activity is the proposed next step.
 
 ### P8 · Outer Roads · 17 December 2026
 

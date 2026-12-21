@@ -196,7 +196,7 @@ namespace Midnight
                 Fill(30,29,5,138,Mint);
                 Text(63,42,"P R O J E C T",19,Mint);
                 Text(58,58,"MIDNIGHT",64,Color.white,true);
-                Text(65,147,"H A R B O U R    /    N I G H T    0 7",15,Rose);
+                Text(65,147,"A F T E R G L O W    /    N I G H T    0 9",15,Rose);
                 string[] items={garage.Data.PaidFinishes>0?"Continue    /    Garage":"Start    /    Garage",
                     "Quick race","Settings","How to play","Handling lab","Credits","New career","Exit"};
                 for(int i=0;i<items.Length;i++)

@@ -125,7 +125,7 @@ namespace Midnight
             radioUntil=Time.unscaledTime+4;
             streets.Select(route,debug);
             human=new CityProgress(route);
-            previous=route.At(-5,-2.8f);
+            previous=route.At(-5,route.RacingLane(-5,-2.8f));
             Place(player,previous,route.Forward(-5));
             for(int i=0;i<bots.Length;i++)
             {
@@ -135,7 +135,7 @@ namespace Midnight
                 b.Car.Style(streets.Kit,Liveries[CrewIndex+i],false);
                 b.Progress=new CityProgress(route);
                 float d=i==0?-5:-15;
-                b.Previous=route.At(d,b.Lane);
+                b.Previous=route.At(d,route.RacingLane(d,b.Lane));
                 Place(b.Car,b.Previous,route.Forward(d));
                 b.LastAdvance=b.Furthest=0;
                 b.TargetLane=b.Lane;
@@ -150,7 +150,7 @@ namespace Midnight
             paid=wrongWay=reset=false;
             attemptId=Data.PaidFinishes+1;
             input=default;
-            streets.Mark(human.Target,route.Forward(human.Next));
+            streets.Mark(human.Target,route.Forward(human.Next),route.Line.HalfWidth(route.Local(human.Next)));
             if(Check) Debug.Log("CITY START "+route.Spec.id);
         }
 
@@ -272,7 +272,7 @@ namespace Midnight
             if(paid || !human.Done) return;
             int ms=Mathf.Max(1,Mathf.RoundToInt(human.Finish*1000));
             var before=Data;
-            var next=quick?before.Record(route.Spec.id,ms):before.Complete(book,selected,attemptId,place,ms);
+            var next=quick?before.Record(route.Spec.RecordKey,ms):before.Complete(book,selected,attemptId,place,ms);
             paid=(quick && next==before) || save.Commit(next);
             if(!paid || quick) return;
             earned=Data.Wallet-before.Wallet;
@@ -287,14 +287,15 @@ namespace Midnight
             float best=-1,lane=0;
             for(int x=-8;x<=8;x+=2)
             {
-                Vector3 p=route.At(m,x);
+                float offset=route.RacingLane(m,x);
+                Vector3 p=route.At(m,offset);
                 float gap=car==player?10000:(player.Centre-p).sqrMagnitude;
                 for(int i=0;i<Rivals;i++)
                 {
                     var b=bots[i];
                     if(b.Car!=car && !b.Progress.Done) gap=Mathf.Min(gap,(b.Car.Centre-p).sqrMagnitude);
                 }
-                if(gap>best) {best=gap;lane=x;}
+                if(gap>best) {best=gap;lane=offset;}
             }
             var spot=progress.Recover(lane);
             Place(car,spot,route.Forward(m));
@@ -360,7 +361,7 @@ namespace Midnight
                     if(firstLap==0 && human.Lap==2) firstLap=clock;
                 }
                 if(!Check && before!=human.Passed && human.Passed%8==0) sound.Signal(human.Done);
-                streets.Mark(human.Target,route.Forward(human.Next));
+                streets.Mark(human.Target,route.Forward(human.Next),route.Line.HalfWidth(route.Local(human.Next)));
                 wrongWay=Vector3.Dot(route.Forward(human.Distance),now-previous)<-3*dt;
             }
             previous=now;
@@ -380,7 +381,7 @@ namespace Midnight
             {
                 if(done!=Rivals) return;
                 Pay();
-                if(!paid || Data.PaidFinishes!=0 || Data.Wallet!=0 || Data.Best(route.Spec.id)<=0)
+                if(!paid || Data.PaidFinishes!=0 || Data.Wallet!=0 || Data.Best(route.Spec.RecordKey)<=0)
                 { Fail("practice profile"); return; }
                 attempts++;
                 Debug.Log($"QUAY FINISH run={attempts} seconds={clock:F2} recoveries=0 id={route.Spec.id} driver={human.Finish:F2} rivals={done} lapMetres={route.Length:F1} splits={human.Sector} lapOne={firstLap:F2} peakKmh={peakSpeed:F1}");
@@ -449,12 +450,40 @@ namespace Midnight
                 km+=road.Line.Length/1000;
                 for(int lane=-10;lane<=10;lane+=10)
                     for(float m=0;m<road.Line.Length;m+=2)
-                        if(!SurfaceAt(road.Line.Lane(m,lane))) return false;
+                    {
+                        float edge=Mathf.Min(10,MarketRoad.Width(road,m)-.55f);
+                        if(!SurfaceAt(road.Line.Lane(m,lane*.1f*edge))) return false;
+                    }
             }
             foreach(var r in routes)
                 for(int lane=-8;lane<=8;lane+=8)
                     for(float m=-15;m<r.Length;m+=5)
                         if(!SurfaceAt(r.At(m,lane))) return false;
+            int start=probes,turns=0;
+            foreach(char a in "AEFGK")
+                foreach(char b in "AEFGK")
+                {
+                    if(!CityRoads.Legal(a,'D',b)) continue;
+                    var spec=new EventSpec {id="M",title="Market",format="Sprint",path=a+"D"+b,laps=1,rivals=3};
+                    var turn=new Course(spec);
+                    turns++;
+                    float split=turn.Splits[0];
+                    for(float m=split-190;m<=split+110;m+=.5f)
+                        for(int lane=-8;lane<=8;lane+=4)
+                            if(!SurfaceAt(turn.At(m,lane))) return false;
+                }
+            foreach(var f in MarketRoad.Exits())
+            {
+                var side=Vector3.Cross(Vector3.up,f);
+                for(int j=-1;j<=1;j+=2)
+                    foreach(float m in new[]{80f,97.9f,98.1f,106f})
+                    {
+                        var pos=MarketRoad.Centre+f*m+Vector3.up*.64f;
+                        if(!Physics.Raycast(pos,side*j,out var hit,12) || Mathf.Abs(hit.distance-MarketRoad.HalfWidth)>.04f)
+                        { Fail($"market edge at {pos} side={j} width={hit.distance}");return false; }
+                    }
+            }
+            Debug.Log($"MARKET SURVEY PASS turns={turns} probes={probes-start} rails=40");
             Debug.Log($"CITY SURVEY PASS probes={probes} uniqueKm={km:F3}");
             return true;
         }
@@ -470,6 +499,14 @@ namespace Midnight
         {
             if(!player || paused) return;
             ShadowStep();
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if(study)
+            {
+                transform.position=studyEye;
+                transform.LookAt(studyTarget);
+                return;
+            }
+#endif
             var t=player.transform;
             if(InBay)
             {
@@ -486,7 +523,7 @@ namespace Midnight
                 Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
                 arm=arm.normalized*Mathf.Max(.2f,hit.distance-.15f);
             transform.position=focus+arm;
-            transform.LookAt(focus+forward*4.2f-Vector3.up*.45f);
+            transform.LookAt(focus+forward*4.2f+Vector3.up*(stage==Stage.Roam?.19f:-.45f));
         }
 
         void OnDestroy()

@@ -9,11 +9,14 @@ namespace Midnight
     {
         public readonly Vector3[] Points;
         readonly float[] lengths;
+        readonly float[] widths;
         public Bounds Extent { get; }
         public float Length => lengths[lengths.Length-1];
 
-        public RoadLine(List<Vector3> points)
+        public RoadLine(List<Vector3> points,List<float> halfWidths=null)
         {
+            if(halfWidths!=null && halfWidths.Count!=points.Count) throw new ArgumentException("Missing road widths");
+            widths=halfWidths?.ToArray();
             if(points.Count<2) throw new ArgumentException("Road needs two endpoints");
             Points=points.ToArray();
             var bounds=new Bounds(Points[0],Vector3.zero);
@@ -28,10 +31,8 @@ namespace Midnight
             }
         }
 
-        public Vector3 At(float m)
+        int Segment(float m,out float t)
         {
-            if(m<=0) return Points[0];
-            if(m>=Length) return Points[Points.Length-1];
             int a=0,b=Points.Length-1;
             while(b-a>1)
             {
@@ -39,7 +40,21 @@ namespace Midnight
                 if(lengths[mid]<m) a=mid;
                 else b=mid;
             }
-            return Vector3.Lerp(Points[a],Points[b],(m-lengths[a])/(lengths[b]-lengths[a]));
+            t=Mathf.Clamp01((m-lengths[a])/(lengths[b]-lengths[a]));
+            return a;
+        }
+
+        public Vector3 At(float m)
+        {
+            int a=Segment(m,out float t);
+            return Vector3.Lerp(Points[a],Points[a+1],t);
+        }
+
+        public float HalfWidth(float m)
+        {
+            if(widths==null) return CityRoads.HalfWidth;
+            int a=Segment(m,out float t);
+            return Mathf.Lerp(widths[a],widths[a+1],t);
         }
 
         public Vector3 Forward(float m,float radius=2) => (At(m+radius)-At(m-radius)).normalized;

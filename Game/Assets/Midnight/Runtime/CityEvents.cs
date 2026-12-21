@@ -10,6 +10,11 @@ namespace Midnight
         public string id,title,path,format;
         public int laps,rivals;
         public float gold;
+        // Preserve records for the old curves in PM3. Only a through turn at D
+        // changes the racing line. Starting or finishing on a straight does not.
+        public string RecordKey=>path!=null && path.Length>2 &&
+            (path.IndexOf(MarketRoad.Node,1,path.Length-2)>=0 || (format=="Circuit" && path[0]==MarketRoad.Node))
+            ? id+"-M1" : id;
     }
 
     [Serializable]
@@ -66,8 +71,9 @@ namespace Midnight
                 (Trial ? spec.rivals!=0 || spec.gold<=0 : spec.rivals==0))
                 throw new ArgumentException("Invalid event "+spec.id);
             var points=new List<Vector3>();
+            var widths=new List<float>();
             float length=0;
-            void Append(Vector3 p)
+            void Append(Vector3 p,float width)
             {
                 if(points.Count>0)
                 {
@@ -76,39 +82,52 @@ namespace Midnight
                     length+=d;
                 }
                 points.Add(p);
+                widths.Add(width);
             }
             void Road(Street e,char from,float start,float end)
             {
                 int n=Mathf.CeilToInt((end-start)/3);
-                for(int i=0;i<=n;i++) Append(e.From(from,Mathf.Lerp(start,end,(float)i/n)));
+                for(int i=0;i<=n;i++)
+                {
+                    float m=Mathf.Lerp(start,end,(float)i/n);
+                    Append(e.From(from,m),MarketRoad.Width(e,from==e.Id[0]?m:e.Line.Length-m));
+                }
             }
+            float entry=Start;
             for(int j=0;j<path.Length-1;j++)
             {
                 char a=path[j],b=path[j+1];
                 var e=CityRoads.Between(a,b);
                 bool last=j==path.Length-2;
-                Road(e,a,j==0?Start:CityRoads.Trim,e.Line.Length-(last&&!Circuit?36:CityRoads.Trim));
-                if(last && !Circuit) break;
+                if(last && !Circuit)
+                {
+                    Road(e,a,entry,e.Line.Length-36);
+                    break;
+                }
                 char next=last?path[1]:path[j+2];
                 if(!CityRoads.Legal(a,b,next)) throw new ArgumentException($"{spec.id} illegal turn {a}{b}{next}");
                 Vector3 centre=CityRoads.Node(b);
-                Vector3 incoming=(centre-points[points.Count-1]).normalized;
+                Vector3 incoming=(centre-e.From(b,CityRoads.Trim)).normalized;
                 Vector3 outgoing=(CityRoads.Between(b,next).From(b,CityRoads.Trim)-centre).normalized;
                 float angle=Vector3.SignedAngle(incoming,outgoing,Vector3.up);
+                float trim=MarketRoad.Trim(b,angle);
+                Road(e,a,entry,e.Line.Length-trim);
+                entry=trim;
+                float width=b==MarketRoad.Node?MarketRoad.HalfWidth:CityRoads.HalfWidth;
                 if(Mathf.Abs(angle)>1)
                 {
                     Turns.Add(length);
                     bearings.Add(angle);
-                    float radius=CityRoads.Trim/Mathf.Tan(Mathf.Abs(angle)*Mathf.Deg2Rad/2);
+                    float radius=trim/Mathf.Tan(Mathf.Abs(angle)*Mathf.Deg2Rad/2);
                     Vector3 pivot=points[points.Count-1]+Vector3.Cross(Vector3.up,incoming)*(Mathf.Sign(angle)*radius);
                     var arm=points[points.Count-1]-pivot;
-                    for(int k=1;k<=64;k++) Append(pivot+Quaternion.AngleAxis(angle*k/64,Vector3.up)*arm);
+                    for(int k=1;k<=64;k++) Append(pivot+Quaternion.AngleAxis(angle*k/64,Vector3.up)*arm,width);
                 }
-                else Append(centre+outgoing*CityRoads.Trim);
+                else Append(centre+outgoing*trim,width);
                 Splits.Add(length);
             }
-            if(Circuit) Road(CityRoads.Between(path[0],path[1]),path[0],CityRoads.Trim,Start);
-            Line=new RoadLine(points);
+            if(Circuit) Road(CityRoads.Between(path[0],path[1]),path[0],entry,Start);
+            Line=new RoadLine(points,widths);
             float low=points[0].y,high=low;
             foreach(var point in points) { low=Mathf.Min(low,point.y);high=Mathf.Max(high,point.y); }
             Altitude=high-low;
@@ -140,6 +159,12 @@ namespace Midnight
             return result;
         }
         public Vector3 Forward(float metres)=>Line.Forward(Local(metres));
+        public float RacingLane(float metres,float lane)
+        {
+            float width=Line.HalfWidth(Local(metres));
+            float scale=Mathf.InverseLerp(MarketRoad.HalfWidth,CityRoads.HalfWidth,width);
+            return lane*Mathf.Lerp(.75f,1,scale);
+        }
         public string Medal(float time)=>!Trial?"":time<=Spec.gold?"GOLD":time<=Spec.gold*1.10f?"SILVER":
             time<=Spec.gold*1.25f?"BRONZE":"FINISH";
         public string Cue(float distance)
@@ -158,7 +183,7 @@ namespace Midnight
         public DriverCommand Drive(Vector3 position,Vector3 forward,float distance,float velocity,float lane,float top,float pace)
         {
             float look=Mathf.Clamp(8+velocity*.48f,9,32);
-            Vector3 to=At(distance+look,lane)-position;
+            Vector3 to=At(distance+look,RacingLane(distance+look,lane))-position;
             to.y=0;
             float across=Vector3.Dot(Vector3.Cross(Vector3.up,forward).normalized,to);
             float curve=2*across/Mathf.Max(4,to.sqrMagnitude);
@@ -196,7 +221,8 @@ namespace Midnight
             {
                 float t=-a/(b-a);
                 var offset=Vector3.Lerp(last,current,t)-goal;
-                if(Mathf.Abs(offset.y)>3 || Mathf.Abs(Vector3.Dot(offset,Vector3.Cross(Vector3.up,f).normalized))>13.7f)
+                if(Mathf.Abs(offset.y)>3 || Mathf.Abs(Vector3.Dot(offset,Vector3.Cross(Vector3.up,f).normalized))>
+                    Route.Line.HalfWidth(Route.Local(Next))-.3f)
                 { Missed=true;return; }
                 Passed++;
                 if(Passed==Route.Gates*Route.Spec.laps)

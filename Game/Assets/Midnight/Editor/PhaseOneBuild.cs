@@ -41,6 +41,13 @@ namespace Midnight.Editor
             if (!AssetDatabase.IsValidFolder(Content)) AssetDatabase.CreateFolder(Root, "Content");
             if (!AssetDatabase.IsValidFolder(Scenes)) AssetDatabase.CreateFolder(Root, "Scenes");
             var renderer = GetOrCreate("Forward.asset", () => ScriptableObject.CreateInstance<UniversalRendererData>());
+            if (!renderer.postProcessData)
+            {
+                const string path = "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset";
+                renderer.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(path);
+                if (!renderer.postProcessData) throw new InvalidDataException("Missing URP post-processing data");
+                EditorUtility.SetDirty(renderer);
+            }
             var pipeline = GetOrCreate("MidnightURP.asset", () => UniversalRenderPipelineAsset.Create(renderer));
             GraphicsSettings.defaultRenderPipeline = pipeline;
             QualitySettings.renderPipeline = pipeline;

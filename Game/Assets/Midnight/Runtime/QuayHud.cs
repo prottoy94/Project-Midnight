@@ -94,11 +94,14 @@ namespace Midnight
                 GUI.matrix=before;
                 GUIUtility.ScaleAroundPivot(Vector2.one*scale,new Vector2(x,y));
             }
-            Anchor(26,26);
-            Box(26,26,302,86,Ink);Box(26,26,4,86,Rose);
-            Text(44,36,free?"FREE DRIVE":Title,18,Color.white);
-            Text(44,71,free?$"{CityRoads.Name(destination)}    /    {trip.Metres/1000:F2} km":
-                route.Trial?$"GOLD   {TimeLabel((int)(route.Spec.gold*1000))}":quick?"QUICK RACE":"CAREER    /    "+Catalog.crews[selected/4],16,Teal);
+            if(!free || !trip.Arrived)
+            {
+                Anchor(26,26);
+                Box(26,26,302,86,Ink);Box(26,26,4,86,Rose);
+                Text(44,36,free?"FREE DRIVE":Title,18,Color.white);
+                Text(44,71,free?$"{CityRoads.Name(destination)}    /    {trip.Metres/1000:F2} km":
+                    route.Trial?$"GOLD   {TimeLabel((int)(route.Spec.gold*1000))}":quick?"QUICK RACE":"CAREER    /    "+Catalog.crews[selected/4],16,Teal);
+            }
             Anchor(1254,26);
             if(!free)
             {
@@ -216,7 +219,7 @@ namespace Midnight
             Box(633,47,570,33,Ink);
             Text(645,51,$"START   {s.path[0]}     /     {s.format.ToUpperInvariant()}     /     {chosen.Total/1000:F2} KM     /     {chosen.Altitude:F0} M ELEVATION RANGE",16,Color.white);
             Text(637,483,string.Join("  >  ",s.path.ToCharArray()),19,Teal);
-            Text(1000,487,"PB   "+TimeLabel(Data.Best(s.id)),18,Color.white);
+            Text(1000,487,"PB   "+TimeLabel(Data.Best(s.RecordKey)),18,Color.white);
             Text(637,530,chosen.Trial?$"GOLD   {TimeLabel((int)(s.gold*1000))}     /     SILVER   {TimeLabel((int)(s.gold*1100))}     /     BRONZE   {TimeLabel((int)(s.gold*1250))}":
                 $"RIVALS    {s.rivals}       /       PACE    {Difficulty[difficulty].ToUpperInvariant()}",16,Color.white);
             int reward=Data.Qualified(selected)?0:crew?Catalog.crewBonus:Catalog.firstClear;
@@ -236,6 +239,9 @@ namespace Midnight
         void OnGUI()
         {
             if(Check || !player) return;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if(study) return;
+#endif
             if(label==null) label=new GUIStyle(GUI.skin.label){clipping=TextClipping.Clip};
             var old=GUI.matrix;
             float s=Mathf.Min(Screen.width/1280f,Screen.height/720f);
@@ -275,7 +281,7 @@ namespace Midnight
                     string payout=$"+{earned:N0} CR     /     {Data.Wallet:N0} CR";
                     Text(369,390,paid?(quick?"QUICK RACE":payout):save.Notice,paid?22:16,paid?Teal:Rose);
                     string extra=bonus>0?$"     /     Includes {bonus} CR first clear":"";
-                    Text(369,430,paid?"PB    "+TimeLabel(Data.Best(route.Spec.id))+extra:"Retry saving before leaving this screen",18,Color.white);
+                    Text(369,430,paid?"PB    "+TimeLabel(Data.Best(route.Spec.RecordKey))+extra:"Retry saving before leaving this screen",18,Color.white);
                     if(paid && !quick)
                     {
                         string story=finale?"The ferry horn sounds. Three crews. One city champion.":
@@ -308,9 +314,17 @@ namespace Midnight
                 }
                 else
                 {
-                    Box(386,30,508,54,Ink);
-                    CueShape(directions,405,67);
-                    Text(436,43,directions,19,Teal);
+                    if(trip.Arrived)
+                    {
+                        Box(26,314,313,48,Ink);
+                        Text(40,324,directions,17,Teal);
+                    }
+                    else
+                    {
+                        Box(386,30,508,54,Ink);
+                        CueShape(directions,405,67);
+                        Text(436,43,directions,19,Teal);
+                    }
                 }
                 if(stage==Stage.Result || (stage==Stage.Live && clock>8 && !paused && !debug)) return;
                 if(stage==Stage.Grid)

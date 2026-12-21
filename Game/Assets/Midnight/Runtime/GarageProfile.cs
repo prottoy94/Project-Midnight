@@ -88,7 +88,7 @@ namespace Midnight
             if(rank==1) next.won|=1<<index;
             if(index==0) next.CircuitMs=CircuitMs==0?ms:Math.Min(ms,CircuitMs);
             if(index==1) next.SprintMs=SprintMs==0?ms:Math.Min(ms,SprintMs);
-            return next.Record(spec.id,ms);
+            return next.Record(spec.RecordKey,ms);
         }
 
         public GarageProfile SelectCar(int car)

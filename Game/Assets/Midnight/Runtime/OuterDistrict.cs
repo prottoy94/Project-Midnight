@@ -10,6 +10,7 @@ namespace Midnight
         {
             foreach(char start in e.Id)
             {
+                if(start==MarketRoad.Node) continue;
                 var centre=e.From(start,115);
                 var f=(e.From(start,116)-centre).normalized;
                 var side=Vector3.Cross(Up,f);
@@ -89,7 +90,7 @@ namespace Midnight
                     var outwards=side*j;
                     var anchor=p+outwards*36;
                     int idx=(k*37+e.Id[0]+e.Id[1]+j*19)%83;
-                    if(!SafeVerge(e,anchor,52)) continue;
+                    if(!SafeVerge(e,anchor,52) || CityLandscape.Reserved(anchor,44)) continue;
                     if(zone==7)
                     {
                         // A cut slope on the uphill side, a low parapet looking out.
@@ -99,8 +100,7 @@ namespace Midnight
                         for(int tree=-1;tree<=1;tree++)
                         {
                             var root=anchor+Up*h+f*tree*10;
-                            Solid("1C4544",root+Up*3,f,7,7,7);
-                            Solid("183446",root+Up*8,f,4,4,4);
+                            Cedar(root,f,6+(idx+tree+2)%4);
                         }
                         if(k%9==4) Sign("AKARI",anchor-outwards*16+Up*5,-outwards,.41f,Honey);
                     }
@@ -118,6 +118,7 @@ namespace Midnight
                             Solid("9A6354",door+Up*1.83f,f,.75f,3.6f,5.4f,7);
                             Solid(a%2==0?Coral:Honey,door+Up*3.4f-outwards*2,f,.84f,1.1f,.84f,6);
                         }
+                        Arcade(front,f,outwards,idx,true);
                         if(k%2==0) Sign(idx%3==0?"NOODLES":idx%3==1?"RECORDS":"MOTOR",front+Up*6-outwards*1.1f,-outwards,.36f,lamp);
                     }
                     else if(zone==8)
@@ -125,7 +126,7 @@ namespace Midnight
                         if(j<0 || k%5>2) continue;
                         float h=46+idx;
                         var block=anchor+outwards*19;
-                        Solid("1B3258",block+Up*((h-baseDepth)*.5f),f,26,h+baseDepth,30,1);
+                        Solid("1B3258",block+Up*((h-baseDepth)*.5f),f,26,h+baseDepth,30,19);
                         Solid(lamp,block+Up*h,f,27,1,31,6);
                         Solid("1D294B",block+Up*(h+5),f,16,10,19);
                         Solid(Pink,block+Up*(h+13),f,.85f,6,.85f,6);
@@ -146,7 +147,21 @@ namespace Midnight
                         else
                         {
                             Solid("303A59",anchor+Up*((10-baseDepth)*.5f),f,30,10+baseDepth,33);
-                            Solid("4D6182",anchor-outwards*15+Up*4,f,.85f,8,29,7);
+                            Solid("4D6182",anchor-outwards*15+Up*4,f,.85f,8,29,16);
+                            for(int rib=-2;rib<3;rib++)
+                            {
+                                var apex=anchor+Up*15+f*rib*8;
+                                var left=anchor-outwards*16+Up*10+f*rib*8;
+                                var right=left+outwards*32;
+                                Beam(left,apex,.56f,Steel);
+                                Beam(right,apex,.56f,Steel);
+                                if(rib<2)
+                                {
+                                    Paint("394767").Quad(left,apex,apex+8*f,left+8*f,true);
+                                    Paint("293751").Quad(apex,right,right+8*f,apex+8*f,true);
+                                }
+                            }
+                            if(k%4==2) Sign("AIR CARGO",anchor-outwards*15.6f+Up*6,-outwards,.49f,Honey);
                             Solid(Mint,anchor-outwards*15+Up*9,f,2,.36f,31,6);
                         }
                     }
