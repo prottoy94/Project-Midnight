@@ -15,7 +15,7 @@ namespace Midnight
         public static bool Active(Street road,float m)=>road.Id.Contains(Node) && Distance(road,m)<TaperEnd(road);
         public static float Width(Street road,float m)
         {
-            if(!Active(road,m)) return CityRoads.HalfWidth;
+            if(!Active(road,m)) return road.Line.HalfWidth(m);
             float gap=TaperEnd(road)-Distance(road,m);
             return Mathf.SmoothStep(CityRoads.HalfWidth,HalfWidth,gap/120);
         }

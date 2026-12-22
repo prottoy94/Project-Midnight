@@ -205,7 +205,7 @@ namespace Midnight
                 Text(m.x-7,m.y-14,">",17,Teal);
                 GUI.matrix=old;
             }
-            for(char node='A';node<=CityRoads.Last;node++)
+            foreach(char node in CityRoads.Ids)
             {
                 var m=Plot(CityRoads.Node(node));
                 if(m.x<647 || m.x>1200 || m.y<99 || m.y>467) continue;
@@ -226,7 +226,7 @@ namespace Midnight
             string goal=locked!=""?locked:reward==0?"Replay":(crew?"Win":chosen.Trial?"Bronze or better":"Podium")+$"   +{reward} CR";
             Text(637,562,quick?"Follow the arrows from "+CityRoads.Name(s.path[0])+"     /     PB only":
                 $"{s.format}    /    {goal}    /    Finish {book.prizes[3]} to {book.prizes[0]} CR",15,locked==""?Muted:Rose);
-            if(quick) Text(40,614,$"Event {visible.IndexOf(selected)+1} of {visible.Count}    /    Filter by Outer roads for R13 to R22.",15,Teal);
+            if(quick) Text(40,614,$"Event {visible.IndexOf(selected)+1} of {visible.Count}    /    Filter by Outer roads for R13 to R27.",15,Teal);
             else Text(40,614,"Earn two marks per chapter on different routes, then win the crew race.",15,Teal);
             if(Button(638,635,280,49,"Filter    /    "+Filters[filter],false)) { Filter(1);return; }
             Text(40,647,gamepad?"D-PAD   Event and pace       Y   Garage":"Up / Down   Event        Left / Right   Pace        G   Garage",17,Muted);

@@ -14,7 +14,10 @@ namespace Midnight
             Shader.SetGlobalFloat("_MidnightDetail",high?1:0);
         }
         void Solid(string tint,Vector3 pos,Vector3 f,float w,float h,float d,int kind=0)
-            =>Paint(tint,kind).Box(pos,f,new Vector3(w,h,d));
+        {
+            Paint(tint,kind).Box(pos,f,new Vector3(w,h,d));
+            if(kind==1 || kind==19) TowerLights(pos,f,w,h,d,kind==19);
+        }
 
         // Five columns per letter. Merge consecutive lit cells into strips.
         static readonly string[] Letters={
@@ -30,6 +33,8 @@ namespace Midnight
             Solid("090E23",at,n,width,10*cell,.22f);
             Solid(neon,at+Up*4.72f*cell+n*.135f,n,width,.32f*cell,.05f,6);
             Solid(neon,at-Up*4.72f*cell+n*.135f,n,width,.32f*cell,.05f,6);
+            float area=width*10*cell;
+            Lamps.Glow(at+n*1.3f,neon,Mathf.Clamp(area*.42f,.5f,22),Mathf.Clamp(5+Mathf.Sqrt(area)*3,6,30));
             var s=Paint(neon,6);
             var start=at+n*.14f+Up*3.48f*cell-r*(label.Length*3-.5f)*cell;
             for(int i=0;i<label.Length;i++)
@@ -68,9 +73,8 @@ namespace Midnight
         {
             var l=e.Line;
             int zone=NightDistrict.Zone(e.Id);
-            bool hill=zone==0,glass=zone==2,port=zone==3;
-            string[] signs=hill?new[]{"RIDGE","INN","SUMMIT"}:
-                glass?new[]{"LUMEN","METRO","APEX"}:new[]{"FERRY","PIER","DOCK"};
+            bool hill=zone==0,port=zone==3;
+            string[] signs=hill?new[]{"RIDGE","INN","SUMMIT"}:new[]{"FERRY","PIER","DOCK"};
             for(int k=0;148+39*k<l.Length-130;k++)
             {
                 float d=148+39*k;
@@ -89,11 +93,11 @@ namespace Midnight
                     }
                     if(!clear || CityLandscape.Reserved(p,26)) continue;
                     int index=k+(side>0?1:0);
-                    float h=hill?9+index%4*2:glass?65+(k*53+43*side+71)%123:16+index%3*8;
-                    string accent=hill?Honey:glass?(index%2==0?Blue:Mint):index%2==0?Honey:Blue;
+                    float h=hill?9+index%4*2:16+index%3*8;
+                    string accent=hill || index%2==0?Honey:Blue;
                     if(hill && index%3!=0)
                     {
-                        Solid("16263A",p-Up*((p.y+21)*.5f),f,27,p.y+31,40);
+                        Solid("16263A",p-Up*((p.y+21)*.5f),f,27,p.y+31,40,16);
                         for(int j=-1;j<=1;j++)
                         {
                             var foot=p+f*j*10-outwards*8;
@@ -103,16 +107,12 @@ namespace Midnight
                         continue;
                     }
                     float foundation=p.y+28;
-                    Solid(index%2==0?"152441":"212845",p+Up*((h-foundation)*.5f),f,26,h+foundation,34,glass?19:1);
-                    Solid(accent,p+Up*h,f,26.25f,.4f,34.3f,6);
+                    Solid(index%2==0?"152441":"212845",p+Up*((h-foundation)*.5f),f,26,h+foundation,34,1);
+                    // Most roofs end in a dark parapet. A few keep a lit edge.
+                    bool crown=index%5==0;
+                    Solid(crown?accent:Steel,p+Up*h,f,26.25f,.4f,34.3f,crown?Lit:0);
                     Solid(Wall,p+Up*(h+2),f,15,4,20);
                     var front=p-outwards*13.2f;
-                    if(glass)
-                    {
-                        for(int j=-1;j<=1;j++)
-                            Solid(j==0?accent:Steel,front+Up*h*.5f+f*j*14,f,.5f,h,.55f,j==0?6:0);
-                        Solid(Blue,p+Up*(h+9),f,.6f,17,.6f,6);
-                    }
                     if(hill)
                     {
                         for(int j=0;j<3;j++)
@@ -122,6 +122,8 @@ namespace Midnight
                         }
                     }
                     Solid(Wall,front+Up*2,f,2,5.4f,34);
+                    for(int j=-1;j<=1;j+=2)
+                        Lamps.Glow(front+f*j*8+Up*3-outwards*3,index%3==0?"FFE2BC":"FFBF85",14,21);
                     for(int j=-2;j<=2;j++)
                     {
                         var door=front+f*j*6.2f-outwards*1.13f;
@@ -129,14 +131,7 @@ namespace Midnight
                         Solid(accent,door+Up*4.38f,f,3.8f,.36f,5.95f);
                     }
                     Sign(signs[index%signs.Length],front+Up*6.7f-outwards*.74f,-outwards,.32f,accent);
-                    if(glass && index%3==0)
-                    {
-                        var high=front+Up*14-outwards*1.5f;
-                        for(int level=0;level<4;level++)
-                            Solid(Blue,high+Up*level*5,f,3.6f,.21f,26,6);
-                        StreetBlade(front+Up*11-outwards*3,f,outwards,3,Mint);
-                    }
-                    else if(hill && index%2==0)
+                    if(hill && index%2==0)
                         StreetBlade(front+Up*10-outwards*3,f,outwards,2,Honey);
                     else if(port)
                     {
@@ -164,7 +159,7 @@ namespace Midnight
 
         void Extras(Street e,Transform parent)
         {
-            if(e.Level==Deck.Bypass) return;
+            if(e.Level==Deck.Bypass || NightDistrict.Zone(e.Id)==NightDistrict.Hills) return;
             var l=e.Line;
             var props=new GameObject("Street furniture");
             props.transform.SetParent(parent,false);
@@ -177,7 +172,7 @@ namespace Midnight
                 {
                     var p=l.Lane(d,j*13.77f);
                     Solid(Steel,p+Up*.54f,f,.28f,1.08f,.63f);
-                    Solid("C4D7EB",p+Up*.89f,f,.32f,.22f,.36f,6);
+                    Solid("C4D7EB",p+Up*.89f,f,.32f,.22f,.36f,Reflector);
                     Stripe(Paint("101930"),l,d,d+1.4f,j*12.2f,.85f,.031f);
                     for(int n=0;n<6;n++)
                         Stripe(Paint(Steel),l,d+.23f*n,d+.23f*n+.07f,j*12.2f,.8f,.038f);
@@ -210,7 +205,7 @@ namespace Midnight
             var north=Vector3.forward;
             // A continuous lower city below the deepest tunnel. Keep new structures
             // outside every road in plan view, even across different elevations.
-            Solid("101C33",new Vector3(2260,-27,480),north,12500,2,11200);
+            Solid("101C33",new Vector3(1590,-27,480),north,13900,2,11200);
             for(int block=0;block<4;block++)
             {
                 var centre=new Vector3(block%2==0?1770:2700,0,block<2?870:0);
@@ -256,7 +251,8 @@ namespace Midnight
                 if(p.z<-540 || !ClearForBlock(p)) continue;
                 float h=92+((i*59)%217);
                 Solid(i%2==0?"192842":"222747",p+Up*(h*.5f-20),north,48,h+40,51,1);
-                if(i%3==0) Solid(i%2==0?Pink:Blue,p+Up*h,north,48.5f,1.8f,51.5f,6);
+                if(i%12==0) Solid(i%8==0?Pink:Blue,p+Up*h,north,48.5f,1.8f,51.5f,6);
+                else if(i%3==0) Solid("FF2B24",p+Up*(h+3),north,1.6f,1.6f,1.6f,Lit);
             }
             Flush(port,world);
         }
@@ -264,6 +260,7 @@ namespace Midnight
 
     public static class NightDistrict
     {
+        public const int Chinatown=10,Hills=11;
         public static int Zone(string link)
         {
             switch(link)
@@ -278,10 +275,12 @@ namespace Midnight
                 case "JN": case "NO": case "OP": case "PQ": case "NA": case "BZ": case "ZO": case "ZP": case "PC": return 7;
                 case "CQ": case "QR": case "RS": case "ST": case "TU": case "UQ": case "RT": case "RF": case "IS": return 8;
                 case "LX": case "XW": case "WV": case "SV": case "XY": case "YV": case "YW": return 9;
+                case "M1": case "12": case "13": case "14": case "23": case "34": case "4L": return Chinatown;
+                case "25": case "5N": return Hills;
                 default: throw new System.ArgumentException("Unknown road "+link);
             }
         }
         public static readonly string[] Names={"RIDGE HEIGHTS","NIGHT MARKET","GLASS MILE","SOUTH DOCKS","SKYWAY","FERRY TUNNEL",
-            "OLD QUARTER","AKARI PASS","EAST HARBOUR","AIRPORT"};
+            "OLD QUARTER","AKARI PASS","EAST HARBOUR","AIRPORT","CHINATOWN","LANTERN HILLS"};
     }
 }

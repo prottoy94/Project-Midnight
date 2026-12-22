@@ -45,6 +45,7 @@ namespace Midnight
             hero.Create(streets.Kit);
             var data=garage.Data;
             hero.Configure(streets.Kit,data.Active,data.Build(data.Active));
+            hero.Crewed=false;
             hero.Place(point+Vector3.up*.55f,Quaternion.LookRotation(-forward));
             hero.Apply(default,true);
             radio=new QuaySound(camera.gameObject);
@@ -196,7 +197,7 @@ namespace Midnight
                 Fill(30,29,5,138,Mint);
                 Text(63,42,"P R O J E C T",19,Mint);
                 Text(58,58,"MIDNIGHT",64,Color.white,true);
-                Text(65,147,"A F T E R G L O W    /    N I G H T    0 9",15,Rose);
+                Text(65,147,"D R A G O N   G A T E    /    N I G H T    1 4",15,Rose);
                 string[] items={garage.Data.PaidFinishes>0?"Continue    /    Garage":"Start    /    Garage",
                     "Quick race","Settings","How to play","Handling lab","Credits","New career","Exit"};
                 for(int i=0;i<items.Length;i++)
@@ -238,7 +239,7 @@ namespace Midnight
                 }
                 else
                 {
-                    string[] help={"High uses full resolution and roadside detail.","Change the driving display size.",
+                    string[] help={"High adds road reflections and roadside detail.","Change the driving display size.",
                         "Follow the car or keep north at the top.","Use a fixed chase distance and slower turns.",
                         "Steady the water and soften lighting changes.","Add an arrow beside written directions.",
                         "Gently correct steering on marked routes.","Ease speed before corners during races.",

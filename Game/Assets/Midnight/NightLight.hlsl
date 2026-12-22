@@ -1,0 +1,241 @@
+#ifndef MIDNIGHT_NIGHT_LIGHT
+#define MIDNIGHT_NIGHT_LIGHT
+
+// One light model for every surface. CityLamps.cs records each street lamp,
+// shop front and large sign, then sorts them into a map of 20 m squares. A
+// pixel only reads the lamps listed for its own square, so the whole city is
+// lit without any per-frame work on the CPU.
+float4 _MidnightFootprint;  // player centre, half length
+float4 _MidnightDirection;  // player heading, half track
+float4 _MidnightLight;      // underglow
+float4 _PaceA,_PaceB,_PaceC; // rival centre, yaw
+float _MidnightDetail;      // 1 on High
+float _MidnightStill;       // 1 with reduced flashes
+float _MidnightWet;         // 0 dry, 1 soaked
+float4 _LampMap;            // origin x and z, squares per metre, lamps are present
+float4 _LampSize;           // columns, rows
+TEXTURE2D_FLOAT(_LampCells);
+TEXTURE2D_FLOAT(_LampList);
+#if defined(_SCREEN_SPACE_OCCLUSION)
+TEXTURE2D_X(_ScreenSpaceOcclusionTexture);
+#endif
+
+// Fine stone texture. Fades out before it becomes smaller than a pixel.
+float gravel(float2 p,float dist)
+{
+    float coarse=1-smoothstep(10,42,dist), close=1-smoothstep(3,13,dist);
+    return .5+(noise(p*31)-.5)*.62*coarse+(noise(p.yx*83+7)-.5)*.62*close;
+}
+float luma(float3 c) { return dot(c,float3(.2126,.7152,.0722)); }
+
+// The palette leans towards navy. Real concrete, steel and stone are close to grey.
+float3 natural(float3 c,float keep) { return lerp(luma(c).xxx,c,keep); }
+// Only the blue shades lose colour. Painted awnings and timber keep theirs.
+float3 weathered(float3 c)
+{
+    float blue=saturate((c.b-max(c.r,c.g))/max(c.b,.001)*2.6);
+    return natural(c,lerp(.82,.22,blue));
+}
+
+// City glow sits near the horizon and fades into a dark, neutral night.
+float3 skyGlow(float3 view)
+{
+    return lerp(float3(.066,.053,.049),float3(.040,.048,.064),saturate(view.z*.5+.5));
+}
+// Flat glass passes stars=0. One star would cover many of its pixels and flicker.
+float3 sky(float3 view,float stars=1)
+{
+    float up=view.y;
+    float3 glow=skyGlow(view);
+    float3 c=lerp(float3(.0042,.0060,.0115),glow,exp(-max(up,0)*4.6));
+    float2 plane=view.xz/(.17+abs(up));
+    float bank=noise(plane*.9)+.5*noise(plane*2.3)+.25*noise(plane*5.9);
+    float cover=smoothstep(.70,1.28,bank)*smoothstep(.015,.17,up);
+    c=lerp(c,glow*.62+float3(.0045,.0055,.008),cover*.78);
+    float star=hash(floor(plane*230));
+    c+=step(.9988,star)*(.05+.16*frac(star*7919))*saturate(up*3-.25)*(1-cover)*stars;
+    float moon=distance(view,normalize(float3(.34,.29,1)));
+    float seas=.72+.28*noise(view.xy*190);
+    c+=float3(1.5,1.44,1.3)*seas*(1-smoothstep(.0125,.0137,moon))*(1-.6*cover);
+    c+=float3(.050,.056,.066)*exp(-19*moon)*(1-.4*cover);
+    // Mountain silhouettes, continuous in world direction.
+    float2 dir=view.xz/max(.01,length(view.xz));
+    float ridge=.035+noise(dir*7)*.091+noise(dir*28)*.025+.023*dir.y;
+    c=lerp(c,glow*.42+float3(.001,.002,.005),1-smoothstep(ridge-.0025,ridge,up));
+    float hill=.016+noise(dir*14)*.057+noise(dir*48)*.013;
+    return lerp(c,glow*.20+float3(.001,.0015,.003),1-smoothstep(hill-.002,hill,up));
+}
+float3 haze(float3 view)
+{
+    return lerp(skyGlow(view)*.62,float3(.008,.009,.012),saturate(-view.y*3));
+}
+
+float3 ambient(float3 n)
+{
+    // Street light bounced from the ground, then the dim sky above.
+    return lerp(float3(.108,.093,.082),float3(.088,.099,.126),n.y*.5+.5);
+}
+
+// A soft shadow of one car body for one lamp. The box follows the car's
+// heading, and the edge blurs as the shadow travels away from it.
+float carShadow(float3 rel,float2 f,float3 size,float3 l)
+{
+    float2 s=float2(f.y,-f.x);
+    float3 o=float3(dot(rel.xz,s),rel.y,dot(rel.xz,f));
+    float3 d=float3(dot(l.xz,s),l.y,dot(l.xz,f));
+    d+=float3(abs(d.x)<.001,abs(d.y)<.001,abs(d.z)<.001)*.002;
+    float3 inv=1/d;
+    float3 mid=-o*inv, reach=abs(inv)*size;
+    float enter=max(mid.x-reach.x,max(mid.y-reach.y,mid.z-reach.z));
+    float leave=min(mid.x+reach.x,min(mid.y+reach.y,mid.z+reach.z));
+    float soft=.16+.10*max(enter,0);
+    return smoothstep(-soft,soft*2.4,leave-enter)*step(.02,leave);
+}
+
+struct Material
+{
+    float3 albedo;
+    float3 glow;
+    float rough;
+    float f0;
+    float mirror; // strength of the sky and street reflection
+};
+struct Illumination { float3 diffuse; float3 gloss; };
+
+Illumination cityLight(float3 p,float3 n,float3 v,float rough,float f0,bool onCar)
+{
+    Illumination o;
+    o.diffuse=0;
+    o.gloss=0;
+    if(_LampMap.w<.5) return o;
+    int2 cell=int2(floor((p.xz-_LampMap.xy)*_LampMap.z));
+    if(any(cell<0) || cell.x>=(int)_LampSize.x || cell.y>=(int)_LampSize.y) return o;
+
+    // Only cars close to this pixel can shade it.
+    float4 cars[4]={float4(_MidnightFootprint.xyz,0),_PaceA,_PaceB,_PaceC};
+    float3 player=float3(_MidnightDirection.w+.04,.42,max(.1,_MidnightFootprint.w-.14));
+    int shades=0;
+    if(!onCar)
+    {
+        float3 g=p-_MidnightFootprint.xyz;
+        if(_MidnightFootprint.w>0 && dot(g,g)<150) shades=1;
+        if(_MidnightDetail>.5)
+            for(int j=1;j<4;j++)
+            {
+                g=p-cars[j].xyz;
+                if(dot(cars[j],cars[j])>0 && dot(g,g)<150) shades|=1<<j;
+            }
+    }
+
+    // Car paint and glass are smooth enough to show a lamp as a small point.
+    float a=max(onCar?.006:.022,rough*rough);
+    float a2=a*a;
+    // Flat car windows show each lamp at about its real size, with no wide glow.
+    float trim=onCar && rough<.09?5000:0;
+    float nv=max(.06,dot(n,v));
+    int rows=_MidnightDetail>.5?3:2;
+    [loop] for(int r=0;r<rows;r++)
+    {
+        float4 set=LOAD_TEXTURE2D_LOD(_LampCells,int2(cell.x*3+r,cell.y),0);
+        [loop] for(int k=0;k<4;k++)
+        {
+            int id=(int)set[k];
+            if(id<0) return o;
+            int2 at=int2((id&1023)*2,id>>10);
+            float4 pos=LOAD_TEXTURE2D_LOD(_LampList,at,0);
+            float4 tone=LOAD_TEXTURE2D_LOD(_LampList,at+int2(1,0),0);
+            float3 l=pos.xyz-p;
+            float d2=dot(l,l);
+            float fade=saturate(1-d2*d2/(pos.w*pos.w*pos.w*pos.w));
+            if(fade<=0) continue;
+            l*=rsqrt(max(d2,.0001));
+            float e=fade*fade/(d2+.6);
+            if(tone.a>0)
+            {
+                float level=smoothstep(-5.2,-3.2,p.y-(pos.y-tone.a));
+                // Light returned by the street fills walls, ceilings and car sides.
+                o.diffuse+=tone.rgb*fade*fade*level*(.70-.30*n.y)*.045/(d2*.25+14);
+                // Street lantern. Its optics push light along the road, it never
+                // shines upwards, and it stops at the deck below it.
+                e*=smoothstep(.02,.24,l.y)*lerp(1,2.6,saturate((.96-l.y)*1.7));
+                e*=level;
+            }
+            if(e<=.00002) continue;
+            float nl=dot(n,l);
+            // Signs and shop windows are broad, so they wrap around corners.
+            float facing=tone.a>0?saturate(nl):saturate(nl*.8+.2);
+            [branch] if(shades!=0)
+            {
+                float open=1;
+                [loop] for(int c=0;c<4;c++)
+                {
+                    if((shades&(1<<c))==0) continue;
+                    float2 f=c==0?normalize(_MidnightDirection.xz+float2(0,.00001)):float2(sin(cars[c].w),cos(cars[c].w));
+                    float3 size=c==0?player:float3(.87,.42,1.98);
+                    float3 rel=p-cars[c].xyz-float3(0,.36,0);
+                    open*=1-.93*carShadow(rel,f,size,l);
+                }
+                e*=open;
+            }
+            float3 light=tone.rgb*e;
+            o.diffuse+=light*facing;
+            if(nl>0)
+            {
+                float3 h=normalize(l+v);
+                float nh=saturate(dot(n,h));
+                float q=nh*nh*(a2-1)+1;
+                float spread=a2/(3.14159*q*q)*exp(-(1-nh)*trim);
+                float mask=.5/max(.02,lerp(2*nl*nv,nl+nv,a));
+                float fres=f0+(1-f0)*pow(1-saturate(dot(l,h)),5);
+                o.gloss+=light*min(9,nl*spread*mask*fres);
+            }
+        }
+    }
+    return o;
+}
+
+// Dipped headlights with a cutoff just below the lamp height.
+float3 headlight(float3 p,float3 n,float3 lamp,float3 f,float power)
+{
+    float3 rel=p-lamp;
+    float along=dot(rel,f);
+    if(along<.12 || along>95) return 0;
+    float across=max(0,abs(dot(rel.xz,normalize(float2(f.z,-f.x))))-.5);
+    float rise=(rel.y-f.y*along)/along;
+    float width=.42+.27*along;
+    float beam=exp2(-1.9*across*across/(width*width));
+    beam*=lerp(.06,1,smoothstep(.045,-.012,rise))*smoothstep(-.62,-.13,rise);
+    float facing=.17+.83*saturate(-dot(n,rel)/max(.01,length(rel)));
+    return float3(1,.93,.80)*power*beam*facing/(1+.0105*along*along)*smoothstep(95,55,along);
+}
+float3 headlights(float3 p,float3 n)
+{
+    float3 light=0;
+    if(_MidnightFootprint.w>0)
+        light=headlight(p,n,_MidnightFootprint.xyz+_MidnightDirection.xyz*_MidnightFootprint.w+float3(0,.27,0),
+            _MidnightDirection.xyz,6.8);
+    if(_MidnightDetail>.5)
+    {
+        float4 cars[3]={_PaceA,_PaceB,_PaceC};
+        for(int j=0;j<3;j++)
+        {
+            float3 g=p-cars[j].xyz;
+            if(dot(cars[j],cars[j])==0 || dot(g,g)>3600) continue;
+            float3 f=float3(sin(cars[j].w),0,cos(cars[j].w));
+            light+=headlight(p,n,cars[j].xyz+f*2.12+float3(0,.27,0),f,5);
+        }
+    }
+    return light;
+}
+
+// Corner darkening from the depth image. High only.
+float occlusion(float4 pixel)
+{
+#if defined(_SCREEN_SPACE_OCCLUSION)
+    float2 uv=GetNormalizedScreenSpaceUV(pixel);
+    return SAMPLE_TEXTURE2D_X(_ScreenSpaceOcclusionTexture,sampler_LinearClamp,uv).x;
+#else
+    return 1;
+#endif
+}
+#endif

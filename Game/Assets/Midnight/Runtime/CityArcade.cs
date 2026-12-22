@@ -11,6 +11,7 @@ namespace Midnight
             Solid(Wall,origin,f,5.45f,9.2f,.52f);
             Solid(lit,origin-outwards*2.67f,f,.18f,9.2f,.57f,6);
             Solid(Steel,origin+Up*4.9f+outwards*1.5f,f,.36f,1,.26f);
+            Lamps.Glow(origin-outwards*1.4f-Up*2,lit,15,25);
             for(int side=-1;side<=1;side+=2)
             {
                 var face=f*side;
@@ -63,43 +64,6 @@ namespace Midnight
                 string word=design==0?"RAMEN":design==1?"VINYL":design==2?"RIDGE":"METRO";
                 Sign(word,At(0,-2.52f)+face*.16f,face,.152f,Ice);
             }
-        }
-
-        void Arcade(Vector3 front,Vector3 f,Vector3 outwards,int index,bool historic)
-        {
-            var lit=index%3==1?Pink:index%3==2?Honey:Mint;
-            for(int j=-2;j<=2;j++)
-            {
-                var bay=front+f*(j*6.2f);
-                bool warm=(index+j+6)%3!=1;
-                var valance=bay+Up*4.83f-outwards*3.11f;
-                for(int i=0;i<6;i++)
-                {
-                    var start=bay+Up*5.57f+f*(i-3)-outwards*.28f;
-                    var end=valance+f*(i-3);
-                    var panel=Paint(i%2==1?"D8AF80":warm?"A7353C":"205165");
-                    panel.Quad(start,end,end+f,start+f,true);
-                    panel.Quad(end,end-Up*.46f,end+f-Up*.46f,end+f,true);
-                }
-                Solid(Steel,bay-f*2.95f-outwards*3+Up*2.25f,f,.21f,4.58f,.21f);
-                if((index+j)%2==0)
-                {
-                    var machine=bay+f*2-outwards*2.2f;
-                    Solid("632B42",machine+Up*1.34f,f,1,2.7f,1.24f);
-                    Solid(Ice,machine+Up*1.85f-outwards*.51f,f,.02f,1.26f,1.05f,6);
-                    for(int n=0;n<3;n++) Solid(n==1?Pink:Blue,machine+Up*(1.36f+.42f*n)-outwards*.55f,f,.04f,.18f,1.06f);
-                }
-            }
-            for(int j=-1;j<=1;j++)
-            {
-                var balcony=front+f*(j*9.6f)+Up*(historic?8:9+index%3*2);
-                Solid(Steel,balcony,f,3.2f,.25f,7.9f);
-                Solid("202A42",balcony+Up*.64f-outwards*1.45f,f,.18f,1.13f,7.9f);
-                Solid(lit,balcony+Up*1.21f-outwards*1.49f,f,.12f,.09f,7.9f,6);
-                Solid("54607C",balcony+Up*1.89f+f*3-outwards*.61f,f,1.11f,1.14f,2);
-            }
-            if(!historic || index%3==0)
-                StreetBlade(front+Up*(10.5f+index%3)-outwards*3.1f+f*10,f,outwards,index%2,lit);
         }
 
         void Cedar(Vector3 root,Vector3 f,float size)

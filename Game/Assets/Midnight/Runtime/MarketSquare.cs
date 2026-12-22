@@ -54,6 +54,7 @@ namespace Midnight
                         Solid(Steel,post+Up*.94f,n,.22f,1.62f,.23f);
                         Solid(RoadGold,post+Up*1.53f,n,.36f,.52f,.25f,6);
                         Solid(Wall,post+Up*1.53f,n,.37f,.17f,.26f);
+                        CornerMast(u,n);
                     }
                 }
                 Section(corner.End,end,left,left);
@@ -66,6 +67,25 @@ namespace Midnight
             pavement.Build(parent,Kit.Tint("263045",21),world,true);
             rail.Build(parent,Kit.Tint("657384",Railing),world,true);
             Flush(parent,world);
+        }
+
+        // The street lamps stop at the crossings. One tall mast per corner
+        // lights the open middle, the yellow box and the far kerbs.
+        void CornerMast(Vector3 kerb,Vector3 n)
+        {
+            var root=kerb+n*1.06f;
+            Solid(Wall,root+Up*.6f,n,.52f,1.1f,.52f);
+            Solid("667182",root+Up*7.7f,n,.24f,15.2f,.24f);
+            Solid(Steel,root+Up*15.1f-n*1.3f,n,.17f,.17f,3);
+            var side=Vector3.Cross(Up,n);
+            for(int j=-1;j<=1;j+=2)
+            {
+                var head=root+Up*14.98f-n*2.5f+side*j*.8f;
+                Solid("21293D",head+Up*.1f,n,1.2f,.2f,.98f);
+                Solid(CityLamps.Neutral,head-Up*.03f,n,1.06f,.07f,.84f,LampHead);
+            }
+            Solid("21293D",root+Up*15.08f-n*2.5f,n,2.6f,.13f,.2f);
+            Lamps.Street(root+Up*14.8f-n*2.5f,kerb.y,CityLamps.Neutral,340,84);
         }
 
         void MarketApproach(Vector3 f,float cross)

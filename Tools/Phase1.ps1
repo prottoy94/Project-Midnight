@@ -1,7 +1,7 @@
 # Run in a fresh PowerShell process. Only child processes inherit these cache paths.
 [CmdletBinding()]
 param(
-    [ValidateSet('Check','Prepare','Test','Build','Smoke','Verify','Handling','Race','RaceSoak','City','Playtest','PlayerChecks','Preview','Fleet','Look','Night','PresetChecks','RoadChecks','CareerChecks','Open')]
+    [ValidateSet('Check','Prepare','Test','Build','Smoke','Verify','Handling','Race','RaceSoak','City','Playtest','PlayerChecks','Preview','Fleet','Look','Glance','Tour','Night','PresetChecks','RoadChecks','CareerChecks','Open')]
     [string]$Action = 'Check',
     [string]$Editor,
     [string]$Player,
@@ -149,7 +149,8 @@ try {
         $tests = ([xml](Get-Content $xml -Raw)).'test-run'
         if ($tests.result -ne 'Passed' -or [int]$tests.passed -lt 24 -or [int]$tests.failed -ne 0) { throw "Check $xml" }
     }
-    if ($Action -in 'Build','Preview','Fleet','Look','Verify','Handling','Race','RaceSoak','City','Playtest','Night') {
+    # Glance can repeat its views on an existing development player.
+    if ($Action -in 'Build','Preview','Fleet','Look','Verify','Handling','Race','RaceSoak','City','Playtest','Night' -or ($Action -in 'Glance','Tour' -and !$Player)) {
         $method = if ($Action -eq 'Preview') { 'Preview' } else { 'Build' }
         Invoke-EditorStage Build @('-executeMethod',"Midnight.Editor.PhaseOneBuild.$method",'-quit') 'MIDNIGHT BUILD PASS'
         $line = (Select-String "$qa\Build.log" -Pattern 'MIDNIGHT BUILD PASS (.+?\.exe)' | Select-Object -Last 1)
@@ -168,11 +169,11 @@ try {
     if ($Action -eq 'Preview') {
         # Only package fresh Unity output. Never include a previous player profile or a debug folder.
         $base = Split-Path -Parent $Player
-        $id = 'MidnightLanternRow-' + (Split-Path -Leaf $base).Substring(3)
+        $id = 'MidnightDragonGate-' + (Split-Path -Leaf $base).Substring(3)
         $zip = "$local\Builds\$id.zip"
         $target = "$local\Builds\$id"
         if ((Test-Path -LiteralPath $zip) -or (Test-Path -LiteralPath $target)) { throw 'Build ID is in use.' }
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
         $archive = [IO.Compression.ZipFile]::Open($zip,[IO.Compression.ZipArchiveMode]::Create)
         try {
             foreach ($file in Get-ChildItem -LiteralPath $base -Recurse -File) {
@@ -249,10 +250,22 @@ try {
         Invoke-CheckedProcess $Player @('-midnightLook','-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$log) $log 'MIDNIGHT LOOK PASS' 300
         Select-String -LiteralPath $log -CaseSensitive -Pattern '^MIDNIGHT ' | ForEach-Object { $_.Line }
     }
-    if ($Action -in 'PresetChecks','RoadChecks','CareerChecks') {
+    if ($Action -in 'Glance','Tour','PresetChecks','RoadChecks','CareerChecks') {
         if (!$Player) { throw 'Specify the development build with -Player.' }
         $Player = (Resolve-Path -LiteralPath $Player).Path
         if ($Player -notlike "$local\Builds\P1-*\Midnight.exe") { throw 'Use the local development player.' }
+    }
+    if ($Action -eq 'Glance') {
+        # Fixed views on both presets with the frame cap off. Use it before and after a visual change.
+        $log = "$qa\Glance.log"
+        Invoke-CheckedProcess $Player @('-midnightGlance','-screen-fullscreen','0','-screen-width','1920','-screen-height','1080','-logFile',$log) $log 'MIDNIGHT GLANCE PASS' 180
+        Select-String -LiteralPath $log -Pattern '^MIDNIGHT GLANCE' | ForEach-Object { $_.Line }
+    }
+    if ($Action -eq 'Tour') {
+        # The rebuilt districts from fixed driving and pavement views.
+        $log = "$qa\Tour.log"
+        Invoke-CheckedProcess $Player @('-midnightTour','-screen-fullscreen','0','-screen-width','1920','-screen-height','1080','-logFile',$log) $log 'MIDNIGHT TOUR PASS' 240
+        Select-String -LiteralPath $log -Pattern '^MIDNIGHT GLANCE' | ForEach-Object { $_.Line }
     }
     if ($Action -in 'Night','PresetChecks') {
         foreach ($preset in 'Low','High') {

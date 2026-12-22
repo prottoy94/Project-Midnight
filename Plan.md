@@ -1,6 +1,6 @@
 # Project Midnight | Game and production plan
 
-**Phase 9.3 · Lantern Row** | 22 December 2026 | Working title | [Development instructions](CODEX.md)
+**Phase 9.8a · Dragon Gate** | 22 December 2026 | Working title | [Development instructions](CODEX.md)
 
 [City sketch](#city-sketch) · [Race routes](#measured-event-book) · [Gameplay](#3-how-the-game-plays) · [Technical design](#4-technical-design) · [Phases](#5-phased-production) · [Tests](#repeatable-verification-matrix) · [Progress](#7-phase-ledger)
 
@@ -47,14 +47,16 @@ Use one road network for free driving, event selection, navigation, opponents an
 
 ### City sketch
 
-The current map extends the A–I core in the original sketch below. It has **70.260 km of unique centreline, 47 two-way roads and 26 junctions**. The original flyover D–F and tunnel G–I still skip E and H. Purple lines indicate those connections on the full map. Every other road joins at its two named endpoints. The final surveyed length supersedes the first P8 layout.
+The current map extends the A–I core in the original sketch below. It has **83.137 km of unique centreline, 56 two-way roads and 31 junctions**. The original flyover D–F and tunnel G–I still skip E and H. Purple lines indicate those connections on the full map. Every other road joins at its two named endpoints. The final surveyed length supersedes the first P8 layout. P9.8a added nine roads and five junctions without moving an older one. The letters A to Z were used up, so new junctions take the digits 1 to 9.
 
-| Area | Junctions | Links added in P8 |
+| Area | Junctions | Links added in P8 and P9.8a |
 | --- | --- | --- |
 | Old Quarter | J Old Town, K Tin Street, L Canal Steps, M Paper Mill | JK, KL, LM, MJ, MK, KD, JA, GL |
 | Akari Pass | N Quarry Bend, O Akari Pass, P Cloud Peak, Z Tea House | JN, NO, OP, PQ, NA, BZ, ZO, ZP, PC |
 | East Harbour | Q North Point, R East Marina, S Ocean Park, T Breakwater, U Beacon Hill | CQ, QR, RS, ST, TU, UQ, RT, RF, IS |
 | Airport | V Terminal One, W Cargo Gate, X Hangar West, Y South Runway | LX, XW, WV, SV, XY, YV, YW |
+| Chinatown | 1 Dragon Gate, 2 Tortoise Gate, 3 Tiger Gate, 4 Phoenix Gate | M1, 12, 13, 14, 23, 34, 4L |
+| Lantern Hills | 5 Lantern Summit | 25, 5N |
 
 In Free drive, press Tab or LB to open the map. Pick a letter or a name using arrows, D-pad or mouse. Enter or A sets the waypoint. Tab or LB cancels. The other roads stay open. The highlighted path uses the current road and heading, then follows legal exits. Distance counts from the car to the chosen junction, so a destination behind the driver may give a longer route until the car turns around. G is Garage Quay. Stop at the workshop to enter. Waypoints last until changing scenes.
 
@@ -124,7 +126,7 @@ Reverse paths, different lap counts and weather variants do not inflate the twel
 
 #### Outer roads · Quick Race
 
-These P8 events share the free-drive network. Distances are from the Windows player's route logs. The new medal times are provisional.
+R13 to R22 came with P8 and R23 to R27 with P9.8a. They share the free-drive network. Distances are from the Windows player's route logs. The new medal times are provisional.
 
 | ID | Event | Format | Junction order | km | Gold |
 | --- | --- | --- | --- | ---: | ---: |
@@ -138,6 +140,11 @@ These P8 events share the free-drive network. Distances are from the Windows pla
 | R20 | Last Departure | Sprint | I–S–V–W–X | 7.035 | — |
 | R21 | Runway Lights | Sprint | R–S–V–Y–X | 7.488 | — |
 | R22 | Cargo Shift | Time trial | X–W–Y | 2.813 | 99 s |
+| R23 | Dragon Parade | Circuit ×2 | 1–2–3–4–1 | 3.108 | — |
+| R24 | Lantern Street | Sprint | L–4–1–3–2 | 4.157 | — |
+| R25 | Nine Bends | Time trial | 2–5–N | 5.871 | 240 s |
+| R26 | Up to the Summit | Sprint | M–1–2–5–N | 7.343 | — |
+| R27 | Down to Dragon Gate | Sprint | N–5–2–3–4–L | 9.516 | — |
 
 ### Building a route without duplicating a city
 
@@ -369,17 +376,82 @@ Each phase needs a separate request. These are working priorities. The scale of 
 | --- | --- | --- |
 | P9.2 | Architecture and materials | Moonlight preview covers the hall and both market streets. See the driving comparisons and checks in the phase ledger. |
 | P9.3 | Street detail | Lantern Row adds shop displays, signs, service lanes, seating and utility lines. See the before-and-after viewer in the phase ledger. |
-| P9.4 | Night lighting | Tune street lights, shadows and wet surface reflections. Check turn cues at speed. |
+| P9.4 | Night lighting | Lamplight lights the whole city from its own lamps, with car shadows and wet road reflections. See the before-and-after viewer in the phase ledger. |
 | P9.5 | Weather | Add rain, puddles and atmospheric depth with adjustable settings and a clear alternative. |
-| P9.6 | District variation | Extend the tested road and art treatment in stages with individual plans for the other neighbourhoods. Retain garage access and both split levels. |
+| P9.6 | District variation | Give each neighbourhood its own Hong Kong or Tokyo character in three stages. See the realism programme. Retain garage access and both split levels. |
 | P9.7 | Graphics performance | Measure memory, frame times and transitions on both presets before introducing traffic. |
 | P10 | Traffic and activity | Add adjustable ambient drivers and junction behaviour. Check crossings, blocked lanes and race transitions. |
 | P11 | Overworld interaction | Extend the P8 map to drive-up race starts, meets, shop discovery and route guidance. Test departure and return on the same streets. |
-| P12 | Vehicles and customisation | Improve body geometry and fitting options with handling and compatibility checks. |
+| P12 | Vehicles and customisation | New bodies arrive in P12a of the realism programme. Extend the fitting options later with handling and compatibility checks. |
 | P13 | Events and rivals | Prototype additional race rules and roaming challenges, verify scoring and retry behaviour. |
 | P14 | Career and story | Test crew invites, progression, save migration and rewards. Decide whether to gate new road access before implementing it. |
-| P15 | Presentation | Assess weather, lighting and cinematics against visibility and performance. |
+| P15 | Presentation | The interface moves forward as P15a of the realism programme. Assess cinematics against visibility and performance. |
 | P16 | Audio, balancing and optimisation | Tune the mix, handling, targets and performance after playtesting. |
+
+### Realism programme · started 22 December 2026
+
+The user asked for a more realistic look. The city, routes, handling and saves stay as they are. This changes how surfaces, light and cars are drawn. It reorders the environment phases above and reuses their numbers. Everything stays original, generated by the project and free.
+
+**What makes the P9.3 picture look artificial**, from the captures in `LocalOnly/QA/20261222-012748-940`:
+
+1. No surface is lit by a lamp. Every material paints its own brightness, so a wall beside a street light is as bright as one in an alley.
+2. The road shows painted pink and blue smears that match no sign on the street. Real wet asphalt mirrors what stands above it.
+3. Nothing except the cars has a shadow, and that is one dark box.
+4. Continuous glowing strips line every ordinary road, under a purple sky with a very large moon.
+5. The cars are flat-sided boxes. They are always in the centre of the picture.
+6. Districts outside Night Market still use blank towers with drawn-on windows.
+
+| Order | Phase | Work | Accept when |
+| --- | --- | --- | --- |
+| 1 · preview ready | P9.4 · Real night light | One shared light model. Every street lamp, shop front and large sign lights the road, walls and cars around it. Cars cast shadows from each lamp. Wet asphalt reflects the actual scene. Corner shading, film-style exposure, neutral night sky and headlights that light what is ahead. | Lamp pools, shadows and reflections line up with their sources on High. Low keeps the same lamps without screen effects. Signs, lanes and all five approaches to D stay readable. All 22 routes still finish. 1080p High stays within 16.7 ms. |
+| 2 · preview ready | P12a · Car bodies | Redraw all three cars in the language of current production cars. Continuous curved panels, real wheel arches, slim lamps, light bars, flush handles, large wheels with visible brakes and a cabin behind the glass. Keep collision sizes, part indices and handling. | All three cars and every fitted part look right in the garage and at speed. |
+| 3 · first of three stages ready | P9.6 · Two cities | Give every district its own character drawn from Hong Kong and Tokyo. Built in three stages, listed below. | Each district is recognisable from a still picture without its name. Each stage passes the same street survey, driving captures and frame-time target. |
+| 4 · first of two stages ready | P9.8 · Chinatown and the hill roads | A new district west of Paper Mill that shows Chinatown and its culture, and scenic mountain roads that climb out of its north gate. Built in two stages, listed below. | Chinatown and each scenic section are recognisable from a still picture without their names. New roads meet the road design rules, connect at both ends and carry at least one event each. Existing roads, routes and saves do not change. High stays within 16.7 ms. |
+| 5 | P15a · Interface | Redesign the title, garage, car and parts screens, city map and racing display as one set. | Every screen works with keyboard and controller. Speed, position and turn cues read at a glance at 180 km/h. HUD size, reduced flashes and high-contrast options still apply. |
+| 6 | P9.5 · Weather and air | Rain, puddles, tyre spray, mist and light shafts, with a dry option and a reduced-effects setting. | Turn cues stay visible in the heaviest setting. |
+| 7 | P9.7 · Speed and polish | Motion blur, camera weight, then a final memory and frame-time pass. | Both presets meet their targets on every sampled route. |
+
+#### Direction added after Lamplight · 22 December 2026
+
+The user finds the open city boring and wants more variety influenced by the real Hong Kong and Tokyo, cars influenced by the latest models, and a fancier interface. The table above includes all three.
+
+Real places and cars are references for proportion, density and mood. Do not reproduce a real building, shop, brand, logo, badge, sign or production car. All shapes and names stay original to the project.
+
+**P9.6 · Two cities, by district**
+
+| Stage | District | Drawn from | What the driver sees |
+| --- | --- | --- | --- |
+| P9.6a · preview ready | Old Quarter, J–M | Hong Kong tenement streets, Tokyo back lanes | Shop-houses with deep balconies, stacked signs reaching over the road, bamboo scaffolding, air conditioners, a tram line with overhead wires, utility poles |
+| P9.6a · preview ready | Glass Mile, E–F | Tokyo entertainment and office blocks, Hong Kong's business district | Narrow buildings with a sign for every floor, wall-sized screens, a crossing painted in every direction, covered footbridges between towers |
+| P9.6b | Ridge Heights, A–B–C | Hong Kong's hillside housing | Very tall, thin apartment towers on slopes, stone walls with tree roots, covered stairways, a view down to the harbour |
+| P9.6b | Akari Pass, N–O–P–Z | Mountain roads west of Tokyo | Cedar forest, shrine gates, lit vending machines at lay-bys, guard-rail markers, a tea house car park |
+| P9.6c | South Docks, G–H–I | Hong Kong's container port | Coloured container stacks, gantry cranes, floodlit yards, ferry piers |
+| P9.6c | Skyway, D–F | Tokyo's elevated expressways | Noise walls, large overhead signs, office windows level with the deck, curves between towers |
+| P9.6c | East Harbour and Airport, Q–Y | Hong Kong's waterfront estates, Tokyo Bay | Repeating housing blocks in painted colours, a promenade, a floodlit bridge, terminals and aprons |
+
+Night Market keeps its P9.3 design and gains lantern alleys and signs over the road in P9.6a. Parked taxis, minibuses, vending machines and convenience stores can appear in any stage. Moving traffic remains P10.
+
+**P9.8 · Chinatown and the hill roads**
+
+The user asked for a Chinatown that represents the area and its culture, and for hilly track roads that are very scenic, with freedom over their design. This is the first realism phase that adds roads.
+
+| Stage | Area | Drawn from | What the driver sees |
+| --- | --- | --- | --- |
+| P9.8a · preview ready | Chinatown, junctions 1–4 | The compass-point gates and temple street of Yokohama, the curved eaves, painted balconies and lantern-hung lanes of San Francisco, the hillside tea houses of Jiufen | Painted ceremonial gates over the road. Lantern strings across every street. Tea houses with stacked curved roofs, roast-meat and herbal medicine shops, market stalls, association halls, walled gardens behind round gates. A temple at the end of the main street with a long paper dragon in front of it |
+| P9.8a · preview ready | Nine Bends, 2–5–N | Hairpin climbs near Nikko, forest toll roads above Hakone | A narrower road that climbs through bamboo, cedar and tea terraces to a lantern-lit tea house, with the lights of the whole city below. A ridge road lined with blossom trees leads down to Quarry Bend |
+| P9.8b | North Crest, junctions 6–9 | High mountain roads, gorges and lake shores | A waterfall bridge, a cliff gallery open on one side, a lake with a floating pavilion and a fast crest road from Lantern Summit to Akari Pass. Maple forest and mist banks |
+
+*Chinatown layout.* Four gates stand at the compass points, each named after its traditional guardian: Dragon in the east, Tortoise in the north, Tiger in the west and Phoenix in the south. Two streets carry most of the life. The street from Dragon Gate to Tiger Gate is the main one, with the temple at its far end. A canal-side road runs from Phoenix Gate back to the Old Quarter.
+
+*Hill road design.* A climb of about 170 m over 4 km, with hairpins no tighter than 44 m in radius and a gradient below 1 in 10. The road is 20 m wide, against 28 m in the city, and widens again before each junction. Reflective chevrons mark the outside of each hairpin. A see-through rail keeps the view open. No blind crest comes before a hairpin. Every bend can be driven in both directions.
+
+*Rules for both.* Existing letters A–Z keep their meaning. New junctions use the digits 1 to 9. Shop names are everyday trades, never a real business. The gates, temple and dragon are original designs. Treat festival and temple details with respect: no comic figures, and no sacred images on the road surface.
+
+P9.8b needs three or four more junctions and about 8 km of road. Settle its route after the user has driven Nine Bends.
+
+**P15a · Interface** — One visual system built from night signage, instrument clusters and transit maps. Animated title, a turning car with lit stage in the garage, part changes shown on the car, comparison bars instead of number pairs, a transit-style city map and a compact speed cluster with a rev arc. Any font needs a licence that allows distribution, recorded in Credits.md.
+
+Each phase ends with a playable preview, a before-and-after comparison and a ledger entry. Stop there for feedback. The order can change after each review.
 
 ### P17 · Optimisation, release candidate and handover
 
@@ -451,10 +523,319 @@ Do not trade away offline play, a coherent city, enjoyable driving, reliable sav
 | P9.1 · Five Ways | Windows preview | Night Market roads and intersection, revised turns, checks and saved best times. |
 | P9.2 · Moonlight | Windows preview | Market architecture, original surface finishes and moving comparisons with P9.1. |
 | P9.3 · Lantern Row | Windows preview | Fitted shopfronts, signs, service alleys, forecourt stalls, seating and overhead lines at Night Market. |
-| P9.4 · Night lighting | Proposed next | Tune light falloff, shadows and wet street reflections. Check the racing cues on both presets. |
-| P9.5–9.7 · Environment | Proposed | Add weather, extend the treatment district by district and profile the city. |
+| P9.4 · Lamplight | Windows preview | Shared light model across the city, car shadows, wet road reflections, contact shading and film exposure. First phase of the realism programme. |
+| P12a · Coachwork | Windows preview | New bodies, wheels, brakes, cabins and lamps for all three cars, influenced by current production cars. Second phase of the realism programme. |
+| P9.6a · Tin Street | Windows preview | New streets for the Old Quarter and Glass Mile, influenced by Hong Kong and Tokyo, plus signs over the road at Night Market. Third phase of the realism programme. |
+| P9.8a · Dragon Gate | Windows preview | Chinatown, the Nine Bends hill road, five junctions and five Quick Race events. Fourth phase of the realism programme. |
+| P9.8b · North Crest | Proposed | The remaining scenic mountain roads. |
+| P9.6b, P9.6c, P9.5 and P9.7 · Environment | Proposed | Rebuild the remaining districts, add weather and profile the city. |
 | P10 · Traffic and activity | Proposed | Test ambient drivers and interactions with races. |
 | P11–P17 · Further development and release | Proposed | See the sequence in section 5. Clean disconnected verification remains open. |
+
+### P9.8a · Dragon Gate · 22 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightDragonGate-20261222-131327-450/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. Choose Free drive, open the city map and pick 1 for Chinatown or 5 for Lantern Summit. For the climb on its own, open Quick race, set the filter to Outer roads and choose R25 Nine Bends. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder.
+
+**Review** — Open `LocalOnly/QA/20261222-182448-610/DragonGate.html`. The map shows the new roads and seventeen stops. Pick a dot or step through the route to see each picture and its frame time. The gallery shows the five new kinds of building. The page contains its own pictures.
+
+**Chinatown** — Seven roads and four junctions west of Paper Mill. A painted ceremonial gate with a guardian's name stands at each of the four sides. Lanterns hang across the streets on cables. The plots mix tea houses with curved tile roofs, association halls with open galleries, painted shops, market stalls and walled moon gardens with older city blocks. Lantern Street leads from Dragon Gate to Tiger Gate, where a temple hall, two pavilions and a paper festival dragon face the junction. The road barriers carry a painted band and a red cap.
+
+**Nine Bends** — A 4.2 km road climbs 172 m from Tortoise Gate to Lantern Summit. It narrows from 28 m to 20 m and has a yellow centre line, arrow boards on tight bends and a numbered board at each of the nine. It passes bamboo, cedar with stone lanterns, tea terraces and a tea-house village. A seven-storey lantern tower and a viewing deck stand at the summit. The lights seen from there come from the positions of the real street lamps and buildings. A 1.8 km ridge road runs down to Quarry Bend between blossom trees, open grass and maples.
+
+**Events** — R23 to R27 are Quick Race events. They pay no career credits. The older 22 events, their records and the garage save are unchanged.
+
+**Implementation** — Junction labels now include the digits 1 to 5. `HillRoads` builds the hill roads, retaining walls, planting, terraces, viewing deck and distant lights. `Chinatown` builds the gates, plots, lantern cables, temple and tower. `DistrictLayout` plans the plots, so the city is the same on every start. `CityMaterials.hlsl` has seven new finishes: coloured leaves, needles, dry stone, painted beams, glazed tiles, gilded lettering and dragon scales take codes 46, 47, 49 and 52 to 55. Shader kind 26 draws the distant lights as one mesh. The sign sheet holds 208 characters. No font is shipped.
+
+**Corrected during the phase** — The city map has an odd number of junctions now, so pressing right and then left returned to a different place. Left and right now keep the row. Two rounds of pictures also led to new stone courtyards in place of a lit blue disc, lamps in the village, guardian names on the gates only, finer stonework and denser foliage.
+
+**Reproduce** — Close the editor and run these from the project root.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Look
+.\Tools\Phase1.ps1 Tour -Player 'LocalOnly\Builds\P1-20261222-125923-974\Midnight.exe'
+.\Tools\Phase1.ps1 CareerChecks -Player 'LocalOnly\Builds\P1-20261222-125923-974\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -Player 'LocalOnly\Builds\P1-20261222-125923-974\Midnight.exe'
+.\Tools\Phase1.ps1 Preview
+~~~
+
+**Evidence** — IDs refer to `LocalOnly/QA`. The final code is development player `P1-20261222-125923-974`.
+
+- `20261222-175430-690` · A build that failed to compile.
+- `20261222-175637-787` · A test run that never ended, caused by a loop in the plot planner beside a gate. It was stopped and the loop corrected.
+- `20261222-180826-590` and `20261222-181714-876` · The first two Tours. Their pictures led to the visual corrections above.
+- `20261222-182448-610` · Tour on the final scenery. These are the pictures and still-view times used in the review page. Only the map controls and race samples changed after it.
+- `20261222-182912-742` and `20261222-184324-986` · Look failed on the city map step. The summary script missed the first failure. Races run on those two builds are not used here.
+- `20261222-185902-059` · Look passed on the final code, including the map, controls, street and landmark views.
+- `20261222-191235-964` · All 84 Edit Mode tests passed. Three are new. They check that the gates stand clear of the road and buildings, that lanterns hang above every car and clear of signs, and that the hill roads stay narrow and smooth.
+- `20261222-190141-259` and `20261222-190536-703` · All 27 Quick Race events completed on Low and on High with every gate passed and zero test-driver recoveries. Each survey checked 266,878 points across 83.137 km.
+- `20261222-190943-113` · Twelve career races, purchases, save recovery and reload passed on the final code.
+
+**Frame times** — RTX 3050 Laptop GPU, Direct3D 12, 1920×1080 window, frame cap off, 120 frames per view with the car stationary. Milliseconds.
+
+| View | Median | p95 | Maximum |
+| --- | ---: | ---: | ---: |
+| High · Tea-house village, looking down | 12.53 | 12.73 | 12.84 |
+| High · Azure Dragon Gate | 12.25 | 12.56 | 12.69 |
+| High · Lantern Street, looking back | 11.95 | 12.17 | 12.29 |
+| High · Lantern Street | 10.59 | 11.23 | 20.73 |
+| High · Bamboo, looking down | 10.00 | 10.13 | 10.34 |
+| High · Cedar bend | 8.72 | 8.84 | 9.04 |
+| High · Tea terraces | 5.80 | 5.97 | 6.05 |
+| Low · Azure Dragon Gate | 4.33 | 4.49 | 4.57 |
+| Low · Lantern Street | 4.22 | 4.36 | 4.50 |
+
+Older streets were measured on the same cameras as in P9.6a. The tram line went from 9.98 to 11.10 ms, the back lane from 9.32 to 10.37 and Night Market from 10.84 to 11.70. Neon Cross went from 12.30 to 11.29 and its crossing from 11.22 to 10.65. The cause of these differences was not isolated.
+
+The race samples ran with vertical sync at 144 Hz, Low at 1280×720 with 75% internal resolution and High at 1920×1080. The two new samples are on Lantern Street and in the tea-house village, with the three rivals behind the player's car. Low peaked at 846 MiB of process working memory and High at 608 MiB. The highest value in any run of the final player was 883 MiB, in the career races.
+
+| Race sample | Median | p95 | p99 | Maximum |
+| --- | ---: | ---: | ---: | ---: |
+| R24 Lantern Street, Low | 6.95 | 6.95 | 6.95 | 6.95 |
+| R26 Village, Low | 6.95 | 6.95 | 6.95 | 6.95 |
+| Other nine, Low | 6.95 | 6.95 | 6.95 | 6.96 |
+| R24 Lantern Street, High | 13.89 | 13.89 | 13.90 | 13.90 |
+| R26 Village, High | 13.89 | 13.89 | 13.90 | 13.90 |
+| Other nine, High | 13.89 | 13.90 | 13.93 | 20.83 |
+
+The last row of each preset shows the slowest value among its samples. R01 and R18 each had one High frame of 20.83 ms. Every p99 was inside the 16.7 ms target. Temperature was not recorded.
+
+**Packaging** — `20261222-191317-058` · The release build and a fresh ZIP extraction both launched, ran 180 test track frames and returned to the title. The driving tests used the development build. All 190 archived files matched the extraction by SHA-256, including the guide, credits and notices. The 49.93 MiB ZIP excludes fonts, loose MP3s, game profiles, logs and debugging symbols. SHA-256 `362942500D3E3C69B3E08FEB6ED1A35D752060798CF2D45AE8B847816B60703E`.
+
+**Limits and next step** — D: had 74 GiB free at the last check. No downloads, spending, new dependencies or publication. The Tin Street package remains available. The test driver finished R25 in 234 s, so its 240 s gold time is a starting point for a human driver. The districts are scenery with no pedestrians or moving traffic. The Chinese wording has not been checked by a native reader, and signs look different on a PC without the three Windows fonts, which has not been tested. Human review of the bends at racing speed, physical controls, audio, play with networking disconnected and other hardware remain unverified. The next stage of this area is P9.8b, North Crest. Its route should be settled after the user has driven Nine Bends. P15a, the interface, is ready to start without that feedback. Wait for the user's choice.
+
+### P9.6a · Tin Street · 22 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightTinStreet-20261222-051418-926/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. Choose Free drive, then K on the city map for the Old Quarter or E for Glass Mile. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder.
+
+**Review** — Open `LocalOnly/QA/20261222-111210-825/TinStreet.html`. Drag the divider to compare the old and new streets in twelve views, eleven on High and one on Low. The gallery shows fifteen kinds of plot and four junction and market views. The page contains its own pictures.
+
+**Old Quarter** — Tin Street has balconied tenements over arcades, large older blocks, shop-houses, bamboo scaffolding and signs that reach over the road. A tram line runs from Old Town through Tin Street to Canal Steps, with rails, overhead wires, two stops and turning loops. The lanes around Paper Mill have timber houses, slim buildings with a sign for each floor, apartment blocks, corner shops, coin car parks and power lines.
+
+**Glass Mile** — Neon Cross is ringed by narrow tenant buildings and wall-sized screens and has a crossing painted in every direction. Small shops fill the space below the flyover beside the road from Neon Cross. The office stretch has towers with lit lobbies, street trees and covered footbridges. Night Market gains signs over the road to G and E and lit alleys.
+
+**Implementation** — `DistrictLayout` plans 2,456 plots and 262 road signs from fixed seeds, so the city is the same on every start. `OldQuarter`, `GlassMile` and `DistrictStreets` build the pieces, and `CityMaterials.hlsl` draws them. Keep the finish numbers in `OldQuarter.cs` in step with it. `CitySigns` draws 153 characters once at start-up from fonts installed with Windows and stores them on one sheet. No font is shipped. Development builds stop if a building reaches past its plot. Lower edges of road signs stay at least 7.4 m above the road and footbridges at least 7 m. New street lamps go through `Lamps`, which now holds 13,845 lights. Six wide junctions have lamps hung on wires. Road geometry, collisions, handling, routes, career and the save format are unchanged.
+
+**Reproduce** — Close the editor and run these from the project root. Tour photographs both districts on fixed cameras and measures each view.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Look
+.\Tools\Phase1.ps1 Tour -Player 'LocalOnly\Builds\P1-20261222-045946-702\Midnight.exe'
+.\Tools\Phase1.ps1 CareerChecks -Player 'LocalOnly\Builds\P1-20261222-045946-702\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -Player 'LocalOnly\Builds\P1-20261222-045946-702\Midnight.exe'
+.\Tools\Phase1.ps1 Preview
+~~~
+
+**Evidence** — IDs refer to `LocalOnly/QA`.
+
+- `20261222-095520-915` · The old streets on the Coachwork code. These are the “before” pictures and times.
+- `20261222-102617-528` · A build that failed to compile. It left a lock file with no program holding it, which was removed.
+- `20261222-101430-934` · A Tour run that stopped responding and was closed. Timings taken while it was still open are not used.
+- `20261222-103121-653` and `20261222-103503-332` · The new layout tests found pavements inside the rail on one bend, signs too close to a junction and signs below 7.4 m. Corrected.
+- `20261222-104429-184` · Development player `P1-20261222-044446-211`. Look, Glance `20261222-104632-889`, Fleet `20261222-104813-891` and both race rounds passed. Fleet results match the P12a run to every printed digit. The first Low race had one frame of 97.24 ms.
+- `20261222-105926-056` · Development player `P1-20261222-045946-702`, the final code. It frees loading memory before the title appears and records the slowest frame and memory clean-ups. Look passed.
+- `20261222-111107-911` · All 81 Edit Mode tests passed. Eight are new. They check that rows are filled, styles are mixed, plots clear roads, junctions, landmarks and each other, signs and footbridges clear vehicles, each character has one place on the sheet and the layout repeats.
+- `20261222-110132-803`, `20261222-110441-893` and `20261222-110751-030` · All 22 Quick Race events completed twice on Low and once on High with every gate passed and zero test-driver recoveries.
+- `20261222-111210-825` · Tour on the final code. Fifteen kinds of plot, twenty-five street views and five junction and market views on High, six on Low.
+- `20261222-111651-268` · Twelve career races, purchases, save recovery and reload passed on the final code.
+
+**Frame times** — RTX 3050 Laptop GPU, Direct3D 12, 1920×1080 window, frame cap off, 120 frames per view with the car stationary. Milliseconds.
+
+| View | Old median | New median | New p95 | New maximum |
+| --- | ---: | ---: | ---: | ---: |
+| High · Into Neon Cross | 9.81 | 12.30 | 12.71 | 13.14 |
+| High · Tin Street from D | 9.12 | 11.50 | 12.78 | 13.10 |
+| High · Neon Cross to Ferry Pier | 7.68 | 10.82 | 12.00 | 13.06 |
+| High · Tram line | 8.62 | 9.98 | 10.20 | 10.30 |
+| High · Office mile | 8.00 | 9.62 | 10.81 | 11.18 |
+| High · Back lane | 8.22 | 9.32 | 10.35 | 11.28 |
+| Low · Tin Street from D | 3.16 | 4.03 | 4.40 | 4.54 |
+
+The race samples ran with vertical sync at 144 Hz, Low at 1280×720 with 75% internal resolution and High at 1920×1080. Low peaked at 793 MiB of process working memory and High at 877 MiB. Low is the second of the two rounds.
+
+| Race sample | Median | p95 | p99 | Maximum |
+| --- | ---: | ---: | ---: | ---: |
+| R01 Low | 6.94 | 7.11 | 7.17 | 7.17 |
+| R01-Market Low | 6.95 | 7.09 | 7.16 | 7.17 |
+| R06 Low | 6.94 | 7.12 | 7.17 | 7.19 |
+| R10 Low | 6.94 | 7.14 | 7.18 | 7.51 |
+| R10-Market Low | 6.95 | 7.07 | 7.17 | 7.18 |
+| R13 Low | 6.94 | 7.08 | 7.22 | 7.22 |
+| R16 Low | 6.94 | 7.09 | 9.45 | 11.59 |
+| R18 Low | 6.95 | 7.11 | 7.28 | 7.81 |
+| R21 Low | 6.95 | 7.07 | 7.25 | 7.63 |
+| R01 High | 13.86 | 14.04 | 20.87 | 23.38 |
+| R01-Market High | 13.77 | 13.97 | 14.05 | 14.06 |
+| R06 High | 6.96 | 13.96 | 14.05 | 14.06 |
+| R10 High | 13.74 | 14.01 | 14.08 | 14.11 |
+| R10-Market High | 13.81 | 14.04 | 14.13 | 14.14 |
+| R13 High | 13.88 | 14.02 | 14.10 | 20.89 |
+| R16 High | 6.96 | 13.97 | 14.14 | 20.91 |
+| R18 High | 7.03 | 13.99 | 14.08 | 14.11 |
+| R21 High | 6.96 | 13.96 | 14.04 | 14.05 |
+
+Every High median was 13.88 ms or less and every p95 14.04 ms or less, inside the 16.7 ms target. Three High samples, R01, R13 and R16, had isolated frames above it, up to 23.38 ms on R01. The 97 ms frame did not return in two further Low rounds, where the slowest frame was 11.59 ms. Its cause was not proven. Temperature was not recorded.
+
+**Packaging** — `20261222-111408-368` · The release build and a fresh ZIP extraction both launched, ran 180 test track frames and returned to the title. The driving tests used the development build. All 190 archived files matched the extraction by SHA-256, including the guide, credits and 20 notices. The 49.89 MiB ZIP excludes fonts, loose MP3s, game profiles, logs and debugging symbols. SHA-256 `0A2EDBB99CEE86C6005657757E57FD6694023E0A2070C1FCA2BD997E2DB96134`.
+
+**Limits and next step** — D: had about 78 GiB free at the start and 73 GiB at the last check. No downloads, spending, new dependencies or publication. The Coachwork package remains available. The new streets cost 1 to 3 ms per frame on High, so later districts have less room. Trams and parked vehicles do not move, and there are no pedestrians. Parked vehicles have simple shapes. Signs look different on a PC without the three Windows fonts, which has not been tested. Chinese and Japanese wording has not been checked by a native reader. Human review of the look, sign clutter at racing speed, physical controls, audio, play with networking disconnected and other hardware remain unverified. The programme continues with P15a, the interface, or P9.6b, Ridge Heights and Akari Pass. Wait for feedback before starting either.
+
+### P12a · Coachwork · 22 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightCoachwork-20261221-220836-378/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. My cars shows all three bodies. Customise shows the fitted parts. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder.
+
+**Review** — Open `LocalOnly/QA/20261222-035610-028/Coachwork.html`. Drag the divider to compare the old and new cars in eight views, seven on High and one on Low. The gallery below shows each car from the front, side and rear, with standard and fitted parts. The page contains its own pictures.
+
+**Cars** — All three bodies are new. The Kite RS is a compact hatch with a front light bar, dark lamp panel and black arch trims. The Veil S2 is a low two-door coupe with slim running lights above separate headlamps, bonnet vents and side intakes. The Sumit GT is a fastback four-door with a full-width light bar and vents behind the front wheels. Each has its own wheels, brake discs and calipers, flush handles, a rear plate and rear light bar. On High the windows show seats, a dashboard and a driver on the right-hand side. The seat is empty in the garage. Tail lamps brighten under braking. Current production cars informed the general style. The shapes are original and carry no real badge, name or number.
+
+**Implementation** — `CarShape` builds a body from smooth curves, cuts the wheel arches and lays glass, lamps and panel gaps on the surface. `CarDesigns` holds the three designs, `CarWheel` the tyres, alloys and brakes, and `CarMeshes` prepares them on background threads and shares them between cars. `CarMaterials.hlsl` draws the fittings and what the paint and windows reflect. Keep the `Coat` list in `CarShape.cs` in step with it. The visible body sits 6.2 cm lower than the physics body so that the tyres fill the arches. Collision shapes, wheel positions, tuning, part numbers, prices and the save format are unchanged.
+
+**Reproduce** — Close the editor and run these from the project root.
+
+~~~powershell
+.\Tools\Phase1.ps1 Prepare
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Look
+.\Tools\Phase1.ps1 Glance -Player 'LocalOnly\Builds\P1-20261221-215439-280\Midnight.exe'
+.\Tools\Phase1.ps1 Fleet
+.\Tools\Phase1.ps1 CareerChecks -Player 'LocalOnly\Builds\P1-20261221-215439-280\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -Player 'LocalOnly\Builds\P1-20261221-215439-280\Midnight.exe'
+.\Tools\Phase1.ps1 Preview
+~~~
+
+**Evidence** — IDs refer to `LocalOnly/QA`.
+
+- `20261222-024808-265` and `20261222-032002-596` · The old cars on the Lamplight development player. These are the “before” pictures and times.
+- `20261222-032301-343` · The first Prepare failed to compile one of the new tests. Corrected, then `20261222-032416-607` passed.
+- `20261222-032513-212`, `20261222-032959-508`, `20261222-033621-048` and `20261222-035007-499` · Four picture rounds. They corrected missing tyres, broken panel gaps, flat bright paint, glowing number plates, pink tail lamps, tall wheel-arch gaps and large white patches on the side windows.
+- `20261222-035426-930` · Development player `P1-20261221-215439-280`, used for every check below except Fleet. Look passed menus, map, virtual controls, music, landmark approaches at 99.2–99.3 km/h and all five approaches to D at 91.3–91.6 km/h.
+- `20261222-035610-028` · Sixteen views on High and seven on Low, plus the car gallery.
+- `20261222-035709-131` · All 73 Edit Mode tests passed. Fifteen are new. They check overall size, left and right symmetry, outward-facing surfaces and tyres, lamps and glass, wheel clearance in the arches and mesh size.
+- `20261222-035740-842` · Fleet results match the P9 run `20261216-191053-953` to every printed digit for 0–100 km/h, stopping distance, two-minute peak speed and the passing test. This check builds its own development player, `P1-20261221-215751-894`, from the same code.
+- `20261222-035857-164` · Twelve career races, purchases, save recovery and reload passed.
+- `20261222-040139-689` and `20261222-040445-805` · All 22 Quick Race events completed on Low and on High with every gate passed and zero test-driver recoveries.
+
+**Frame times** — RTX 3050 Laptop GPU, Direct3D 12, 1920×1080 window, frame cap off, 120 frames per view with the car stationary. Milliseconds.
+
+| View | Old cars median | New cars median | New cars p95 | New cars maximum |
+| --- | ---: | ---: | ---: | ---: |
+| High · R01 grid, three rivals | 12.03 | 12.12 | 12.51 | 12.80 |
+| High · Garage | 8.45 | 8.87 | 9.18 | 9.35 |
+| High · Parked car | 9.36 | 9.49 | 9.90 | 10.16 |
+| High · D–G market street | 10.90 | 11.00 | 11.43 | 11.78 |
+| High · E junction | 10.02 | 10.15 | 10.52 | 10.77 |
+| Low · R01 grid, three rivals | 3.58 | 3.73 | 3.89 | 8.91 |
+| Low · Parked car | 3.12 | 3.26 | 3.35 | 3.41 |
+
+The race samples ran with vertical sync at 144 Hz, Low at 1280×720 with 75% internal resolution and High at 1920×1080. Low took 183.75 s and peaked at 957 MiB of process working memory. High took 189.56 s and peaked at 997 MiB.
+
+| Race sample | Median | p95 | p99 | Maximum |
+| --- | ---: | ---: | ---: | ---: |
+| R01 Low | 6.95 | 6.95 | 6.98 | 13.90 |
+| R01-Market Low | 6.95 | 6.95 | 6.95 | 6.95 |
+| R06 Low | 6.95 | 6.95 | 6.96 | 6.96 |
+| R10 Low | 6.95 | 6.95 | 6.96 | 13.90 |
+| R10-Market Low | 6.95 | 6.95 | 6.95 | 6.95 |
+| R13 Low | 6.95 | 6.95 | 6.96 | 6.97 |
+| R16 Low | 6.95 | 6.95 | 6.98 | 7.03 |
+| R18 Low | 6.95 | 6.95 | 6.95 | 6.95 |
+| R21 Low | 6.95 | 6.95 | 6.95 | 6.96 |
+| R01 High | 13.85 | 14.08 | 14.22 | 14.34 |
+| R01-Market High | 7.17 | 14.11 | 14.26 | 14.39 |
+| R06 High | 6.94 | 14.04 | 14.14 | 14.20 |
+| R10 High | 7.01 | 14.04 | 14.19 | 14.33 |
+| R10-Market High | 7.20 | 14.02 | 14.18 | 14.21 |
+| R13 High | 7.22 | 14.04 | 14.20 | 19.30 |
+| R16 High | 6.94 | 7.21 | 14.13 | 14.16 |
+| R18 High | 6.99 | 14.09 | 14.22 | 14.38 |
+| R21 High | 6.94 | 7.16 | 14.16 | 14.24 |
+
+Every High median was 13.85 ms or less and every p95 14.11 ms or less, inside the 16.7 ms target. One sampled race had a frame over it, R13 at 19.30 ms. The cause is not known. Temperature was not recorded in this run.
+
+**Packaging** — `20261222-040822-910` · The release build and a fresh ZIP extraction both launched, ran 180 test track frames and returned to the title. The driving tests used the development build. All 190 archived files matched the extraction by SHA-256, including the guide, credits and 20 notices. The 49.83 MiB ZIP excludes loose MP3s, game profiles, logs and debugging symbols. SHA-256 `AED5859982E9C76143B8E7D8F3A1209F080852EF2410BD8C2457346983BC27A8`.
+
+**Limits and next step** — D: had about 79 GiB free at the start and 75.8 GiB at the last check. No downloads, spending, new dependencies or publication. The Lamplight package remains available. Every rival still drives the Kite RS. Panel gaps break into dashes at a distance. Reflections of shop fronts in the paint are generated and do not mirror the exact street. Low leaves out the car interior. Tyres passing into the arches on hard landings have not been reviewed. Human review of the look, visibility at speed, physical controls, audio, play with networking disconnected and other hardware remain unverified. The realism programme continues with P9.6a, which rebuilds the Old Quarter and Glass Mile. Wait for feedback before starting it.
+
+### P9.4 · Lamplight · 22 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightLamplight-20261221-205918-128/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. Choose Free drive in Garage Quay and head for D. Settings switches between High and Low. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder.
+
+**Review** — Open `LocalOnly/QA/20261222-024808-265/Lamplight.html`. Drag the divider to compare Lantern Row with Lamplight in 19 views. Sixteen use High and three use Low. Both sides use the same cameras, 1080p window and frame-timing method. The page contains its own pictures. The full-size originals are in this folder and in `20261222-021809-491`.
+
+**Light** — `CityLamps` records every street lamp, ceiling light, shop front and large sign while the city is generated: 7,888 lights in total. It sorts them into 20 m squares and keeps the twelve strongest per square. The shader reads the list for its own square, eight lamps on Low and twelve on High, so there is no lighting work per frame on the CPU. Every surface shares one diffuse and highlight model in `NightLight.hlsl`. Cars cast a soft shadow from each nearby lamp. Dipped headlights light the road, walls and reflectors ahead. Night Market's junction has five new 15 m lighting masts, one behind each kerb corner, because the street lamps stop at the crossings.
+
+**Road and picture** — `WetRoad.hlsl` replaces the painted pink and blue smears. On High the wet road traces reflections through the rendered frame. Roads draw last for this reason (queue 2501). Reflections of objects outside the frame fall back to the sky. High also adds contact shading, a depth pass and bloom. Both presets use ACES film response, HDR colour grading and a light vignette. The purple sky, very large moon and continuous neon edge strips are gone. White edge lines, coloured reflectors and hooded lamps every 12 strips take their place.
+
+**Implementation** — `MidnightURP.asset` now has two renderers. `Forward.asset` serves Low and `ForwardHigh.asset` adds contact shading for High. Prepare creates the second one. Edit it through `PhaseOneBuild.PrepareHighRenderer`. New lights must be registered before `Lamps.Bake()` in `QuayStreets`. The road graph, collisions, handling, gates, race routes, career and save format are unchanged.
+
+**Reproduce** — Close the editor and run these from the project root. Glance builds a development player unless `-Player` names one.
+
+~~~powershell
+.\Tools\Phase1.ps1 Prepare
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Look
+.\Tools\Phase1.ps1 Glance -Player 'LocalOnly\Builds\P1-20261221-204559-109\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -Player 'LocalOnly\Builds\P1-20261221-204559-109\Midnight.exe'
+.\Tools\Phase1.ps1 Preview
+~~~
+
+**Evidence** — IDs refer to `LocalOnly/QA`.
+
+- `20261222-021809-491` · The P9.3 code with the new Glance check, taken before any visual change. These are the “before” pictures and times.
+- `20261222-022838-837`, `20261222-023158-921` and `20261222-023644-543` · Three tuning rounds. They corrected weak lamp pools, neon and tail lamps burning out to white, square grain in the asphalt, sparkling lamp reflections, flickering distant windows and unlit retaining walls.
+- `20261222-024045-110` passed the Look check, but review found the middle of the D junction nearly black from the A, E and F approaches. The yellow box and far kerbs had disappeared. Added the five corner masts and discarded that build. Its Low race run (`20261222-024410-384`) was stopped before completion and is not evidence.
+- `20261222-024516-636` · Development player `P1-20261221-204559-109` passed menu, map, virtual controls, all four music outputs, 15 street cameras and 8 landmark approaches at 99.2–99.3 km/h. All 5 approaches to D kept wheel contact and camera clearance at 91.3–91.6 km/h. Reviewed the captures of all five approaches for lane markings, crossings, the yellow box and signs.
+- `20261222-024808-265` · Same player. Sixteen views on High and seven on Low for the comparison viewer. The lamp map has 405×353 squares. 25,651 contain light and 3,662 use all twelve places.
+- `20261222-024859-086` · All 58 Edit Mode tests passed. Four are new. They check the lamp sorting against a separately written calculation, lamps beyond the map edge, both shader passes and the two renderer settings.
+- `20261222-024925-780` and `20261222-025401-198` · Same player. All 22 Quick Race events completed on Low and on High with every gate passed, zero test-driver recoveries and no career payouts.
+- `20261222-025232-575` · The first High run closed after three clean races with a normal shutdown, no error in its log and no crash in the Windows event log. A closed window would look the same, but the cause is not confirmed. Not counted. Its R01 sample reached 17.44 ms. The repeat above completed on the same player.
+
+**Frame times** — RTX 3050 Laptop GPU, Direct3D 12, 1920×1080 window. Glance turns the frame cap off and takes 120 frames per view with the car stationary. Milliseconds.
+
+| View | Lantern Row median | Lamplight median | Lamplight p95 | Lamplight maximum |
+| --- | ---: | ---: | ---: | ---: |
+| High · R01 grid, three rivals | 2.42 | 12.03 | 13.94 | 14.26 |
+| High · D–G market street | 2.70 | 10.90 | 11.69 | 11.95 |
+| High · E junction | 2.03 | 10.02 | 10.45 | 11.38 |
+| High · D junction | 2.05 | 9.35 | 9.76 | 10.49 |
+| High · Parked car | 2.27 | 9.36 | 9.81 | 10.14 |
+| High · Ferry Tunnel | 1.57 | 7.05 | 7.70 | 8.23 |
+| High · Akari Pass | 1.59 | 6.34 | 6.79 | 7.12 |
+| Low · R01 grid, three rivals | 1.53 | 3.58 | 4.15 | 11.62 |
+| Low · D–G market street | 1.53 | 3.92 | 4.06 | 5.08 |
+| Low · D junction | 1.19 | 3.16 | 3.60 | 6.03 |
+
+Across all 16 High views the highest median was 12.03 ms and the highest p95 13.94 ms. Across 7 Low views they were 3.92 ms and 4.15 ms. The Low rows here use a 1080p window.
+
+The race samples below ran with vertical sync at the display refresh rate of 144 Hz. Low used 1280×720 at 75% internal resolution and High 1920×1080 at 100%. Low took 184.98 s and peaked at 910 MiB of process working memory. High took 190.32 s and peaked at 938 MiB.
+
+| Race sample | Median | p95 | p99 | Maximum |
+| --- | ---: | ---: | ---: | ---: |
+| R01 Low | 6.94 | 7.10 | 13.72 | 15.22 |
+| R01-Market Low | 6.95 | 7.03 | 7.08 | 8.99 |
+| R06 Low | 6.94 | 7.08 | 7.15 | 7.15 |
+| R10 Low | 6.95 | 7.08 | 7.51 | 13.41 |
+| R10-Market Low | 6.94 | 7.10 | 7.23 | 8.14 |
+| R13 Low | 6.95 | 7.11 | 9.60 | 11.28 |
+| R16 Low | 6.95 | 7.05 | 7.24 | 7.98 |
+| R18 Low | 6.95 | 7.05 | 9.00 | 11.74 |
+| R21 Low | 6.94 | 7.08 | 8.35 | 29.79 |
+| R01 High | 13.84 | 14.03 | 14.13 | 14.22 |
+| R01-Market High | 13.64 | 13.99 | 14.33 | 19.07 |
+| R06 High | 6.95 | 13.98 | 14.17 | 14.18 |
+| R10 High | 13.39 | 14.08 | 19.82 | 27.43 |
+| R10-Market High | 13.78 | 14.02 | 14.08 | 14.11 |
+| R13 High | 11.18 | 14.11 | 14.30 | 16.84 |
+| R16 High | 6.95 | 7.08 | 14.01 | 14.20 |
+| R18 High | 6.96 | 13.98 | 14.14 | 15.01 |
+| R21 High | 6.95 | 7.06 | 7.19 | 13.86 |
+
+High costs far more than Lantern Row. Every High median was 13.84 ms or less and every p95 14.11 ms or less, inside the 16.7 ms target. Single frames went over it in 3 of 9 samples: R01-Market (19.07 ms), R10 (27.43 ms), R13 (16.84 ms). The R10 p99 was 19.82 ms. The cause of these frames is not known. A frame that takes longer than 6.94 ms misses a 144 Hz refresh, so the busiest High scenes run at about 72 frames per second on this display where Lantern Row held 144. During this run the graphics card reached 87 °C and reported a thermal clock limit in 62 of its 90 samples under load (`GraphicsCard.csv`). The races run at 32 times normal speed between samples, which heats the computer more than ordinary play. A long session at normal speed has not been measured.
+
+**Packaging** — `20261222-025907-107` · The release build and a fresh ZIP extraction both launched, ran 180 test track frames and returned to the title. The driving tests used the development build. All 190 archived files matched the extraction by SHA-256, including the guide, credits and 20 notices. The 49.81 MiB ZIP excludes loose MP3s, game profiles, logs and debugging symbols. SHA-256 `477F01FE5E5F0590412A2873B4B4F184181A3CA4AA325F80CD0F6544E8CC947E`. An earlier attempt (`20261222-025735-564`) built and launched but made no ZIP, because `Phase1.ps1` relied on a Windows compression library that a new PowerShell window does not load. The script now loads it.
+
+**Limits and next step** — D: had about 80 GiB free at the start and 77.55 GiB at the last check. No downloads, spending, new dependencies or publication. The Lantern Row package remains available. Reflections only show what is on screen, so they fade near the edges of the picture. Small speckles can appear where a thin pole is reflected. Lamp light passes through buildings because only cars cast lamp shadows. Cars still have flat, boxy panels, and districts outside Night Market still have simple towers. Human review of the look, visibility at speed, physical controls, audio, play with networking disconnected and other hardware remain unverified. The realism programme continues with P12a car bodies. Wait for feedback before starting it.
 
 ### P9.3 · Lantern Row · 22 December 2026
 

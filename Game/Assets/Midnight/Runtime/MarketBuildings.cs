@@ -27,7 +27,7 @@ namespace Midnight
             void Services(Street road,int side)
             {
                 MarketPassage? last=null;
-                var b=new MarketBuilder();
+                var b=new MarketBuilder(Lamps);
                 int count=0;
                 foreach(var p in MarketPassage.Along(road,side))
                 {
@@ -37,14 +37,14 @@ namespace Midnight
                     if(p.HasAlley) lanes++;
                     if(++count<5) continue;
                     FlushBlock(b);
-                    b=new MarketBuilder();
+                    b=new MarketBuilder(Lamps);
                     count=0;
                 }
                 FlushBlock(b);
             }
             void Build(IEnumerable<MarketLot> plots)
             {
-                var b=new MarketBuilder();
+                var b=new MarketBuilder(Lamps);
                 int count=0;
                 foreach(var plot in plots)
                 {
@@ -52,13 +52,13 @@ namespace Midnight
                     lots++;
                     if(++count<4) continue;
                     FlushBlock(b);
-                    b=new MarketBuilder();
+                    b=new MarketBuilder(Lamps);
                     count=0;
                 }
                 FlushBlock(b);
             }
             Build(MarketLayout.Corners());
-            var seating=new MarketBuilder();
+            var seating=new MarketBuilder(Lamps);
             foreach(var seat in MarketPassage.Seating()) seating.Seating(seat);
             FlushBlock(seating);
             foreach(char end in "EG")
@@ -68,7 +68,7 @@ namespace Midnight
                 Build(MarketLayout.Row(road,1));
                 Services(road,-1);
                 Services(road,1);
-                var lamps=new MarketBuilder();
+                var lamps=new MarketBuilder(Lamps);
                 lamps.Strings(road);
                 lamps.shell.Build(parent,facade,world);
                 vertices+=lamps.shell.Count;
@@ -81,11 +81,15 @@ namespace Midnight
 
         sealed partial class MarketBuilder
         {
-            public readonly Surface shell=new Surface(),trim=new Surface();
+            public Surface shell=new Surface(),trim=new Surface();
+            // Start the next batch. Helpers that hold this builder keep working.
+            public void Renew() { shell=new Surface();trim=new Surface(); }
+            readonly CityLamps lamps;
+            public MarketBuilder(CityLamps lamps)=>this.lamps=lamps;
             MarketLot lot;
             const float Floor=MarketLot.Storey, DeckHeight=MarketLot.ArcadeHeight;
             // The channel values below correspond to the material codes in MarketMaterials.hlsl.
-            const int Cement=1,Brick=2,Tile=3,Alloy=4,Timber=5,Shutter=6,
+            public const int Cement=1,Brick=2,Tile=3,Alloy=4,Timber=5,Shutter=6,
                 Room=7,Display=8,Light=9,Fan=10,Paper=11,Rail=12,RoofTile=13,Ground=14,Dining=15,Poster=16,Bottles=17,Icon=18,Menu=19;
             const int Ink=0x203042,Bronze=0xAD764B,Oak=0x935335,Iron=0x4C5964,
                 Amber=0xFFAA4D,Cream=0xFFE1AF,Rose=0xFF5053,Jade=0x46E2CE;

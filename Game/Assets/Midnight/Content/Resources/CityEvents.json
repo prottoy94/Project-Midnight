@@ -23,6 +23,11 @@
     {"id":"R19","title":"Tide Line","path":"QRT","format":"Trial","laps":1,"rivals":0,"gold":109},
     {"id":"R20","title":"Last Departure","path":"ISVWX","format":"Sprint","laps":1,"rivals":3,"gold":0},
     {"id":"R21","title":"Runway Lights","path":"RSVYX","format":"Sprint","laps":1,"rivals":3,"gold":0},
-    {"id":"R22","title":"Cargo Shift","path":"XWY","format":"Trial","laps":1,"rivals":0,"gold":99}
+    {"id":"R22","title":"Cargo Shift","path":"XWY","format":"Trial","laps":1,"rivals":0,"gold":99},
+    {"id":"R23","title":"Dragon Parade","path":"12341","format":"Circuit","laps":2,"rivals":3,"gold":0},
+    {"id":"R24","title":"Lantern Street","path":"L4132","format":"Sprint","laps":1,"rivals":3,"gold":0},
+    {"id":"R25","title":"Nine Bends","path":"25N","format":"Trial","laps":1,"rivals":0,"gold":240},
+    {"id":"R26","title":"Up to the Summit","path":"M125N","format":"Sprint","laps":1,"rivals":3,"gold":0},
+    {"id":"R27","title":"Down to Dragon Gate","path":"N5234L","format":"Sprint","laps":1,"rivals":3,"gold":0}
   ]
 }

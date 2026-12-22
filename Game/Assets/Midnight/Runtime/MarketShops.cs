@@ -93,6 +93,7 @@ namespace Midnight
                     trim.CheckFit(small,lot);
                     if(!closed)
                     {
+                        lamps.Glow(At(x,2.5f,1.7f),fill,transit?6:4.2f,13);
                         // Light pools on the walkway, evaluated on the local plane.
                         var front=At(x,.215f,3.3f);
                         var back=At(x,.215f,.06f);
@@ -181,6 +182,7 @@ namespace Midnight
                 // Brackets stand clear of the balconies. Both approaches see
                 // correctly oriented lettering on the two sides of the blade.
                 Box(Ink,Alloy,x,y,z,.32f,5.71f,2.19f);
+                lamps.Glow(At(x,y,z+1.6f),colour,9,20);
                 for(int side=-1;side<=1;side+=2)
                 {
                     Box(Iron,Alloy,x,y+side*2.35f,.1f,.16f,.13f,2.44f);
@@ -211,7 +213,10 @@ namespace Midnight
                         shell.Quad(a,b,b-Up*.058f,a-Up*.058f,true);
                         shell.Coat(Ink,Alloy);
                         if(j>-7 && j<7)
+                        {
                             Lantern(x,Height(x)-.425f,0,.55f,.82f,j%2==0?0xFF6137:Amber);
+                            if(j%3==0) lamps.Glow(At(x,Height(x)-.9f,0),0xFF8A4A,3.2f,14);
+                        }
                     }
                 }
             }

@@ -9,6 +9,8 @@ namespace Midnight
     internal sealed partial class QuayStreets
     {
         public readonly TrainingGround Kit;
+        internal readonly CityLamps Lamps=new CityLamps();
+        readonly CityLandscape land=new CityLandscape();
         readonly Transform streets=new GameObject("Midnight city").transform;
         public readonly GameObject Event=new GameObject("Race overlay");
         readonly GameObject guide=new GameObject("Racing line");
@@ -17,6 +19,7 @@ namespace Midnight
         public static Vector3 Bay=>CityRoads.Node('G')+Vector3.left*44;
         const string Mint="38ECD9", Coral="FF5169", Gold="FFBF49", Ice="DBECFF";
 
+        static int vertexTotal;
         sealed class Surface
         {
             readonly List<Vector3> vertices=new List<Vector3>();
@@ -34,21 +37,33 @@ namespace Midnight
             public int Count=>vertices.Count;
 
             [System.Diagnostics.Conditional("DEVELOPMENT_BUILD"),System.Diagnostics.Conditional("UNITY_EDITOR")]
-            public void CheckFit(int start,MarketLot plot,float projection=MarketLot.Projection)
+            public void CheckFit(int start,MarketLot plot,float projection=MarketLot.Projection,float slack=.002f)
             {
                 var across=plot.Across;
                 for(int i=start;i<vertices.Count;i++)
                 {
                     var d=vertices[i]-plot.Front;
                     var z=Vector3.Dot(d,plot.Face);
-                    if(Mathf.Abs(Vector3.Dot(d,across))>plot.Width*.5f+.002f ||
-                        z>projection+.002f || z < -plot.Depth-.002f)
+                    if(Mathf.Abs(Vector3.Dot(d,across))>plot.Width*.5f+slack ||
+                        z>projection+slack || z < -plot.Depth-slack)
                         throw new System.InvalidOperationException($"Decoration outside {plot.Name} at {vertices[i]}");
                 }
             }
+            // How far a building reaches past its sides, its front limit and its back.
+            public Vector3 Overhang(int start,MarketLot plot,float reach)
+            {
+                var worst=Vector3.one*-100;
+                for(int i=start;i<vertices.Count;i++)
+                {
+                    var d=vertices[i]-plot.Front;
+                    float z=Vector3.Dot(d,plot.Face);
+                    worst=Vector3.Max(worst,new Vector3(Mathf.Abs(Vector3.Dot(d,plot.Across))-plot.Width*.5f,z-reach,-z-plot.Depth));
+                }
+                return worst;
+            }
             // Window UVs carry a constant room index in the integer portion
             // of U. A material code in alpha keeps each block in one batch.
-            public void Coat(int rgb,int finish,int room=0)
+            public void Coat(int rgb,int finish,int room=0,int floors=0)
             {
                 if(finishes==null)
                 {
@@ -60,8 +75,17 @@ namespace Midnight
                 {
                     int k=finishes.Count%4;
                     finishes.Add(colour);
-                    roadUV.Add(new Vector2(2*room+(k>=2?1:0),k==1||k==2?1:0));
+                    roadUV.Add(new Vector2(2*room+(k>=2?1:0),2*floors+(k==1||k==2?1:0)));
                 }
+            }
+            // One character of the sign sheet on the last quad. Spans are
+            // measured from the middle of its cell.
+            public void Stamp(int rgb,int finish,int slot,float halfWidth,float halfHeight)
+            {
+                Coat(rgb,finish);
+                for(int k=0;k<4;k++)
+                    roadUV[roadUV.Count-4+k]=new Vector2(2*slot+.5f+(k>=2?halfWidth:-halfWidth),
+                        .5f+(k==1||k==2?halfHeight:-halfHeight));
             }
             public void Panel(Vector3 p,Vector3 q,float height)
             {
@@ -85,11 +109,30 @@ namespace Midnight
                 roadUV=new List<Vector2>(vertices.Count);
                 foreach(var p in vertices) roadUV.Add(new Vector2(p.x-centre.x,p.z-centre.z));
             }
-            public void LaneUV(float a,float b,float half=CityRoads.HalfWidth)
+            // Metres along the road and height for the last double-sided wall,
+            // so its stones run on from one piece to the next.
+            public void Course(Vector3 a,Vector3 b,float from,float to)
+            {
+                for(int k=vertices.Count-8;k<vertices.Count;k++)
+                {
+                    var v=vertices[k];
+                    bool first=(v-a).x*(v-a).x+(v-a).z*(v-a).z<(v-b).x*(v-b).x+(v-b).z*(v-b).z;
+                    roadUV[k]=new Vector2(16+(first?from:to),v.y);
+                }
+            }
+            // Tree crowns store a direction for each corner of the last quad.
+            public void Crown(int rgb,int finish,Vector2 low,Vector2 high)
+            {
+                Coat(rgb,finish);
+                for(int k=0;k<4;k++)
+                    roadUV[roadUV.Count-4+k]=new Vector2(8+(k>=2?high.x:low.x),k==1||k==2?high.y:low.y);
+            }
+            public void LaneUV(float a,float b,float half=CityRoads.HalfWidth)=>LaneUV(a,b,-half,half);
+            public void LaneUV(float a,float b,float left,float right)
             {
                 if(roadUV==null) roadUV=new List<Vector2>();
-                roadUV.Add(new Vector2(-half,a));roadUV.Add(new Vector2(-half,b));
-                roadUV.Add(new Vector2(half,b));roadUV.Add(new Vector2(half,a));
+                roadUV.Add(new Vector2(left,a));roadUV.Add(new Vector2(left,b));
+                roadUV.Add(new Vector2(right,b));roadUV.Add(new Vector2(right,a));
             }
             public void Box(Vector3 centre,Vector3 f,Vector3 size)
             {
@@ -102,18 +145,22 @@ namespace Midnight
                 Quad(a,b,b+y,a+y); Quad(c,d,d+y,c+y);
                 Quad(b,c,c+y,b+y); Quad(d,a,a+y,d+y);
             }
-            public void Build(Transform parent,Material mat,List<Mesh> owned,bool solid=false)
+            public void Build(Transform parent,Material mat,List<Mesh> owned,bool solid=false,int layer=0)
             {
                 if(vertices.Count==0) return;
+                vertexTotal+=vertices.Count;
                 var mesh=new Mesh {name=parent.name+" surface",indexFormat=IndexFormat.UInt32};
                 if(mat.GetFloat("_Kind")==9) indices.Reverse();
                 mesh.SetVertices(vertices);
                 if(roadUV!=null) mesh.SetUVs(0,roadUV);
                 if(finishes!=null) mesh.SetColors(finishes);
                 mesh.SetTriangles(indices,0); mesh.RecalculateNormals();
+                // Scenery is never read back, so keep a single copy on the graphics card.
+                if(!solid) mesh.UploadMeshData(true);
                 owned.Add(mesh);
                 var child=new GameObject(solid?"Drive surface":"Detail",typeof(MeshFilter),typeof(MeshRenderer));
                 child.transform.SetParent(parent,false);
+                child.layer=layer;
                 child.GetComponent<MeshFilter>().sharedMesh=mesh;
                 child.GetComponent<MeshRenderer>().sharedMaterial=mat;
                 if(solid) child.AddComponent<MeshCollider>().sharedMesh=mesh;
@@ -137,16 +184,24 @@ namespace Midnight
         {
             var night=Resources.Load<Material>("HarbourNight");
             Kit=new TrainingGround(night?night:original,false);
+            CitySigns.Prepare();
+            vertexTotal=0;
             foreach(var road in CityRoads.Links)
                 if(!titleOnly || NightDistrict.Zone(road.Id)<6) BuildLink(road);
-            for(char id='A';id<=(titleOnly?'I':CityRoads.Last);id++) Intersection(id);
+            foreach(char id in titleOnly?"ABCDEFGHI":CityRoads.Ids) Intersection(id);
             MarketBuildings();
+            DistrictStreets(titleOnly);
             Surroundings(titleOnly);
             Horizon();
             Garage();
             Flush(streets,world);
+            Panorama();
+            Lamps.Bake();
             beacon=Kit.Part(streets,"Next gate",Vector3.zero,new Vector3(25,.025f,.19f),Gold);
+            beacon.GetComponent<Renderer>().sharedMaterial=Kit.Tint(Gold,Lit);
             Show(false);
+            // Clear what building the city left behind now, before anything moves.
+            if(Application.isPlaying) System.GC.Collect();
         }
 
         static void Stripe(Surface s,RoadLine l,float from,float to,float lane,float width,float h)
@@ -156,18 +211,36 @@ namespace Midnight
                 l.Lane(to,lane+width*.5f)+up,l.Lane(from,lane+width*.5f)+up);
         }
 
+        // Shader finishes for lamps, signs and reflectors.
+        const int Reflector=3, Lit=6, LampHead=8;
+        static string LampColour(Street e)
+        {
+            if(e.Level==Deck.Tunnel) return CityLamps.Sodium;
+            if(e.Level==Deck.Bypass) return CityLamps.Cool;
+            switch(NightDistrict.Zone(e.Id))
+            {
+                case 0:case 3:case 6:return CityLamps.Sodium;
+                case 1:return CityLamps.Neutral;
+                case 7:case NightDistrict.Chinatown:case NightDistrict.Hills:return CityLamps.Warm;
+                default:return CityLamps.Cool;
+            }
+        }
+
         void BuildLink(Street e)
         {
             var parent=new GameObject(e.Id+" / "+e.Level).transform;
             parent.SetParent(streets,false);
+            int zone=NightDistrict.Zone(e.Id);
+            if(zone==NightDistrict.Hills) { HillRoad(e,parent);return; }
             var l=e.Line;
             var road=new Surface(); var walls=new Surface();
-            var market=new Surface(); var rail=new Surface();
+            var market=new Surface(); var rail=new Surface(); var town=new Surface();
             bool tunnel=e.Level==Deck.Tunnel;
             bool bypass=e.Level==Deck.Bypass;
             bool quay=e.Id=="DG";
             string left=tunnel?Gold:bypass?"6BDFFF":DistrictColour(NightDistrict.Zone(e.Id));
             string right=tunnel?"FF7750":bypass?"BD90FF":Coral;
+            string lamp=LampColour(e);
             int count=Mathf.CeilToInt((l.Length-196)/3);
             for(int i=0;i<count;i++)
             {
@@ -183,7 +256,7 @@ namespace Midnight
                 }
                 Stripe(road,l,a,b,0,28,0);
                 road.LaneUV(a,b);
-                if(i%3==0) Stripe(Paint("91A2B9"),l,a,b,0,.17f,.042f);
+                if(i%3==0) Stripe(Paint(RoadWhite,Lining),l,a,b,0,.17f,.042f);
                 bool inside=tunnel && a>230 && b<l.Length-230;
                 float height=inside?8.8f:1.12f;
                 for(int j=-1;j<=1;j+=2)
@@ -191,6 +264,19 @@ namespace Midnight
                     var p=l.Lane(a,14*j); var q=l.Lane(b,14*j);
                     var top=Vector3.up*height;
                     walls.Quad(p,q,q+top,p+top,true);
+                    if(zone==NightDistrict.Chinatown)
+                    {
+                        // A painted band and a red cap along the top of the barrier.
+                        var near=l.Side(a)*(-j*.014f);
+                        Vector3 u=(j>0?q:p)+near,v=(j>0?p:q)+near;
+                        town.Quad(u+Up*.68f,u+Up*1.04f,v+Up*1.04f,v+Up*.68f);
+                        town.Coat(0xFFFFFF,MarketBuilder.Beam49,2);
+                        town.Quad(u+Up*.60f,u+Up*.68f,v+Up*.68f,v+Up*.60f);
+                        town.Quad(u+Up*1.04f,u+Up*1.16f,v+Up*1.16f,v+Up*1.04f);
+                        var back=l.Side(a)*(j*.20f);
+                        town.Quad(u+Up*1.16f,u+back+Up*1.16f,v+back+Up*1.16f,v+Up*1.16f,true);
+                        town.Coat(0xA92A1C,MarketBuilder.Timber);
+                    }
                     if(i==0 || i==count-1)
                     {
                         // Seal the narrow shoulder where the round junction joins a straight guardrail.
@@ -198,22 +284,28 @@ namespace Midnight
                         var end=edge+l.Side(i==0?a:b)*(j*6);
                         walls.Quad(edge,end,end+top,edge+top,true);
                     }
-                    var light=Paint(j<0?left:right,6);
-                    Stripe(light,l,a,b,12.95f*j,.26f,.05f);
-                    var offset=Vector3.up*(inside?3.2f:.78f)-l.Side(a)*(.12f*j);
-                    light.Quad(p+offset,q+offset,q+offset+Vector3.up*.15f,p+offset+Vector3.up*.15f,true);
-                    if(i%12==0)
+                    Stripe(Paint(RoadWhite,Lining),l,a,b,12.95f*j,.15f,.034f);
+                    var f=l.Forward(a);
+                    var inward=l.Side(a)*-j;
+                    if(i%2==0) // Reflectors on the barrier show the line of the road ahead.
+                        Solid(j<0?left:right,p+inward*.08f+Up*.84f,f,.13f,.13f,.05f,Reflector);
+                    if(inside)
                     {
-                        var f=l.Forward(a);
-                        if(inside)
-                            light.Box(p-l.Side(a)*j*6.5f+Vector3.up*8.45f,f,new Vector3(9,.16f,.55f));
-                        else
-                        {
-                            var pole=p+Up*6;
-                            Solid(Steel,p+Up*3,f,.19f,6,.19f);
-                            Solid(Steel,pole-l.Side(a)*j*1.5f,f,3.25f,.2f,.31f);
-                            light.Box(pole-l.Side(a)*j*2.35f-Up*.15f,f,new Vector3(1.6f,.19f,.55f));
-                        }
+                        if(i%6!=0) continue;
+                        var tube=p+inward*6.5f+Up*8.6f;
+                        Solid(Steel,tube+Up*.1f,f,1.1f,.2f,2.9f);
+                        Solid(lamp,tube-Up*.03f,f,.62f,.1f,2.6f,LampHead);
+                        Lamps.Street(tube-Up*.2f,p.y,lamp,70,38);
+                    }
+                    else if(i%12==0 && zone==NightDistrict.Chinatown) DragonLamp(p-inward*.40f,inward,f);
+                    else if(i%12==0)
+                    {
+                        var pole=p+Up*6.6f;
+                        Solid(Steel,p+Up*3.3f,f,.17f,6.6f,.17f);
+                        Solid(Steel,pole+inward*1.3f,f,2.8f,.12f,.14f);
+                        Solid("21293D",pole+inward*2.6f+Up*.02f,f,1.3f,.17f,.5f);
+                        Solid(lamp,pole+inward*2.6f-Up*.09f,f,1.02f,.06f,.36f,LampHead);
+                        Lamps.Street(pole+inward*2.6f-Up*.2f,p.y,lamp,105,44);
                     }
                 }
                 if(inside)
@@ -227,18 +319,20 @@ namespace Midnight
             walls.Build(parent,Kit.Tint(tunnel?"343656":"384668",16),world,true);
             market.Build(parent,Kit.Tint("263045",20),world,true);
             rail.Build(parent,Kit.Tint("657384",Railing),world,true);
+            town.Build(parent,Kit.Tint("FFFFFF",24),world);
             Foundations(e);
             DirectionSigns(e);
-            int zone=NightDistrict.Zone(e.Id);
-            if(zone>=6) OuterDistrict(e,zone);
-            else if(!bypass && !tunnel && zone!=1) Skyline(e);
+            // DistrictStreets builds the Old Quarter, Glass Mile and Chinatown after all the roads.
+            if(zone>6 && zone<NightDistrict.Chinatown) OuterDistrict(e,zone);
+            else if(!bypass && !tunnel && (zone==0 || zone==3)) Skyline(e);
             Flush(parent,world);
             Extras(e,parent);
         }
         static int RoadFinish(Street e)
         {
             int zone=NightDistrict.Zone(e.Id);
-            return zone==6?1:zone==7?0:zone==8?3:zone==9?4:zone;
+            // Finish 1 carries the tram rails of Tin Street.
+            return DistrictLayout.Tram(e)?1:zone==1?2:zone==6 || zone==7 || zone>=NightDistrict.Chinatown?0:zone==8?3:zone==9?4:zone;
         }
         static string RoadColour(Street e)=>e.Level==Deck.Tunnel?"22283B":e.Level==Deck.Bypass?"2C3854":"283349";
 
@@ -247,7 +341,7 @@ namespace Midnight
             var centre=CityRoads.Node(id);
             if(id==MarketRoad.Node) { MarketSquare();return; }
             Plaza(centre,id);
-            var disc=new Surface();var ring=new Surface();
+            var disc=new Surface();var ring=new Surface();var view=new Surface();
             var open=new List<Vector3>();
             foreach(var e in CityRoads.Links)
                 if(e.Id.Contains(id)) open.Add((e.From(id,100)-centre).normalized);
@@ -258,8 +352,9 @@ namespace Midnight
                 var p=centre+a*100;var q=centre+b*100;
                 disc.Quad(centre+a*.02f,p,q,centre+b*.02f);
                 if(open.Exists(v=>Vector3.Dot((a+b).normalized,v)>.987f)) continue;
+                if(Overlook(id,2*i+1)) { view.Panel(p,q,1.1f);continue; }
                 ring.Quad(p,q,q+Vector3.up*1.35f,p+Vector3.up*1.35f,true);
-                Paint("DA9651").Quad(p-a*1.2f+Vector3.up*.04f,p-a*.7f+Vector3.up*.04f,
+                Paint("DA9651",Lining).Quad(p-a*1.2f+Vector3.up*.04f,p-a*.7f+Vector3.up*.04f,
                     q-b*.7f+Vector3.up*.04f,q-b*1.2f+Vector3.up*.04f);
             }
             disc.Quad(centre+new Vector3(-.05f,0,-.05f),centre+new Vector3(-.05f,0,.05f),
@@ -268,40 +363,46 @@ namespace Midnight
             {
                 var r=Vector3.Cross(Up,f);
                 for(int i=-6;i<=6;i++)
-                    Solid("657687",centre+f*89+r*(i*1.92f)+Up*.024f,f,.84f,.01f,3);
+                    Solid(RoadWhite,centre+f*89+r*(i*1.92f)+Up*.024f,f,.84f,.01f,3,Lining);
                 for(int j=-1;j<=1;j+=2)
                 {
                     Solid(Steel,centre+f*84+r*j*26+Up*5,f,.43f,10,.45f);
-                    Solid(Ice,centre+f*84+r*j*26+Up*10,f,1.7f,.44f,1.3f,6);
+                    Solid(NodeLamp(id),centre+f*84+r*j*26+Up*10,f,1.3f,.2f,.9f,LampHead);
+                    Lamps.Street(centre+f*83+r*j*25.4f+Up*9.7f,centre.y,NodeLamp(id),260,72);
                 }
             }
             Streetside(id,centre,open);
             disc.JunctionUV(centre);
             disc.Build(streets,Kit.Tint("222E47",5),world,true);
             ring.Build(streets,Kit.Tint("3D4E65"),world,true);
+            view.Build(streets,Kit.Tint("657384",Railing),world,true);
             Flush(streets,world);
         }
+
+        static string NodeLamp(char id)=>"ABCJNOPZ5".IndexOf(id)>=0?CityLamps.Sodium:
+            "GHILQRSTUVXYW".IndexOf(id)>=0?CityLamps.Cool:CityLamps.Warm;
 
         void Garage()
         {
             Vector3 at=Bay;
             Kit.Part(streets,"Workshop",at+new Vector3(-15,5,0),new Vector3(19,10,38),"213459",true);
-            void Trim(float x,float y,float z,float w,float h,float depth,string color)
-                =>Paint(color).Box(at+new Vector3(x,y,z),Vector3.forward,new Vector3(w,h,depth));
+            void Trim(float x,float y,float z,float w,float h,float depth,string color,int kind=0)
+                =>Paint(color,kind).Box(at+new Vector3(x,y,z),Vector3.forward,new Vector3(w,h,depth));
             Trim(-5.4f,2.5f,0,.3f,5,12,"132138");
             Trim(-1,5.15f,0,10,.28f,19,"0E172A");
             for(int j=0;j<19;j++) Trim(-5.17f,.16f+j*.26f,0,.12f,.052f,14,"283855");
             for(int j=-1;j<=1;j+=2)
             {
-                Trim(j*2.4f,.04f,0,.046f,.035f,10,Mint);
+                Trim(j*2.4f,.04f,0,.046f,.035f,10,Mint,Lit);
                 Trim(-5,2.6f,j*6.3f,.6f,5,.67f,"1F304B");
-                Trim(-4.6f,2.6f,j*6.3f,.15f,5,.27f,Coral);
+                Trim(-4.6f,2.6f,j*6.3f,.15f,5,.27f,Coral,Lit);
                 for(int k=0;k<8;k++) Trim(-1.6f+k*.74f,.045f,j*3.5f,.41f,.016f,.11f,Ice);
                 for(int k=0;k<3;k++) Trim(-3.95f,1+j*.1f,j*(4.4f+.43f*k),1.13f,2.12f,.4f,k==1?Coral:Steel);
-                Trim(-2,4.4f,j*3.9f,6,.12f,.18f,Ice);
+                Trim(-2,4.4f,j*3.9f,6,.12f,.18f,CityLamps.Neutral,LampHead);
+                for(int k=0;k<2;k++) Lamps.Glow(at+new Vector3(-3.4f+k*3.2f,4.15f,j*3.9f),CityLamps.Neutral,14,18);
             }
             Sign("MIDNIGHT",at+new Vector3(-4.88f,2.56f,-2.18f),Vector3.right,.098f,Ice);
-            Trim(-5,1.57f,0,.1f,.09f,11,Mint);
+            Trim(-5,1.57f,0,.1f,.09f,11,Mint,Lit);
         }
 
         public void Show(bool racing,bool debug=false)
@@ -323,7 +424,7 @@ namespace Midnight
             overlay.Clear();
             var line=course.Line;
             for(float d=0;d<line.Length-2;d+=9)
-                Stripe(Paint(Mint),line,d,Mathf.Min(line.Length,d+5),-1,.38f,.105f);
+                Stripe(Paint(Mint,Lit),line,d,Mathf.Min(line.Length,d+5),-1,.38f,.105f);
             Flush(guide.transform,overlay);
             for(float d=0;d<line.Length-30;d+=75)
             {
@@ -331,9 +432,9 @@ namespace Midnight
                 foreach(int side in new[]{-1,1})
                 {
                     var p=line.Lane(d,side*(line.HalfWidth(d)-.6f));
-                    Paint(d==0?Coral:Mint).Box(p+Vector3.up*2.5f,f,new Vector3(.28f,5,.32f));
+                    Paint(d==0?Coral:Mint,Lit).Box(p+Vector3.up*2.5f,f,new Vector3(.28f,5,.32f));
                 }
-                if(d==0) Paint(Coral).Box(line.At(0)+Vector3.up*5,f,new Vector3(2*line.HalfWidth(d)-1,.34f,.4f));
+                if(d==0) Paint(Coral,Lit).Box(line.At(0)+Vector3.up*5,f,new Vector3(2*line.HalfWidth(d)-1,.34f,.4f));
             }
             int tiles=(int)(line.HalfWidth(line.Length)-1)*2;
             for(int i=0;i<tiles;i++)
@@ -342,7 +443,7 @@ namespace Midnight
             // Close only unused exits. The deck over E and tunnel under H never join those nodes.
             var closures=new Surface();
             string path=course.Spec.path;
-            for(char node='A';node<=CityRoads.Last;node++)
+            foreach(char node in CityRoads.Ids)
             {
                 if(!path.Contains(node)) continue;
                 foreach(var e in CityRoads.Links)
@@ -352,7 +453,7 @@ namespace Midnight
                     var f=(e.From(node,111)-p).normalized;
                     float span=2*MarketRoad.Width(e,e.Id[0]==node?110:e.Line.Length-110);
                     closures.Box(p+Vector3.up*.55f,f,new Vector3(span,1.1f,.65f));
-                    Paint(Ice).Box(p+Vector3.up*1.18f,f,new Vector3(span,.12f,.64f));
+                    Paint(Ice,Lit).Box(p+Vector3.up*1.18f,f,new Vector3(span,.12f,.64f));
                 }
             }
             closures.Build(Event.transform,Kit.Tint(Coral),overlay,true);
@@ -369,8 +470,12 @@ namespace Midnight
         {
             foreach(var m in world) Object.Destroy(m);
             foreach(var m in overlay) Object.Destroy(m);
-            if(glow) Object.Destroy(glow);
-            if(profile) Object.Destroy(profile);
+            Lamps.Dispose();
+            if(profile)
+            {
+                foreach(var effect in profile.components) Object.Destroy(effect);
+                Object.Destroy(profile);
+            }
             Kit.Dispose();
         }
     }

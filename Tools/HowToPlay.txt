@@ -1,5 +1,5 @@
-PROJECT MIDNIGHT    /    LANTERN ROW
-Windows x64    |    Phase 9.3 preview    |    Single player
+PROJECT MIDNIGHT    /    DRAGON GATE
+Windows x64    |    Phase 9.8a preview    |    Single player
 
 Extract the whole ZIP to a writable folder. Keep Midnight.exe with its
 neighbouring files. Open Midnight.exe. No Unity installation is needed.
@@ -18,7 +18,9 @@ and elevation range. The list shows distance per lap. G goes back.
 SETTINGS
 On the title screen choose Settings. Use Up and Down to select a row,
 Left and Right to change it and Esc or B to go back. Options save beside
-your garage. Low reduces the internal resolution and roadside detail.
+your garage. High adds road reflections, contact shading, glow and car interiors.
+Low keeps the same street lamps, reduces the internal resolution and
+roadside detail and leaves those effects out.
 Choose HUD size, heading or north up, steady camera, reduced flashes,
 turn symbols and driving assists. Steering and braking assists use the
 marked route during races. You are always in control of the accelerator.
@@ -58,10 +60,10 @@ are final. You can finish the career without buying anything.
 QUICK RACE AND FREE DRIVE
 Press M from the main menu or garage to open every route. Quick races
 save personal bests without affecting career progress or credits.
-Press Tab or RB to cycle filters. Outer roads lists the ten new events.
+Press Tab or RB to cycle filters. Outer roads lists fifteen extra events.
 From All events on a pad, press LB once to reach Outer roads. Try R13
 Silk Circuit in the Old Quarter or R18 Eastbound along the coast. R03,
-R06, R09, R16, R19 and R22 are solo time trials. The twelve career
+R06, R09, R16, R19, R22 and R25 are solo time trials. The twelve career
 events and their unlock requirements are unchanged.
 
 CITY MAP
@@ -97,6 +99,37 @@ routes starts with your first finish on this layout. Your garage and
 career progression carry over when you copy your PlayerData folder
 to this preview with the game closed.
 
+CHINATOWN    /    NINE BENDS
+Chinatown lies in the west of the map. Its junctions are 1, 2, 3 and 4.
+In Free drive choose 1 and arrive from M to pass under Azure Dragon
+Gate. Carry on to 3 along Lantern Street for the temple, its courtyard
+and the festival dragon. Four gates mark the four sides of the district.
+
+The hill road starts at 2, below Black Tortoise Gate, and climbs to
+Lantern Summit at 5. It is narrower than the city streets, with one lane
+each way. Bamboo comes first, then cedar forest, open tea terraces and a
+row of tea houses. A number board marks each of the nine bends. Arrow
+boards show which way a tight bend turns. Stop at the summit railing to
+look back over the city. The road from 5 to N follows blossom trees and
+an open ridge down to Akari Pass.
+
+Under Quick race, Outer roads now ends with five routes for the area:
+R23 Dragon Parade, R24 Lantern Street, R25 Nine Bends, R26 Up to the
+Summit and R27 Down to Dragon Gate.
+
+TIN STREET    /    GLASS MILE
+Two districts have denser streets. In Free drive choose K for Tin Street
+and arrive from D, where the shop signs reach out over the road. Carry
+on to J to follow the tram line. Turn back through M and L for timber
+houses, corner shops and power lines. Choose E for Neon Cross with its
+wall-sized screens and painted crossing, then F for the office towers
+and covered footbridges. High adds the small fittings close to the road.
+
+The trams, parked cars and shops are scenery behind the rail. The tram
+rails and crossing are painted on the road and do not affect grip.
+Shop signs use fonts installed with Windows. A missing font changes how
+some signs look and nothing else.
+
 AFTERGLOW NIGHT DRIVE
 For a waterfront drive from the garage, choose S for Ocean Park and
 follow the coast past Ferry Pier. The observation wheel marks Ocean
@@ -111,6 +144,8 @@ Look for these district landmarks on the way into each junction.
    Z to O    Akari Pass         Broadcast tower above the ridge
    R to S    East Harbour       Ocean Park observation wheel
    W to V    Airport            Terminal One and control tower
+   1 to 3    Chinatown          Temple hall and festival dragon
+   2 to 5    Lantern Hills      Seven-storey lantern tower
 
 High graphics adds a glow around bright signs. Use Reduce flashes to
 soften it or Low to turn it off. Landmarks are scenery viewed from
@@ -151,6 +186,6 @@ garage.pm.bak. If saving fails, check folder permissions and free space.
 Retry from the results screen before leaving.
 
 New career asks before replacing your progress. Back up PlayerData first.
-This preview includes three cars, 22 events, free drive, a test track
+This preview includes three cars, 27 events, free drive, a test track
 and four songs. Decorative scenery is non-solid. There is no traffic
 or online mode.

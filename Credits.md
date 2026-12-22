@@ -1,4 +1,4 @@
-# Project Midnight · Lantern Row
+# Project Midnight · Dragon Gate
 
 An offline, single-player racing game set in an original harbour city.
 
@@ -17,7 +17,7 @@ The game mixes streamed stereo copies with its engine sounds and fades the music
 
 ## Art and sound
 
-Project Midnight's game code, fictional cars, signs, street layouts, crew identities, 3D scenery and surface shaders were developed for this project with Codex. The game generates its vehicle, road, harbour and interface effects in code. The pixel signs use a project-specific letter grid. The Moon Market buildings, sign strokes, neon emblems, cart designs, street fittings, printed graphics and procedural materials are original to Project Midnight. Menus use Unity's built-in GUI font. No external car models, branded liveries, font files or sound-effect packs are included.
+Project Midnight's game code, fictional cars, signs, street layouts, crew identities, 3D scenery and surface shaders were developed for this project with Codex. The street lamp lighting, wet road and reflection shaders in phase 9.4, the car bodies, wheels, brakes, cabins, paint and glass in phase 12a, the Old Quarter and Glass Mile streets, trams, shop signs and screens in phase 9.6a, and Chinatown, its gates and temple, and the hill roads in phase 9.8a, were developed for this project with Claude Code. The Kite RS, Veil S2 and Sumit GT are original shapes. Current production cars informed their general style. No real car was traced, scanned or copied and no maker's name or badge appears. Hong Kong and Tokyo informed the density, proportions and mood of the new streets. The Chinatowns of Yokohama and San Francisco, the hillside town of Jiufen and the mountain roads of Nikko and Hakone informed Chinatown and the hill roads. No real building, gate, temple, shop, brand or sign is reproduced, and signs show everyday words and good wishes such as tea, books, noodles and peace. The game generates its vehicle, road, harbour and interface effects in code. The pixel signs use a project-specific letter grid. Other shop signs are drawn when the game starts from fonts already installed with Windows: Microsoft JhengHei, Yu Gothic and Bahnschrift. Those fonts are not included in this download. The Moon Market buildings, sign strokes, neon emblems, cart designs, street fittings, printed graphics and procedural materials are original to Project Midnight. Menus use Unity's built-in GUI font. No external car models, branded liveries, font files or sound-effect packs are included.
 
 ## Technology
 

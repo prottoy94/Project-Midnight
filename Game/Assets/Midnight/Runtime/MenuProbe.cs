@@ -76,14 +76,14 @@ namespace Midnight
                 yield return probe.KeyTap(Key.Tab);
                 if(!Expect(planning && paused && Time.timeScale==0,"open full map")) yield break;
                 yield return probe.Tap(GamepadButton.DpadRight);
-                if(!Expect(cursor=='T' && destination=='G' && trip.Metres>4000,"select breakwater")) yield break;
+                if(!Expect(cursor=='W' && destination=='G' && trip.Metres>4000,"select cargo gate")) yield break;
                 yield return Snap("CityMap");
                 yield return probe.Tap(GamepadButton.South);
-                if(!Expect(!paused && !planning && destination=='T' && Time.timeScale==1,"navigate")) yield break;
+                if(!Expect(!paused && !planning && destination=='W' && Time.timeScale==1,"navigate")) yield break;
                 yield return probe.Tap(GamepadButton.LeftShoulder);
                 yield return probe.KeyTap(Key.DownArrow);
                 yield return probe.KeyTap(Key.Tab);
-                if(!Expect(!planning && destination=='T' && trip.Path.EndsWith("T"),"cancel change")) yield break;
+                if(!Expect(!planning && destination=='W' && trip.Path.EndsWith("W"),"cancel change")) yield break;
                 yield return probe.KeyTap(Key.Tab);
                 yield return probe.KeyTap(Key.LeftArrow);
                 yield return probe.KeyTap(Key.Enter);

@@ -58,13 +58,8 @@ namespace Midnight
                 wheel.forceAppPointDistance = .15f;
                 var pivot = wheels[i] = new GameObject("Rolling wheel").transform;
                 pivot.SetParent(transform,false);
-                ground.Part(pivot,"Rubber",Vector3.zero,new Vector3(.68f,.135f,.68f),
-                    "080B12",false,PrimitiveType.Cylinder).localRotation = Quaternion.Euler(0,0,90);
-                ground.Part(pivot,"Alloy",new Vector3(side*.136f,0,0),new Vector3(.45f,.01f,.45f),
-                    "7F96A5",false,PrimitiveType.Cylinder).localRotation = Quaternion.Euler(0,0,90);
-                for (int j = 0; j < 3; j++)
-                    ground.Part(pivot,"Spoke",new Vector3(side*.15f,0,0),new Vector3(.018f,.052f,.4f),"283042")
-                        .localRotation = Quaternion.Euler(j*60,0,0);
+                calipers[i] = new GameObject("Brake").transform;
+                calipers[i].SetParent(transform,false);
             }
             body.centerOfMass = new Vector3(0,-.12f,.04f);
             tyres[0].ConfigureVehicleSubsteps(5f, 8, 4);
@@ -95,6 +90,7 @@ namespace Midnight
         public void Apply(DriverCommand cmd, bool stop)
         {
             drive.Step(cmd,ForwardSpeed,Time.fixedDeltaTime);
+            held=stop;
             Boosting=!stop && cmd.Boost && !cmd.Handbrake && drive.Drive>.05f &&
                 BoostLeft>0 && ContactCount>=2 && ForwardSpeed>3;
             if(Boosting)
@@ -126,8 +122,11 @@ namespace Midnight
             for(int i=0;i<4;i++)
             {
                 tyres[i].GetWorldPose(out Vector3 pos, out Quaternion rot);
+                // The tyre stands just inside the wing it belongs to.
+                pos-=transform.right*((i%2==0?-1:1)*CarDesigns.Inset);
                 wheels[i].SetPositionAndRotation(pos,rot);
             }
+            UpdateLamps();
         }
     }
 }

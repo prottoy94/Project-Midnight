@@ -9,7 +9,7 @@ namespace Midnight.Tests
         [Test]
         public void GraphConnectsBothDirectionsAndRespectsLevels()
         {
-            Assert.AreEqual(47,CityRoads.Links.Count);
+            Assert.AreEqual(56,CityRoads.Links.Count);
             Assert.AreEqual(CityRoads.Names.Length,CityRoads.Nodes.Length);
             foreach(var e in CityRoads.Links)
             {
@@ -18,8 +18,8 @@ namespace Midnight.Tests
                 for(float d=1;d<e.Line.Length;d+=2)
                     Assert.Less(Mathf.Abs(e.Line.Forward(d).y),.18,e.Id+" grade at "+d);
             }
-            for(char a='A';a<=CityRoads.Last;a++)
-                for(char b='A';b<=CityRoads.Last;b++)
+            foreach(char a in CityRoads.Ids)
+                foreach(char b in CityRoads.Ids)
                 {
                     string path=CityRoads.Directions(a,b);
                     Assert.AreEqual(a,path[0]);
@@ -94,7 +94,7 @@ namespace Midnight.Tests
                     plan.Follow(e.Line.At(middle),e.Line.Forward(middle)*sign,'G');
                     Assert.IsTrue(plan.Path.StartsWith(""+from+to) && plan.Path.EndsWith("G"));
                     Assert.Greater(plan.Metres,0);
-                    for(char goal='A';goal<=CityRoads.Last;goal++)
+                    foreach(char goal in CityRoads.Ids)
                     {
                         var path=CityRoads.Directions(to,goal,from);
                         Assert.AreEqual(goal,path[path.Length-1]);

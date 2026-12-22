@@ -86,9 +86,10 @@ namespace Midnight
             else if(select) ConfirmPoint();
             else if(up || down || left || right)
             {
-                int n=CityRoads.Nodes.Length;
-                int offset=up?-1:down?1:(n+1)/2;
-                Pick((char)('A'+(cursor-'A'+offset+n)%n));
+                // Left and right swap between the two columns and keep the row.
+                int n=CityRoads.Nodes.Length,rows=(n+1)/2,i=CityRoads.Index(cursor);
+                int next=up?(i+n-1)%n:down?(i+1)%n:i<rows?Mathf.Min(i+rows,n-1):i-rows;
+                Pick(CityRoads.Ids[next]);
             }
             return true;
         }
@@ -113,21 +114,21 @@ namespace Midnight
             var car=Plot(player.Centre);
             Box(car.x-16,car.y-16,32,32,Rose);
             int rows=(CityRoads.Nodes.Length+1)/2;
-            for(char node='A';node<=CityRoads.Last;node++)
+            foreach(char node in CityRoads.Ids)
             {
                 var p=Plot(CityRoads.Node(node));
-                int i=node-'A';
+                int i=CityRoads.Index(node);
                 bool chosen=node==cursor;
-                int x=744+i/rows*252,y=151+i%rows*34;
+                int x=744+i/rows*252,y=146+i%rows*28;
                 bool onRoute=trip.Path.Contains(node);
                 Color bg=chosen?Teal:Ink, fg=chosen?Ink:onRoute?Teal:Color.white;
                 Box(p.x-12,p.y-12,24,24,bg);
                 Text(p.x-7,p.y-13,node.ToString(),16,fg);
-                Box(x,y,240,31,chosen?Teal:new Color(.049f,.084f,.156f));
-                Text(x+12,y+3,node.ToString(),16,chosen?Ink:Teal);
-                Text(x+50,y+3,CityRoads.Name(node),16,fg);
+                Box(x,y,240,26,chosen?Teal:new Color(.049f,.084f,.156f));
+                Text(x+12,y,node.ToString(),16,chosen?Ink:Teal);
+                Text(x+50,y,CityRoads.Name(node),16,fg);
                 if(GUI.Button(new Rect(p.x-14,p.y-14,28,28),GUIContent.none,GUIStyle.none) ||
-                    GUI.Button(new Rect(x,y,240,31),GUIContent.none,GUIStyle.none)) Pick(node);
+                    GUI.Button(new Rect(x,y,240,26),GUIContent.none,GUIStyle.none)) Pick(node);
             }
             Box(40,673,12,12,Rose);
             Text(61,666,"Your car",15,Muted);

@@ -59,9 +59,13 @@ namespace Midnight
                     Tier(At(0,step*.18f),f,outer,outer,.18f,32,step%2==0?"777784":"606579",18);
                 }
             }
+            else if(site.Name=="Temple" || site.Name=="LanternHall") Tier(At(0,1),f,site.Radius-1,site.Radius-1,.31f,32,"847B6E",18);
             else Tier(At(0,1),f,site.Radius-2,site.Radius-2,.56f,16,Blue,6);
+            for(int j=0;j<4;j++) // Floodlights around the base.
+                Lamps.Glow(p+Quaternion.Euler(0,45+90*j,0)*f*(site.Radius*.86f)+Up*5,CityLamps.Warm,70,54);
             switch(site.Name)
             {
+                case "Temple":case "LanternHall":ScenicHall(site);break;
                 case "Shrine":
                     // Five broad roofs with lifted corners and diminishing floor plates.
                     for(int i=0;i<5;i++)

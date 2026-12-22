@@ -45,7 +45,7 @@ namespace Midnight
                 if(index%4==1)
                 {
                     var point=Vector3.Lerp(p,q,.5f)-n*1.12f;
-                    Solid("D7953C",point+Up*.029f,(q-p).normalized,.097f,.027f,.16f,6);
+                    Solid("D7953C",point+Up*.029f,(q-p).normalized,.097f,.027f,.16f,Reflector);
                 }
             }
         }
@@ -66,7 +66,8 @@ namespace Midnight
             Beam(root+Up*7.15f,root+Up*8.17f-n*1.4f,.065f,Steel);
             Solid(Steel,root+Up*8.16f-n*1.65f,n,.13f,.14f,3.43f);
             Solid("21293D",root+Up*8.15f-n*3.1f,n,.64f,.2f,1.75f);
-            Solid("FFE9BB",root+Up*8.03f-n*3.1f,n,.52f,.07f,1.55f,6);
+            Solid(CityLamps.Neutral,root+Up*8.03f-n*3.1f,n,.52f,.07f,1.55f,LampHead);
+            Lamps.Street(root+Up*7.9f-n*3.1f,p.y,CityLamps.Neutral,88,40);
             Solid("E3BB75",root+Up*.95f,n,.37f,.083f,.41f);
         }
 

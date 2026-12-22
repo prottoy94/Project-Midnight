@@ -61,9 +61,9 @@ namespace Midnight.Editor
             else draft.rivals=EditorGUILayout.IntSlider("Rivals",Math.Max(1,draft.rivals),1,3);
             EditorGUILayout.LabelField("Path",draft.path);
             EditorGUILayout.BeginHorizontal();
-            for(char node='A';node<=CityRoads.Last;node++)
+            foreach(char node in CityRoads.Ids)
             {
-                if(node=='N') { EditorGUILayout.EndHorizontal(); EditorGUILayout.BeginHorizontal(); }
+                if(node=='L' || node=='W') { EditorGUILayout.EndHorizontal(); EditorGUILayout.BeginHorizontal(); }
                 using(new EditorGUI.DisabledScope(!QuayRoute.CanAppend(draft.path,node)))
                     if(GUILayout.Button(new GUIContent(node.ToString(),CityRoads.Name(node)))) { draft.path+=node; GUI.changed=true; }
             }
@@ -97,7 +97,7 @@ namespace Midnight.Editor
             }
             Handles.color=old;
             Handles.EndGUI();
-            for(char node='A';node<=CityRoads.Last;node++)
+            foreach(char node in CityRoads.Ids)
             {
                 var p=Plot(CityRoads.Node(node));
                 EditorGUI.DrawRect(new Rect(p.x-9,p.y-9,18,18),Color.black);

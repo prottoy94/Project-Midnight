@@ -110,6 +110,10 @@ namespace Midnight
                 mat = new Material(baseMaterial) { enableInstancing = true };
                 mat.SetColor("_BaseColor", color);
                 if (mat.HasProperty("_Kind")) mat.SetFloat("_Kind",kind);
+                // Wet roads reflect the finished street, so they draw after it.
+                if (kind==5 || kind==20 || kind==21 || kind>=10 && kind<=15) mat.renderQueue=2501;
+                // Distant city lights show in front of the finished picture.
+                if(kind==26) mat.renderQueue=2502;
                 palette.Add(key, mat);
             }
             return mat;

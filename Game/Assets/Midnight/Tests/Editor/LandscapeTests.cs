@@ -37,7 +37,7 @@ namespace Midnight.Tests
                 string path=site.Approach;
                 var approach=CityRoads.Between(path[0],path[1]);
                 Assert.IsTrue(seen.Add(NightDistrict.Zone(approach.Id)));
-                for(char node='A';node<=CityRoads.Last;node++)
+                foreach(char node in CityRoads.Ids)
                 {
                     if(node!=MarketRoad.Node)
                         Assert.IsFalse(site.Contains(CityRoads.Node(node),CityRoads.Junction),site.Name);
@@ -57,7 +57,7 @@ namespace Midnight.Tests
                         if(site.Contains(link.Line.At(m),CityRoads.HalfWidth+5))
                             Assert.Fail(site.Name+" overlaps "+link.Id);
             }
-            Assert.AreEqual(8,seen.Count);
+            Assert.AreEqual(10,seen.Count);
             Assert.IsFalse(seen.Contains(4) || seen.Contains(5));
         }
     }

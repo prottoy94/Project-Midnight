@@ -33,19 +33,24 @@ namespace Midnight
                     yield return Snap(label+name);
                     var frame=new float[180];
                     for(int n=0;n<24;n++) yield return null;
+                    int swept=System.GC.CollectionCount(0);
                     for(int n=0;n<frame.Length;n++)
                     {
                         yield return null;
                         frame[n]=Time.unscaledDeltaTime*1000;
                     }
+                    int slowest=System.Array.IndexOf(frame,Mathf.Max(frame));
                     System.Array.Sort(frame);
-                    Debug.Log($"MIDNIGHT RENDER {label} {name} ms p50={frame[89]:F2} p95={frame[170]:F2} p99={frame[178]:F2} max={frame[179]:F2}");
+                    Debug.Log($"MIDNIGHT RENDER {label} {name} ms p50={frame[89]:F2} p95={frame[170]:F2} p99={frame[178]:F2} max={frame[179]:F2} at={slowest} gc={System.GC.CollectionCount(0)-swept}");
                     Time.timeScale=32;
                 }
                 if(i==0 || i==5 || i==9 || i==12 || i==15 || i==17 || i==20)
                     yield return Sample(route.Spec.id,i==5?38:12,false);
                 if(!ended && (i==0 || i==9))
                     yield return Sample(route.Spec.id+"-Market",route.Turns[0]-38,true);
+                // Lantern Street and the tea-house village, with every rival on the road.
+                if(!ended && route.Spec.id=="R24") yield return Sample("R24-Lantern",2950,true);
+                if(!ended && route.Spec.id=="R26") yield return Sample("R26-Village",5050,true);
                 yield return new WaitUntil(()=>ended || stage==Stage.Result);
                 if(ended) yield break;
                 Time.timeScale=1;
@@ -117,7 +122,7 @@ namespace Midnight
             yield return new WaitForSecondsRealtime(.55f);
             yield return Snap("Start");
             Garage();
-            foreach(string id in new[]{"DE","AB","EF","GH","DF","GI","DG","GL","JK","NO","ZO","ST","TU","XW","VY"})
+            foreach(string id in new[]{"DE","AB","EF","GH","DF","GI","DG","GL","JK","NO","ZO","ST","TU","XW","VY","13","25","5N"})
             {
                 Free();
                 var road=CityRoads.Between(id[0],id[1]);

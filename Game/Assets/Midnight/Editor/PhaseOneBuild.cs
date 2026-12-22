@@ -49,6 +49,7 @@ namespace Midnight.Editor
                 EditorUtility.SetDirty(renderer);
             }
             var pipeline = GetOrCreate("MidnightURP.asset", () => UniversalRenderPipelineAsset.Create(renderer));
+            PrepareHighRenderer(renderer, pipeline);
             GraphicsSettings.defaultRenderPipeline = pipeline;
             QualitySettings.renderPipeline = pipeline;
             for (int i = 0; i < ScenePaths.Length; i++)
@@ -72,6 +73,55 @@ namespace Midnight.Editor
             AssetDatabase.SaveAssets();
             EditorSceneManager.OpenScene(ScenePaths[0]);
             Debug.Log("MIDNIGHT PREPARE PASS");
+        }
+
+        // Low uses Forward. High uses a second renderer with contact shading, and
+        // makes the depth image available before the wet roads draw.
+        static void PrepareHighRenderer(UniversalRendererData low, UniversalRenderPipelineAsset pipeline)
+        {
+            var high = GetOrCreate("ForwardHigh.asset", () => ScriptableObject.CreateInstance<UniversalRendererData>());
+            high.postProcessData = low.postProcessData;
+            high.copyDepthMode = CopyDepthMode.AfterOpaques;
+            var contact = high.rendererFeatures.OfType<ScreenSpaceAmbientOcclusion>().FirstOrDefault();
+            if (!contact)
+            {
+                contact = ScriptableObject.CreateInstance<ScreenSpaceAmbientOcclusion>();
+                contact.name = "Contact shading";
+                AssetDatabase.AddObjectToAsset(contact, high);
+                high.rendererFeatures.Add(contact);
+                EditorUtility.SetDirty(high);
+                AssetDatabase.SaveAssets();
+            }
+            var settings = new SerializedObject(contact);
+            SerializedProperty Setting(string name) => settings.FindProperty("m_Settings." + name)
+                ?? throw new InvalidDataException("URP occlusion setting missing: " + name);
+            Setting("AOMethod").intValue = 1;      // Interleaved gradient, no extra textures
+            Setting("Source").intValue = 0;        // Depth only
+            Setting("NormalSamples").intValue = 1; // Medium
+            Setting("Samples").intValue = 1;       // Eight
+            Setting("AfterOpaque").boolValue = false;
+            Setting("Downsample").boolValue = false;
+            Setting("Intensity").floatValue = 1.9f;
+            Setting("Radius").floatValue = .55f;
+            Setting("Falloff").floatValue = 140;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            var list = new SerializedObject(high);
+            var map = list.FindProperty("m_RendererFeatureMap");
+            if (!AssetDatabase.TryGetGUIDAndLocalFileIdentifier(contact, out _, out long id))
+                throw new InvalidDataException("Contact shading was not saved");
+            map.arraySize = 1;
+            map.GetArrayElementAtIndex(0).longValue = id;
+            list.ApplyModifiedPropertiesWithoutUndo();
+            var urp = new SerializedObject(pipeline);
+            var renderers = urp.FindProperty("m_RendererDataList");
+            renderers.arraySize = 2;
+            renderers.GetArrayElementAtIndex(0).objectReferenceValue = low;
+            renderers.GetArrayElementAtIndex(1).objectReferenceValue = high;
+            urp.ApplyModifiedPropertiesWithoutUndo();
+            pipeline.colorGradingMode = ColorGradingMode.HighDynamicRange;
+            EditorUtility.SetDirty(high);
+            EditorUtility.SetDirty(contact);
+            EditorUtility.SetDirty(pipeline);
         }
 
         static Material Surface(string name, string hex)

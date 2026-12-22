@@ -1,25 +1,17 @@
 // Moon Market. The alpha byte selects a surface from MarketBuilder.
 // Face UVs repeat per quad. The spare integer bits identify lit rooms.
-float marketSeam(float u,float w)
-{
-    float aa=max(.001,fwidth(u));
-    float gap=abs(frac(u+.5)-.5);
-    return (1-smoothstep(w-aa*.5,w+aa*.5,gap)) * saturate(1.35-aa);
-}
-
 float3 marketGlass(float3 n,float3 v,float2 uv,float id,float3 tint,float dist,int kind)
 {
     bool shop=kind!=7;
     float which=hash(float2(id,11));
     float shade=hash(float2(id,47));
     float facing=max(dot(v,n),.035);
-    float3 reflected=reflect(-v,n);
     float2 sight=float2(dot(cross(n,float3(0,1,0)),v),v.y);
     float2 back=uv-sight/(facing+.44)*float2(.24,.44);
     float2 inner=saturate(back);
     float2 margin=min(uv,1-uv);
     float light=step(.57,which)*(.18+shade*.61);
-    float3 inRoom=float3(.013,.025,.052)+tint*light;
+    float3 inRoom=float3(.007,.008,.011)+tint*light;
     float ceiling=smoothstep(.74,.8,inner.y);
     float sides=1-smoothstep(.01,.15,min(inner.x,1-inner.x));
     if(shop)
@@ -67,13 +59,8 @@ float3 marketGlass(float3 n,float3 v,float2 uv,float id,float3 tint,float dist,i
         inRoom*=1-blind*(.41+.31*marketSeam(uv.y*26,.21));
         inRoom+=tint*light*.62*(1-smoothstep(.012,.046,abs(inner.y-.79)))*step(.15,inner.x)*step(inner.x,.66);
     }
-    // Vertical reflections break into alternate warm and cool street lights.
-    float angle=dot(reflected,float3(3.7,0,5.1));
-    float3 glow=lerp(float3(.62,.085,.027),float3(.044,.38,.51),smoothstep(-.55,.31,sin(angle)));
-    float skyline=noise(float2(angle*2.34,reflected.y*.41));
-    float glint=smoothstep(.64,.88,skyline)*(1-smoothstep(.08,.75,abs(reflected.y)));
-    float3 reflection=glow*(.035+.49*glint)+float3(.045,.072,.13)*saturate(.41+reflected.y);
-    float3 pane=inRoom*(.41+.59*facing)+reflection*(1.31-facing*.79);
+    // The street reflection comes from the shared light model.
+    float3 pane=inRoom*(.52+.48*facing);
     float2 border=margin/float2(.026,.045);
     float frame=1-smoothstep(.73,1.15,min(border.x,border.y));
     if(!shop)
@@ -81,7 +68,7 @@ float3 marketGlass(float3 n,float3 v,float2 uv,float id,float3 tint,float dist,i
         float bars=max(marketSeam(uv.x*3,.026),marketSeam(uv.y-.72,.019));
         frame=max(frame,bars);
     }
-    return lerp(pane,float3(.014,.022,.033)+reflection*.18,frame);
+    return lerp(pane,.004,frame);
 }
 
 // Street prints, product rows and projecting neon badges. These use the
@@ -214,51 +201,59 @@ float3 marketPrint(float2 uv,float id,float3 tint,int kind)
     return c*paper;
 }
 
-float3 marketMaterial(float3 p,float3 n,float3 v,float2 uv,float4 data,float dist)
+void marketMaterial(float3 p,float3 n,float3 v,float2 uv,float4 data,float dist,inout Material m)
 {
     float id=floor(uv.x*.5+.125);
     uv.x-=2*id;
     int kind=(int)floor(data.a*255+.5);
     float3 tint=data.rgb*data.rgb;
     float detail=_MidnightDetail;
-    float side=dot(n,float3(.39,.83,-.41));
-    float3 lit=float3(.153,.199,.31)+float3(.129,.125,.144)*side;
     float2 plane=abs(n.y)>.68?p.xz:float2(dot(p.xz,float2(-n.z,n.x)),p.y);
     float worn=noise(plane*.82);
     float nearDetail=1-smoothstep(22,81,dist);
-    float3 warm=float3(.97,.43,.17);
-    float3 spill=lerp(warm,float3(.09,.54,.69),smoothstep(.38,.67,noise(p.xz*.066)));
-    float halo=1-smoothstep(0,6,abs(p.y-4));
-    lit+=spill*halo*(.29+.34*worn);
-    float3 c=tint*lit*(.69+.4*worn);
-    float storey=frac((p.y-4.85)/3.1);
-    c*=1-.28*step(5,p.y)*smoothstep(.77,1,storey);
-    c+=tint*pow(saturate(1-abs(p.y-4.15)*.62),3)*float3(.31,.19,.09);
-    if(kind>=16) c=marketPrint(uv,id,tint,kind);
-    else if(kind==7 || kind==8 || kind==15) c=marketGlass(n,v,uv,id,tint,dist,kind);
-    else if(kind==9) c=tint*(1.15+.85*detail)+.015;
+    float3 c=natural(tint,.80)*.66*(.68+.42*worn);
+    if(abs(n.y)<.68)
+    {
+        // Runoff below ledges, and dirt along each floor line.
+        float storey=frac((p.y-4.85)/3.1);
+        c*=1-.30*step(5,p.y)*smoothstep(.74,1,storey);
+        c*=.76+.36*noise(float2(plane.x*1.9,plane.y*.13));
+    }
+    m.rough=.74;
+    if(kind>=16)
+    {
+        c=marketPrint(uv,id,tint,kind);
+        m.glow=c*(kind==17?1.0:kind==18?1.7:.05);
+        c*=kind==17 || kind==18?.05:.62;
+        m.rough=.5;
+    }
+    else if(kind==7 || kind==8 || kind==15)
+    {
+        m.glow=marketGlass(n,v,uv,id,tint,dist,kind)*(kind==7?.95:1.35);
+        c=.012;
+        m.rough=.10;
+        m.mirror=.85;
+    }
+    else if(kind==9)
+    {
+        m.glow=tint*(1.15+.65*detail)+luma(tint)*.04;
+        c=.02;
+    }
     else if(kind==11)
     {
+        // Paper lanterns glow most where the bulb sits behind the paper.
         float ribs=marketSeam(p.y*12,.077);
-        c=tint*(.84+detail*.48+.68*saturate(dot(n,v)))*(1-.25*ribs)+.016;
+        m.glow=tint*(.62+.55*detail)*(.55+.80*saturate(dot(n,v)))*(1-.28*ribs);
+        c=tint*.3;
     }
-    else if(kind==12)
-    {
-        // Slender rails thin out as they become subpixel.
-        float bars=marketSeam(uv.x*14,.091);
-        clip(max(bars,step(.87,uv.y))-.41);
-        c+=float3(.026,.034,.051);
-    }
+    else if(kind==12) { m.f0=.20;m.rough=.45; }
     else if(kind==14)
     {
         float seam=max(marketSeam(p.x*1.65,.015),marketSeam(p.z*1.65,.015));
-        float3 base=float3(.035,.044,.064)*(.65+noise(p.xz*4)*.66);
-        if(id>0)
-        {
-            float radius=length(float2((uv.y-.5)*1.95,1-uv.x));
-            base+=tint*(.14+.23*worn)*(1-smoothstep(.04,1.01,radius));
-        }
-        c=base*(1-seam*.63);
+        c=float3(.128,.126,.120)*(.62+noise(p.xz*4)*.56)*(1-seam*.63);
+        c*=lerp(1,.72,_MidnightWet);
+        m.rough=lerp(.75,.40,_MidnightWet);
+        m.mirror=.25*_MidnightWet;
     }
     else if(kind==2 || kind==3)
     {
@@ -266,35 +261,38 @@ float3 marketMaterial(float3 p,float3 n,float3 v,float2 uv,float4 data,float dis
         if(kind==2) block.x+=floor(block.y)*.5;
         float mortar=max(marketSeam(block.x,.028),marketSeam(block.y,.052));
         c*=1+nearDetail*(hash(floor(block))-.5)*.34;
-        c=lerp(c,float3(.027,.031,.043),mortar*.77);
-        if(kind==3) c+=.034*spill*worn*worn;
+        c=lerp(c,kind==2?.075:.10,mortar*.6*nearDetail);
+        m.rough=kind==2?.85:.34;
     }
     if(kind==4)
     {
-        float3 r=reflect(-v,n);
-        float shine=pow(saturate(1-abs(r.y-.18)),13);
-        c+=float3(.036,.063,.101)*(.31+.69*saturate(r.y));
-        c+=spill*(.036+.22*shine)*(.25+.75*worn);
+        c*=.72;
+        m.f0=.24;
+        m.rough=.36+.18*worn;
+        m.mirror=.25;
     }
     if(kind==5)
     {
         float grain=noise(plane*float2(29,1.8)+worn*.72);
-        c*=.76+.46*grain-.42*marketSeam(plane.x*5,.032);
+        c*=.72+.50*grain-.42*marketSeam(plane.x*5,.032);
+        m.rough=.6;
     }
     if(kind==6)
     {
         float slat=marketSeam(p.y*9,.109);
-        c=c*(.91-.61*slat)+.054*spill*(1-slat);
+        c*=.95-.62*slat*nearDetail;
+        m.f0=.14;
+        m.rough=.5;
     }
     if(kind==10)
     {
         float2 disk=(uv-float2(.31,.5))*float2(1.72,1);
         float fan=1-smoothstep(.38,.4,length(disk));
         c*=1-.83*fan-.14*marketSeam(uv.y*14,.23);
-        c+=.061*marketSeam(length(disk)*19,.086)*fan;
+        c+=.045*marketSeam(length(disk)*19,.086)*fan;
     }
     if(kind==13)
         c*=.76+.33*cos(uv.x*31.416)*nearDetail+.32*marketSeam(uv.y,.061);
     if(detail>.5 && (kind<7 || kind==13)) c*=1+nearDetail*(noise(plane*32)-.5)*.25;
-    return c;
+    m.albedo=max(c,0);
 }

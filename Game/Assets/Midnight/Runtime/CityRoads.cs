@@ -98,7 +98,9 @@ namespace Midnight
             "Old Town","Tin Street","Canal Steps","Paper Mill","Quarry Bend",
             "Akari Pass","Cloud Peak","North Point","East Marina","Ocean Park",
             "Breakwater","Beacon Hill","Terminal One","Cargo Gate","Hangar West",
-            "South Runway","Tea House"};
+            "South Runway","Tea House",
+            // The alphabet is used up, so later junctions carry the digits 1 to 9.
+            "Dragon Gate","Tortoise Gate","Tiger Gate","Phoenix Gate","Lantern Summit"};
         public static readonly Vector3[] Nodes={
             new Vector3(1330,51,1350),new Vector3(2280,38,1350),new Vector3(3210,57,1350),
             new Vector3(1380,0,420),new Vector3(2220,0,420),new Vector3(3180,0,420),
@@ -108,12 +110,17 @@ namespace Midnight
             new Vector3(3600,155,2800),new Vector3(5020,65,2040),new Vector3(4740,4,560),
             new Vector3(4680,6,-690),new Vector3(6210,6,-280),new Vector3(6420,50,1460),
             new Vector3(4230,0,-2150),new Vector3(2100,0,-2250),new Vector3(160,0,-2120),
-            new Vector3(2030,0,-3290),new Vector3(2290,101,2230)};
-        public static char Last => (char)('A'+Nodes.Length-1);
+            new Vector3(2030,0,-3290),new Vector3(2290,101,2230),
+            new Vector3(-1930,26,470),new Vector3(-2330,60,1170),new Vector3(-2830,42,540),
+            new Vector3(-2370,4,-140),new Vector3(-1390,232,2330)};
+        const string Alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789";
+        // Every junction in the order of Nodes. Compare positions with Index, never the characters.
+        public static readonly string Ids=Alphabet.Substring(0,Nodes.Length);
+        public static int Index(char id)=>Ids.IndexOf(id);
         public static readonly Rect MapBounds;
         public static readonly List<Street> Links=new List<Street>();
-        public static Vector3 Node(char id)=>Nodes[id-'A'];
-        public static string Name(char id)=>Names[id-'A'];
+        public static Vector3 Node(char id)=>Nodes[Index(id)];
+        public static string Name(char id)=>Names[Index(id)];
 
         static CityRoads()
         {
@@ -137,9 +144,94 @@ namespace Midnight
             Add("LX",-135); Add("XW",74); Add("WV",-65); Add("SV",135);
             Add("XY",-124); Add("YV",150); Add("YW",-33);
 
+            // Chinatown stands on four gates west of Paper Mill. Its north gate
+            // opens onto the climb to Lantern Summit.
+            Add("M1",34); Add("12",-46); Add("13",26); Add("14",38);
+            Add("23",-44); Add("34",52); Add("4L",-120);
+            Winding("25",140,new[]{
+                new Vector3(-2290,90,1400),new Vector3(-2110,110,1486),new Vector3(-1735,62,1500),new Vector3(-1690,50,1610),
+                new Vector3(-1790,70,1650),new Vector3(-2330,60,1640),new Vector3(-2480,46,1700),new Vector3(-2440,46,1800),
+                new Vector3(-1990,90,1800),new Vector3(-1760,46,1850),new Vector3(-1790,46,1945),new Vector3(-2180,80,1950),
+                new Vector3(-2385,46,2035),new Vector3(-2340,46,2130),new Vector3(-1960,120,2110),new Vector3(-1700,110,2210)});
+            Winding("5N",178,new[]{
+                new Vector3(-1160,120,2440),new Vector3(-1010,85,2690),new Vector3(-800,90,2720),new Vector3(-610,95,2560),
+                new Vector3(-360,110,2560),new Vector3(-210,110,2800)});
+
             var bounds=Links[0].Line.Extent;
             foreach(var link in Links) bounds.Encapsulate(link.Line.Extent);
             MapBounds=Rect.MinMaxRect(bounds.min.x-300,bounds.min.z-300,bounds.max.x+300,bounds.max.z+300);
+        }
+
+        // Straight legs joined by arcs. Each corner holds x, the radius of its arc and
+        // z. The ends stay level, straight and full width as far as the junction needs.
+        public const float HillHalf=10;
+        static void Winding(string id,float halfway,Vector3[] corners)
+        {
+            Vector3 a=Node(id[0]),b=Node(id[1]);
+            Vector2 Plan(Vector3 v)=>new Vector2(v.x,v.z);
+            var path=new List<Vector2>{Plan(a)};
+            for(int i=0;i<corners.Length;i++)
+            {
+                Vector2 p=i==0?Plan(a):Plan(corners[i-1]),q=Plan(corners[i]),r=i+1<corners.Length?Plan(corners[i+1]):Plan(b);
+                Vector2 u=(q-p).normalized,w=(r-q).normalized;
+                float turn=Mathf.Atan2(u.x*w.y-u.y*w.x,Vector2.Dot(u,w)),radius=corners[i].y;
+                if(Mathf.Abs(turn)<.01f) { path.Add(q);continue; }
+                var start=q-u*(radius*Mathf.Tan(Mathf.Abs(turn)*.5f));
+                var pivot=start+new Vector2(-u.y,u.x)*(Mathf.Sign(turn)*radius);
+                var arm=start-pivot;
+                int steps=Mathf.Max(2,Mathf.CeilToInt(Mathf.Abs(turn)*radius/2));
+                for(int k=0;k<=steps;k++)
+                {
+                    float t=turn*k/steps,cos=Mathf.Cos(t),sin=Mathf.Sin(t);
+                    path.Add(pivot+new Vector2(arm.x*cos-arm.y*sin,arm.x*sin+arm.y*cos));
+                }
+            }
+            path.Add(Plan(b));
+            path=Even(path,2);
+            // Ease in and out of every arc.
+            const int keep=55;
+            for(int pass=0;pass<60;pass++)
+            {
+                var last=path.ToArray();
+                for(int i=keep;i<path.Count-keep;i++) path[i]=(last[i-1]+2*last[i]+last[i+1])*.25f;
+            }
+            path=Even(path,3);
+            int n=path.Count;
+            float length=0;
+            for(int i=1;i<n;i++) length+=Vector2.Distance(path[i-1],path[i]);
+            float Climb(int i)
+            {
+                float u=(length*Mathf.Clamp(i,0,n-1)/(n-1)-150)/(length-300);
+                return u<.5f?Mathf.Lerp(a.y,halfway,u*2):Mathf.Lerp(halfway,b.y,u*2-1);
+            }
+            var points=new List<Vector3>();
+            var widths=new List<float>();
+            for(int i=0;i<n;i++)
+            {
+                float y=0,end=length*Mathf.Min(i,n-1-i)/(n-1);
+                for(int k=-15;k<=15;k++) y+=Climb(i+k)/31;
+                points.Add(new Vector3(path[i].x,y,path[i].y));
+                widths.Add(Mathf.SmoothStep(HalfWidth,HillHalf,(end-118)/70));
+            }
+            points[0]=a;points[n-1]=b;
+            Links.Add(new Street(id,new RoadLine(points,widths),Deck.Street));
+        }
+
+        static List<Vector2> Even(List<Vector2> path,float step)
+        {
+            float length=0;
+            for(int i=1;i<path.Count;i++) length+=Vector2.Distance(path[i-1],path[i]);
+            int count=Mathf.CeilToInt(length/step),at=1;
+            var result=new List<Vector2>{path[0]};
+            float done=0;
+            for(int i=1;i<count;i++)
+            {
+                float want=length*i/count;
+                while(at<path.Count-1 && done+Vector2.Distance(path[at-1],path[at])<want) { done+=Vector2.Distance(path[at-1],path[at]);at++; }
+                result.Add(Vector2.Lerp(path[at-1],path[at],(want-done)/Vector2.Distance(path[at-1],path[at])));
+            }
+            result.Add(path[path.Count-1]);
+            return result;
         }
 
         // Exit southwest past the workshop, turning west along the canal.

@@ -11,7 +11,7 @@ namespace Midnight
     {
         static bool Flag(string name) => Array.IndexOf(Environment.GetCommandLineArgs(),name) >= 0;
         static readonly bool ReloadCheck=Flag("-midnightReload");
-        public static readonly bool Journey=Flag("-midnightJourney") || Flag("-midnightFleet") || Flag("-midnightLook") || Flag("-midnightLow") || Flag("-midnightHigh") || ReloadCheck;
+        public static readonly bool Journey=Flag("-midnightJourney") || Flag("-midnightFleet") || Flag("-midnightLook") || Flag("-midnightGlance") || Flag("-midnightTour") || Flag("-midnightLow") || Flag("-midnightHigh") || ReloadCheck;
         string Evidence => Path.GetDirectoryName(Application.consoleLogPath);
         bool picture;
         bool captureRace;
@@ -98,6 +98,8 @@ namespace Midnight
             if(Flag("-midnightLow") || Flag("-midnightHigh"))
             { yield return DrivePreset(Flag("-midnightHigh")); yield break; }
             if(Flag("-midnightLook")) { yield return CheckLook();yield break; }
+            if(Flag("-midnightGlance")) { yield return CheckGlance();yield break; }
+            if(Flag("-midnightTour")) { yield return CheckTour();yield break; }
             if(Flag("-midnightFleet")) { yield return CheckFleet();yield break; }
             if(ReloadCheck)
             {

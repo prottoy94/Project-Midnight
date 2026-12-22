@@ -13,7 +13,16 @@ namespace Midnight
         {
             var data=camera.GetUniversalAdditionalCameraData();
             camera.allowHDR=true;
-            data.renderPostProcessing=high;
+            // High has contact shading and copies the street for road reflections.
+            data.SetRenderer(high?1:0);
+            data.requiresColorOption=data.requiresDepthOption=high?CameraOverrideOption.On:CameraOverrideOption.Off;
+            data.renderPostProcessing=true;
+            Shader.SetGlobalFloat("_MidnightWet",.72f);
+            // Small fittings are smaller than a pixel beyond this distance.
+            var reach=new float[32];
+            reach[SmallLayer]=high?230:1;
+            camera.layerCullDistances=reach;
+            camera.layerCullSpherical=true;
             data.antialiasing=high?AntialiasingMode.FastApproximateAntialiasing:AntialiasingMode.None;
             if(!profile)
             {
@@ -22,16 +31,25 @@ namespace Midnight
                 profile=ScriptableObject.CreateInstance<VolumeProfile>();
                 volume.sharedProfile=profile;
                 glow=profile.Add<Bloom>(true);
-                glow.threshold.value=.9f;
-                glow.scatter.value=.66f;
-                glow.clamp.value=5;
+                glow.threshold.value=1.1f;
+                glow.scatter.value=.64f;
+                glow.clamp.value=14;
+                // A film response lets lamps burn out while the street stays dark.
+                profile.Add<Tonemapping>(true).mode.value=TonemappingMode.ACES;
+                var grade=profile.Add<ColorAdjustments>(true);
+                grade.postExposure.value=.9f;
+                grade.contrast.value=-4;
+                grade.saturation.value=-6;
+                var lens=profile.Add<Vignette>(true);
+                lens.intensity.value=.2f;
+                lens.smoothness.value=.42f;
             }
-            glow.intensity.value=still?.13f:.28f;
+            glow.active=high;
+            glow.intensity.value=still?.11f:.24f;
         }
 
         void Surroundings(bool titleOnly)
         {
-            var land=new CityLandscape();
             const int span=24;
             for(int x=0;x<CityLandscape.Columns;x+=span)
                 for(int z=0;z<CityLandscape.Rows;z+=span)
@@ -41,8 +59,9 @@ namespace Midnight
                     var relief=new Surface();
                     for(int i=x;i<x+span;i++)
                         for(int j=z;j<z+span;j++)
-                            relief.Quad(land.Vertex(i,j),land.Vertex(i,j+1),land.Vertex(i+1,j+1),land.Vertex(i+1,j));
+                            if(!land.Split(i,j)) relief.Quad(land.Vertex(i,j),land.Vertex(i,j+1),land.Vertex(i+1,j+1),land.Vertex(i+1,j));
                     relief.Build(streets,Kit.Tint("223049",17),world);
+                    if(!titleOnly) Hillsides(x,z,span);
                 }
             foreach(var site in CityLandscape.Sites)
             {
@@ -65,7 +84,7 @@ namespace Midnight
             float edge=bridge?14.7f:20;
             var side=Paint("18253F",16);
             var walk=Paint("2A364A",18);
-            var deck=Paint("0C152C");
+            var deck=Paint("5C6066");
             int count=Mathf.CeilToInt((line.Length-196)/7);
             for(int i=0;i<count;i++)
             {
@@ -91,8 +110,8 @@ namespace Midnight
                 if(!FreePier(road,pier)) continue;
                 var f=Vector3.Cross(line.Side(a),Up);
                 float depth=pier.y+29;
-                Solid(Steel,pier-Up*(depth/2+2.6f),f,4.8f,depth,3.6f);
-                Solid("25304B",pier-Up*2.3f,f,26,1.6f,4);
+                Solid(Steel,pier-Up*(depth/2+2.6f),f,4.8f,depth,3.6f,16);
+                Solid("6A6E73",pier-Up*2.3f,f,26,1.6f,4);
                 for(int j=-1;j<=1;j+=2)
                     Beam(pier-Up*8,pier+line.Side(a)*j*9-Up*2.6f,1.1f,Steel);
             }

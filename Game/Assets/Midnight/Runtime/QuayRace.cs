@@ -305,6 +305,7 @@ namespace Midnight
         void FixedUpdate()
         {
             if(!player || ended || paused) return;
+            player.Crewed=!InBay;
             float dt=Time.fixedDeltaTime;
             if(InBay || stage==Stage.Result)
             {

@@ -115,7 +115,8 @@ namespace Midnight
                         Box(0xDCC094,Tile,cx,.49f+j/2*.61f,-3.95f,.11f,.618f,.86f,true);
                     }
                 }
-                shell.CheckFit(first,lot,2);
+                AlleySigns(space);
+                shell.CheckFit(first,lot,2,.12f);
                 trim.CheckFit(small,lot,2);
             }
         }

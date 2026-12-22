@@ -6,7 +6,7 @@ namespace Midnight
     {
         void MarketHall(CitySite site)
         {
-            var hall=new MarketBuilder();
+            var hall=new MarketBuilder(Lamps);
             hall.Hall(site);
             var parent=new GameObject("Moon Market / covered hall").transform;
             parent.SetParent(streets,false);
@@ -111,6 +111,8 @@ namespace Midnight
                     Box(Amber,Light,0,18.44f+side*1.88f,18.55f,34.25f,.11f,.06f);
                 LettersOn(At(0,18.42f,18.61f),lot.Face,lot.Name,.413f,Cream);
                 Eaves(0,21.31f,12,30,9.42f,3.26f);
+                for(int side=-1;side<=1;side+=2) lamps.Glow(At(side*11,12.4f,20.5f),0xFF8A4C,46,40);
+                lamps.Glow(At(0,5.4f,22),0xFFD7A2,24,28);
                 for(int k=-7;k<=7;k++)
                 {
                     float x=k*2.62f;
