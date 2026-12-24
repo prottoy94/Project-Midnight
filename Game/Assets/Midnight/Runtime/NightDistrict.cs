@@ -13,10 +13,19 @@ namespace Midnight
             foreach(var item in fine) item.SetActive(high);
             Shader.SetGlobalFloat("_MidnightDetail",high?1:0);
         }
+        const int Homes1=1,Offices19=19;
         void Solid(string tint,Vector3 pos,Vector3 f,float w,float h,float d,int kind=0)
         {
+            if(kind==Homes1 || kind==Offices19)
+            {
+                // A block with windows on all four sides.
+                float low=pos.y-h*.5f;
+                int seed=(int)(pos.x*3.1f)+(int)(pos.z*5.7f);
+                Shaft(new Plan(pos,f,low,Skin(System.Convert.ToInt32(tint,16),seed),kind==Offices19),0,0,w,d,low,low+h);
+                TowerLights(pos,f,w,h,d,kind==Offices19);
+                return;
+            }
             Paint(tint,kind).Box(pos,f,new Vector3(w,h,d));
-            if(kind==1 || kind==19) TowerLights(pos,f,w,h,d,kind==19);
         }
 
         // Five columns per letter. Merge consecutive lit cells into strips.
@@ -93,7 +102,8 @@ namespace Midnight
                     }
                     if(!clear || CityLandscape.Reserved(p,26)) continue;
                     int index=k+(side>0?1:0);
-                    float h=hill?9+index%4*2:16+index%3*8;
+                    var dice=new Dice(index*61+k*17+e.Id[0]*7+e.Id[1]);
+                    float h=hill?dice.Between(8.5f,16):dice.Between(13,37);
                     string accent=hill || index%2==0?Honey:Blue;
                     if(hill && index%3!=0)
                     {
@@ -107,11 +117,13 @@ namespace Midnight
                         continue;
                     }
                     float foundation=p.y+28;
-                    Solid(index%2==0?"152441":"212845",p+Up*((h-foundation)*.5f),f,26,h+foundation,34,1);
-                    // Most roofs end in a dark parapet. A few keep a lit edge.
-                    bool crown=index%5==0;
-                    Solid(crown?accent:Steel,p+Up*h,f,26.25f,.4f,34.3f,crown?Lit:0);
-                    Solid(Wall,p+Up*(h+2),f,15,4,20);
+                    if(hill) Tower(p,f,26,h,34,foundation,false,index*31+k);
+                    else
+                    {
+                        // Shops and stores below, a narrower building above.
+                        Tower(p,f,26,dice.Between(6,8),34,foundation,false,index*31+k);
+                        Tower(p+outwards*dice.Between(1,2.5f)+f*dice.Between(-2.5f,2.5f),-outwards,dice.Between(22,28),h,dice.Between(15,20),foundation,index%4==0,index*47+k);
+                    }
                     var front=p-outwards*13.2f;
                     if(hill)
                     {
@@ -181,21 +193,105 @@ namespace Midnight
             Flush(props.transform,world);
         }
 
-        static bool ClearForBlock(Vector3 pos)
+        static bool ClearForBlock(Vector3 pos,float reach)
         {
-            if(CityLandscape.Reserved(pos,40)) return false;
+            if(CityLandscape.Reserved(pos,reach+12)) return false;
             foreach(var node in CityRoads.Nodes)
-                if((new Vector2(pos.x-node.x,pos.z-node.z)).sqrMagnitude<165*165) return false;
+                if((new Vector2(pos.x-node.x,pos.z-node.z)).sqrMagnitude<(142+reach)*(142+reach)) return false;
             foreach(var link in CityRoads.Links)
+            {
+                // The passes and the hill roads keep their open country.
+                int zone=NightDistrict.Zone(link.Id);
+                float gap=reach+(zone==7 || zone==NightDistrict.Hills?210:88);
+                var near=link.Line.Extent.ClosestPoint(new Vector3(pos.x,link.Line.Extent.center.y,pos.z));
+                if((near.x-pos.x)*(near.x-pos.x)+(near.z-pos.z)*(near.z-pos.z)>gap*gap) continue;
                 foreach(var sample in link.Line.Points)
                 {
                     float dx=sample.x-pos.x,dz=sample.z-pos.z;
-                    if(dx*dx+dz*dz<108*108) return false;
+                    if(dx*dx+dz*dz<gap*gap) return false;
                 }
+            }
             return true;
         }
 
-        void Horizon()
+        // The city beyond the streets you can drive. Heights rise towards a few
+        // centres and fall to low blocks between them. Some towers climb the hills.
+        // X, Z, radius, height and the share of offices.
+        static readonly float[,] Centres={
+            {2690,700,300,250,.85f},{2010,730,250,165,.40f},{820,-60,270,225,.70f},{1010,760,260,130,.10f},{3560,190,240,190,.55f},
+            {1800,1010,260,150,.15f},{2620,1530,360,135,.05f},{1960,1720,260,120,.05f},{-190,-160,280,110,.20f},{-820,820,300,150,.12f},
+            {-1650,-120,320,105,.15f},{-1050,-300,240,130,.35f},{3480,900,240,125,.10f}};
+        void FarCity(bool titleOnly)
+        {
+            const float west=-3000,east=3900,south=-424,north=2050,block=690,step=56;
+            var placed=new System.Collections.Generic.Dictionary<(int,int),System.Collections.Generic.List<Vector3>>();
+            int number=0;
+            for(float bx=west;bx<east;bx+=block)
+                for(float bz=south;bz<north;bz+=block)
+                {
+                    var middle=new Vector3(bx+block*.5f,0,bz+block*.5f)-CityRoads.Node('D');
+                    if(titleOnly && middle.x*middle.x+middle.z*middle.z>2300*2300) continue;
+                    // Each part of town has its own street grid.
+                    float turn=Mathf.PerlinNoise(bx*.0011f+7,bz*.0013f+3)*70-35;
+                    for(float x=bx;x<bx+block;x+=step)
+                        for(float z=bz;z<bz+block;z+=step)
+                        {
+                            var dice=new Dice((int)(x*7)+(int)(z*13)*101);
+                            var p=new Vector3(x+dice.Between(-22,22),0,z+dice.Between(-22,22));
+                            if(p.z<south || p.x>east) continue;
+                            float peak=0,share=.04f;
+                            for(int i=0;i<Centres.GetLength(0);i++)
+                            {
+                                float dx=p.x-Centres[i,0],dz=p.z-Centres[i,1],r=Centres[i,2];
+                                float near=Mathf.Exp(-(dx*dx+dz*dz)/(2*r*r));
+                                if(Centres[i,3]*near<=peak) continue;
+                                peak=Centres[i,3]*near;share=Centres[i,4]*Mathf.Min(1,near*1.5f);
+                            }
+                            if(!dice.Chance(Mathf.Lerp(.60f,.90f,peak/130))) continue;
+                            bool office=dice.Chance(share);
+                            float low=dice.Next(),up=dice.Next();
+                            float h=11+27*low*low+peak*(.16f+.96f*Mathf.Pow(up,1.7f));
+                            float w=office?dice.Between(24,38):dice.Between(14,29),d=office?dice.Between(22,34):dice.Between(13,22);
+                            if(h>170) { w=Mathf.Max(w,33);d=Mathf.Max(d,30); }
+                            float reach=.5f*Mathf.Sqrt(w*w+d*d);
+                            // Stand on dry and fairly level ground.
+                            float least=float.MaxValue,most=float.MinValue;
+                            for(int i=0;i<4;i++)
+                            {
+                                float ground=land.Elevation(p+new Vector3((i%2*2-1)*reach*.8f,0,(i/2*2-1)*reach*.8f));
+                                least=Mathf.Min(least,ground);most=Mathf.Max(most,ground);
+                            }
+                            if(least<-3.4f || most-least>19) continue;
+                            int cx=Mathf.FloorToInt(p.x/100),cz=Mathf.FloorToInt(p.z/100);
+                            bool free=true;
+                            for(int i=cx-1;i<=cx+1 && free;i++)
+                                for(int j=cz-1;j<=cz+1 && free;j++)
+                                {
+                                    if(!placed.TryGetValue((i,j),out var list)) continue;
+                                    foreach(var q in list)
+                                    {
+                                        float gap=(q.y+reach)*.90f;
+                                        if((q.x-p.x)*(q.x-p.x)+(q.z-p.z)*(q.z-p.z)<gap*gap) { free=false;break; }
+                                    }
+                                }
+                            if(!free || !ClearForBlock(p,reach)) continue;
+                            if(!placed.TryGetValue((cx,cz),out var here)) placed[(cx,cz)]=here=new System.Collections.Generic.List<Vector3>();
+                            here.Add(new Vector3(p.x,reach,p.z));
+                            p.y=most-least<1.6f?most:least;
+                            var face=Quaternion.Euler(0,turn+dice.Pick(4)*90+dice.Between(-4,4),0)*Vector3.forward;
+                            Tower(p,face,w,h,d,16,office,number++*7+(int)x);
+                        }
+                    if(groups.Count==0) continue;
+                    var parent=new GameObject("Far city").transform;
+                    parent.SetParent(streets,false);
+                    Flush(parent,world);
+                }
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            Debug.Log($"FAR CITY towers={number} vertices={vertexTotal}");
+#endif
+        }
+
+        void Horizon(bool titleOnly)
         {
             var sky=Paint("152243",9);
             sky.Box(new Vector3(2200,0,460),Vector3.forward,12000*Vector3.one);
@@ -206,20 +302,6 @@ namespace Midnight
             // A continuous lower city below the deepest tunnel. Keep new structures
             // outside every road in plan view, even across different elevations.
             Solid("101C33",new Vector3(1590,-27,480),north,13900,2,11200);
-            for(int block=0;block<4;block++)
-            {
-                var centre=new Vector3(block%2==0?1770:2700,0,block<2?870:0);
-                for(int x=-2;x<=2;x++)
-                    for(int z=-2;z<=2;z++)
-                    {
-                        var p=centre+new Vector3(81*x,0,75*z);
-                        if(!ClearForBlock(p)) continue;
-                        float h=10+(x*47+z*31+block*7+190)%48;
-                        Solid("18223B",p+Up*(h*.5f-14),north,43,h+28,46,1);
-                        Solid(Wall,p+Up*(h+3),north,32,6,35);
-                        if((x+z)%3==0) Solid(Blue,p+Up*h,north,43.4f,.5f,46.4f,6);
-                    }
-            }
 
             // A lit cable-stayed span across the bay.
             Solid(Steel,new Vector3(2160,27,-780),north,2600,5,27);
@@ -243,18 +325,8 @@ namespace Midnight
                 Beam(p+Up*35-east*25,p+Up*16-east*25,.34f,Steel);
                 Solid("883845",p+Up*13-east*25,north,13,5,5);
             }
-            for(int i=0;i<108;i++)
-            {
-                float a=i*2.39996f;
-                var offset=new Vector3(Mathf.Cos(a)*1420,0,Mathf.Sin(a)*1400);
-                var p=new Vector3(2240,0,460)+offset;
-                if(p.z<-540 || !ClearForBlock(p)) continue;
-                float h=92+((i*59)%217);
-                Solid(i%2==0?"192842":"222747",p+Up*(h*.5f-20),north,48,h+40,51,1);
-                if(i%12==0) Solid(i%8==0?Pink:Blue,p+Up*h,north,48.5f,1.8f,51.5f,6);
-                else if(i%3==0) Solid("FF2B24",p+Up*(h+3),north,1.6f,1.6f,1.6f,Lit);
-            }
             Flush(port,world);
+            FarCity(titleOnly);
         }
     }
 
@@ -280,7 +352,7 @@ namespace Midnight
                 default: throw new System.ArgumentException("Unknown road "+link);
             }
         }
-        public static readonly string[] Names={"RIDGE HEIGHTS","NIGHT MARKET","GLASS MILE","SOUTH DOCKS","SKYWAY","FERRY TUNNEL",
-            "OLD QUARTER","AKARI PASS","EAST HARBOUR","AIRPORT","CHINATOWN","LANTERN HILLS"};
+        public static readonly string[] Names={"Ridge Heights","Night Market","Glass Mile","South Docks","Skyway","Ferry Tunnel",
+            "Old Quarter","Akari Pass","East Harbour","Airport","Chinatown","Lantern Hills"};
     }
 }

@@ -2,239 +2,490 @@ using UnityEngine;
 
 namespace Midnight
 {
+    // What the driver sees on the road. The middle of the picture stays clear. Direction
+    // signs, the round speed sign and the line diagram follow the city's own signage.
     public sealed partial class QuayRace
     {
-        static readonly Color Teal=new Color(.25f,1,.86f);
-        static readonly Color Rose=new Color(1,.33f,.54f);
-        static readonly Color Ink=new Color(.025f,.04f,.095f,.94f);
-        static readonly Color Muted=new Color(.69f,.77f,.89f);
-        GUIStyle label;
-
-        static void Box(float x,float y,float w,float h,Color color)
-        {
-            Color old=GUI.color;
-            GUI.color=color;
-            GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);
-            GUI.color=old;
-        }
-
-        void Text(float x,float y,string message,int size,Color color,int width=800)
-        {
-            label.fontSize=size;
-            label.fontStyle=size>=20?FontStyle.Bold:FontStyle.Normal;
-            label.normal.textColor=color;
-            GUI.Label(new Rect(x,y,width,size*1.6f),message,label);
-        }
-
         static string TimeLabel(int ms) => ms<=0?"--:--.---":$"{ms/60000:00}:{ms/1000%60:00}.{ms%1000:000}";
+        static string Km(float metres)=>$"{metres/1000:F2} km";
+        static string Drivetrain(string code)=>code=="FWD"?"Front-wheel drive":code=="RWD"?"Rear-wheel drive":"All-wheel drive";
+        static Color32 LineOf(string path)=>Sign.Lines[NightDistrict.Zone(CityRoads.Between(path[0],path[1]).Id)];
+        float needle,standingsAt;
+        int pauseRow;
+        readonly int[] order4=new int[4];
+        readonly string[] gaps=new string[4];
+        static readonly string[] RaceMenu={"Resume","Restart race","Leave for a free drive","Garage","Main menu"};
+        static readonly string[] RoamMenu={"Resume","City map","Garage","Main menu"};
+        string[] PauseMenu=>stage==Stage.Roam?RoamMenu:RaceMenu;
 
-
-
-
-        void Map(float x,float y,int index)
+        void PauseInput(bool up,bool down,bool select)
         {
-            Box(x,y,268,182,Ink);
+            int n=PauseMenu.Length;
+            if(up || down) { pauseRow=(pauseRow+n+(up?-1:1))%n;sound.Signal(); }
+            if(select) PauseChoose(pauseRow);
+        }
+
+        void PauseChoose(int i)
+        {
+            string item=PauseMenu[i];
+            paused=false;
+            Time.timeScale=1;
+            input=default;
+            sound.Signal();
+            if(item=="Restart race") Grid(selected,quick);
+            else if(item=="City map") OpenChart();
+            else if(item=="Garage") Garage();
+            else if(item=="Main menu") GetComponent<PhaseOne>().Leave();
+            else if(item!="Resume") Free();
+        }
+
+        // A key on the keyboard or its button on the controller.
+        float Hint(float x,float y,int action,string pad,string text,Color32 tone,float size=17)=>
+            Sign.Key(x,y,gamepad?pad:NightOptions.KeyName(action),text,tone,size);
+        float Hint(float x,float y,string key,string pad,string text,Color32 tone,float size=17)=>
+            Sign.Key(x,y,gamepad?pad:key,text,tone,size);
+
+        // Junctions of a route as stops on a line. At is the distance driven, or below zero.
+        void Diagram(Course c,float x,float y,float w,float at,float r=10)
+        {
+            Sign.Line(x,y,x+w,y,6,Sign.Mix(Sign.Enamel,Sign.White,.34f));
+            float done=at<0?1:Mathf.Clamp01((c.Circuit?Mathf.Repeat(Mathf.Min(at,c.Total-.1f),c.Length):at)/c.Length);
+            if(done>.004f) Sign.Line(x,y,x+w*done,y,6,Sign.Route);
+            float last=x-100;
+            void Stop(char node,float part)
+            {
+                float p=x+w*part;
+                bool tight=p-last<r*2+1;
+                bool passed=part<=done;
+                Sign.Disc(p,y,tight?r*.55f:r,passed?Sign.White:Sign.Mix(Sign.Enamel,Sign.White,.72f),Sign.Night,1.5f);
+                if(!tight) Sign.Text(p,y,node.ToString(),r*1.36f,Sign.Ink,0,6.4f);
+                last=p;
+            }
+            string path=c.Spec.path;
+            Stop(path[0],0);
+            for(int i=0;i<c.Splits.Count && i+1<path.Length;i++) Stop(path[i+1],c.Splits[i]/c.Length);
+            if(!c.Circuit) Stop(path[path.Length-1],1);
+        }
+
+        void Trip(string path,float x,float y,float w)
+        {
+            int n=Mathf.Min(path.Length,10);
+            float step=n>1?Mathf.Min(w/(n-1),46):0;
+            Sign.Line(x,y,x+step*(n-1),y,6,Sign.Route);
+            for(int i=0;i<n;i++)
+            {
+                Sign.Disc(x+i*step,y,10,Sign.White,Sign.Night,1.5f);
+                Sign.Text(x+i*step,y,path[i==9 && path.Length>10?path.Length-1:i].ToString(),13.6f,Sign.Ink,0,6.4f);
+            }
+        }
+
+        void Radar()
+        {
+            const float x=126,y=584,r=92;
+            float turn=Preferences.north?0:player.transform.eulerAngles.y;
+            const float zoom=.29f;
+            var here=player.Centre;
             if(stage!=Stage.Roam) chart.Highlight(route,null);
-            var origin=CityChart.Pixel(player.Centre);
-            var centre=new Vector2(x+134,y+91);
-            var old=GUI.matrix;
-            float rotation=Preferences.north?0:-player.transform.eulerAngles.y;
-            // Rotate the sampled coordinates inside a fixed rectangle. Rotating a GUI group
-            // also rotates its clipping rectangle and allows roads to spill over the HUD.
-            const float zoom=1.35f;
-            if(Event.current.type==EventType.Repaint && (index!=lastChart || Time.unscaledTime>=nextMapTick))
+            Sign.Disc(x,y,r+7,Sign.Fade(Sign.Enamel,Sign.Bold?1:.9f),Sign.White,1.8f);
+            chart.Radar(x,y,r,here,turn,zoom,4.6f);
+            float c=Mathf.Cos(turn*Mathf.Deg2Rad),s=Mathf.Sin(turn*Mathf.Deg2Rad);
+            Vector2 Spot(Vector3 p,float limit)
             {
-                nextMapTick=Time.unscaledTime+1/30f;
-                lastChart=index;
-                var source=chart.Pixels;
-                float a=rotation*Mathf.Deg2Rad;
-                float c=Mathf.Cos(a)/(.75f*zoom),s=Mathf.Sin(a)/(.75f*zoom);
-                int pixel=0;
-                for(int j=-64;j<=64;j++)
-                {
-                    float u=origin.x-c*96-s*j,v=origin.y-s*96+c*j;
-                    for(int i=0;i<192;i++,u+=c,v+=s)
-                    {
-                        int col=(int)u,line=(int)v;
-                        crop[pixel++]=(uint)col<chart.Width && (uint)line<chart.Height?source[col+line*chart.Width]:default;
-                    }
-                }
-                radar.SetPixels32(crop);
-                radar.Apply(false,false);
+                float dx=p.x-here.x,dz=p.z-here.z;
+                var d=new Vector2(dx*c-dz*s,-(dx*s+dz*c))*zoom;
+                float far=d.magnitude;
+                return new Vector2(x,y)+(far>limit?d*(limit/far):d);
             }
-            GUI.DrawTexture(new Rect(x+6,y+5,256,172),radar);
-            void Marker(Vector3 p,string code,Color color)
+            if(stage==Stage.Roam)
             {
-                var q=(CityChart.Pixel(p)-origin)*zoom;
-                q.y=-q.y;
-                Vector2 d=Quaternion.Euler(0,0,rotation)*q;
-                float edge=Mathf.Max(1,Mathf.Max(Mathf.Abs(d.x)/113,Mathf.Abs(d.y)/71));
-                if(d.sqrMagnitude<470 && d.sqrMagnitude>.01f) d=d.normalized*22;
-                var pos=centre+d/edge;
-                Box(pos.x-9,pos.y-9,19,19,Ink);
-                Text(pos.x-6,pos.y-12,code,15,color,20);
+                var goal=Spot(destination=='G'?QuayStreets.Bay:CityRoads.Node(destination),r-9);
+                Sign.Disc(goal.x,goal.y,11,Sign.Amber,Sign.Night,1.6f);
+                Sign.Text(goal.x,goal.y,destination.ToString(),15,Sign.Ink,0,6.4f);
             }
-            if(stage==Stage.Roam) Marker(destination=='G'?QuayStreets.Bay:CityRoads.Node(destination),destination.ToString(),Color.yellow);
             else for(int i=0;i<Rivals;i++)
-                if(!bots[i].Progress.Done) Marker(bots[i].Car.Centre,(i+1).ToString(),Rose);
-            GUIUtility.RotateAroundPivot(Preferences.north?player.transform.eulerAngles.y:0,centre);
-            Box(centre.x-6,centre.y-5,12,14,Ink);
-            Box(centre.x-3,centre.y-6,6,14,Color.white);
-            for(int j=0;j<5;j++) Box(centre.x-j-1,centre.y-10+j,2+2*j,1.5f,Color.white);
-            GUI.matrix=old;
-            Text(x+12,y+8,Preferences.north?"N":"UP",13,Muted);
+                if(!bots[i].Progress.Done)
+                {
+                    var p=Spot(bots[i].Car.Centre,r-7);
+                    Sign.Disc(p.x,p.y,6.4f,Sign.Alert,Sign.Night,1.6f);
+                }
+            // The driver points up unless the map keeps north at the top.
+            float a=(Preferences.north?player.transform.eulerAngles.y:0)*Mathf.Deg2Rad,ca=Mathf.Cos(a),sa=Mathf.Sin(a);
+            void Edge(float x0,float y0,float x1,float y1,float w,Color32 tone)=>
+                Sign.Line(x+x0*ca-y0*sa,y+x0*sa+y0*ca,x+x1*ca-y1*sa,y+x1*sa+y1*ca,w,tone);
+            for(int pass=0;pass<2;pass++)
+            {
+                float w=pass==0?8.5f:4.6f;
+                var tone=pass==0?Sign.Night:Sign.White;
+                Edge(0,-7,-5.5f,6,w,tone);Edge(0,-7,5.5f,6,w,tone);Edge(-5.5f,6,0,3,w,tone);Edge(5.5f,6,0,3,w,tone);
+            }
+            float north=(Preferences.north?0:-turn)*Mathf.Deg2Rad;
+            float nx=x+Mathf.Sin(north)*(r+4),ny=y-Mathf.Cos(north)*(r+4);
+            Sign.Disc(nx,ny,9,Sign.White,Sign.Night,1.4f);
+            Sign.Text(nx,ny,"N",12,Sign.Ink,0,7);
+            string name=zone<0?"Garage Quay":NightDistrict.Names[zone];
+            float width=SignFont.Measure(name)*.17f+34;
+            Sign.Slab(x+r+2,660,width,28,8);
+            Sign.Box(x+r+9,666,5,16,2.5f,Sign.Lines[Mathf.Max(0,zone)]);
+            Sign.Text(x+r+22,674,name,17,Sign.White);
+        }
+
+        void SpeedSign()
+        {
+            const float x=1146,y=580,r=92;
+            if(!paused) needle=Mathf.Lerp(needle,player.Rev,1-Mathf.Exp(-Time.unscaledDeltaTime*14));
+            Sign.Disc(x,y,r+12,Sign.Fade(Sign.Enamel,Sign.Bold?1:.9f),Sign.White,1.8f);
+            const float from=140,sweep=260;
+            Sign.Arc(x,y,r-3,12,from,from+sweep,Sign.Mix(Sign.Enamel,Sign.Night,.6f));
+            Sign.Arc(x,y,r-3,12,from+sweep*.86f,from+sweep,Sign.Fade(Sign.Alert,.38f));
+            float full=from+sweep*Mathf.Clamp01(.06f+.94f*needle);
+            Sign.Arc(x,y,r-3,12,from,Mathf.Min(full,from+sweep*.7f),Sign.White);
+            Sign.Arc(x,y,r-3,12,from+sweep*.7f,Mathf.Min(full,from+sweep*.86f),Sign.Amber);
+            Sign.Arc(x,y,r-3,12,from+sweep*.86f,full,Sign.Alert);
+            for(int i=0;i<=10;i++)
+            {
+                float a=(from+sweep*i/10)*Mathf.Deg2Rad,ca=Mathf.Cos(a),sa=Mathf.Sin(a),depth=i%5==0?9:5;
+                Sign.Line(x+ca*(r-13),y+sa*(r-13),x+ca*(r-13-depth),y+sa*(r-13-depth),1.7f,Sign.Mist);
+            }
+            Sign.Text(x,y-9,Sign.Number(Mathf.RoundToInt(player.Speed*3.6f)),68,Sign.White,0,5.8f);
+            Sign.Text(x,y+30,"km/h",17,Sign.Mist,0);
+            int gear=player.Gear;
+            Sign.Glow(x-18,y+48,36,40,8,10,Sign.Fade(Sign.Lit,.3f));
+            Sign.Box(x-18,y+48,36,40,8,Sign.Lit);
+            Sign.Text(x,y+68,gear<0?"R":Sign.Number(gear),32,Sign.Ink,0,6.2f);
+            if(player.BoostCapacity<=0) return;
+            // Boost sits on the rim, so it can be read with the speed.
+            float left=player.BoostLeft/player.BoostCapacity;
+            Sign.Arc(x,y,r+19,7,from,from+sweep,Sign.Fade(Sign.Night,.72f));
+            Sign.Arc(x,y,r+19,5,from+1,from+1+(sweep-2)*left,player.Boosting?Sign.Alert:Sign.Amber);
+            string cap=gamepad?(Preferences.swapPad?"A":"RB"):NightOptions.KeyName(5);
+            float w=SignFont.Measure(cap)*.13f+60;
+            Sign.Slab(x-w*.5f,y+105,w,24,7);
+            Sign.Key(x-w*.5f+7,y+117,cap,"Boost",Sign.Amber,13);
+        }
+
+        void Standings()
+        {
+            if(Time.unscaledTime>=standingsAt || stage==Stage.Grid)
+            {
+                standingsAt=Time.unscaledTime+.2f;
+                int n=Rivals+1;
+                float Far(int i)=>i==0?human.Distance:bots[i-1].Progress.Distance;
+                for(int i=0;i<n;i++)
+                {
+                    int j=i;
+                    while(j>0 && Ahead(i,order4[j-1])) { order4[j]=order4[j-1];j--; }
+                    order4[j]=i;
+                }
+                for(int i=0;i<n;i++)
+                {
+                    float d=Far(order4[i])-human.Distance;
+                    gaps[i]=order4[i]==0 || stage==Stage.Grid?"":(d>0?"+":"-")+Sign.Number(Mathf.RoundToInt(Mathf.Abs(d)))+" m";
+                }
+            }
+            bool Ahead(int a,int b)
+            {
+                var p=a==0?human:bots[a-1].Progress;
+                var q=b==0?human:bots[b-1].Progress;
+                return p.AheadOf(q);
+            }
+            Sign.Panel(26,26,206,84+(Rivals+1)*27,12,.88f);
+            float at=42+Sign.Text(42,62,Sign.Number(Mathf.Max(1,place)),62,Sign.White,-1,6.4f);
+            Sign.Text(at+5,73,"of "+Sign.Number(Rivals+1),24,Sign.Mist);
+            for(int i=0;i<=Rivals;i++)
+            {
+                float y=113+i*27;
+                bool you=order4[i]==0;
+                if(you) Sign.Box(35,y-12,188,24,6,Sign.Lit);
+                var tone=you?Sign.Ink:Sign.White;
+                Sign.Text(52,y,Sign.Number(i+1),16,you?Sign.Ink:Sign.Mist,0,5.6f);
+                Sign.Text(70,y,you?"You":Drivers[CrewIndex+order4[i]-1],17,tone,-1,you?6:0);
+                Sign.Text(213,y,gaps[i],15,Sign.Mist,1);
+            }
+        }
+
+        void TrialTargets()
+        {
+            Sign.Panel(26,26,206,142,12,.88f);
+            Sign.Text(42,50,"Beat the clock",18,Sign.White);
+            float gold=route.Spec.gold,now=human.Done?human.Finish:clock;
+            string[] names={"Gold","Silver","Bronze"};
+            float[] limits={gold,gold*1.1f,gold*1.25f};
+            for(int i=0;i<3;i++)
+            {
+                bool open=now<=limits[i];
+                float y=82+i*28;
+                Sign.Disc(50,y,7,i==0?Sign.Amber:i==1?Sign.Mist:Sign.Lines[11]);
+                if(!open) Sign.Disc(50,y,4.6f,Sign.Enamel);
+                Sign.Text(66,y,names[i],17,open?Sign.White:Sign.Mist);
+                Sign.Text(216,y,TimeLabel((int)(limits[i]*1000)),16,open?Sign.White:Sign.Mist,1);
+            }
+        }
+
+        void Clock(float metres)
+        {
+            Sign.Panel(988,26,266,122,12,.88f);
+            Sign.Text(1006,54,stage==Stage.Grid?"00:00.000":TimeLabel(Mathf.RoundToInt((human.Done?human.Finish:clock)*1000)),36,Sign.White,-1,5.6f);
+            string progress=route.Circuit?$"Lap {human.Lap} of {route.Spec.laps}":"Finish in";
+            Sign.Text(1006,87,progress,17,Sign.Mist);
+            Sign.Text(1238,87,Km(Mathf.Max(0,route.Total-Mathf.Max(0,metres))),18,Sign.White,1);
+            const float x=1018,y=119,w=206;
+            Diagram(route,x,y,w,Mathf.Max(0,metres),9);
+            float Part(float d)=>x+w*Mathf.Clamp01((route.Circuit?Mathf.Repeat(Mathf.Clamp(d,0,route.Total-.1f),route.Length):d)/route.Length);
+            if(stage==Stage.Live)
+                for(int i=0;i<Rivals;i++)
+                    if(!bots[i].Progress.Done) Sign.Disc(Part(bots[i].Progress.Distance),y-13,3.4f,Sign.Alert);
+            float me=Part(Mathf.Max(0,metres));
+            Sign.Line(me,y+11,me-4,y+18,3.4f,Sign.Lit);Sign.Line(me,y+11,me+4,y+18,3.4f,Sign.Lit);
+        }
+
+        void Journeying()
+        {
+            Sign.Panel(26,26,276,100,12,.88f);
+            Sign.Text(44,52,"To",17,Sign.Mist);
+            Sign.Fit(68,52,CityRoads.Name(destination),23,140,Sign.White);
+            Sign.Text(286,52,Km(trip.Metres),18,Sign.Amber,1);
+            Trip(trip.Path,56,94,212);
+        }
+
+        void NowPlaying(float x,float y,bool key)
+        {
+            float w=SignFont.Measure(sound.Title)*.18f+56;
+            Sign.Slab(x-w,y,w,36,9);
+            Note(x-w+20,y+18,Sign.Amber);
+            Sign.Text(x-w+38,y+18,sound.Title,18,Sign.White);
+            if(key) Sign.Key(x-w,y+54,gamepad?"Left":"N","Next track",Sign.Mist,14);
+        }
+        static void Note(float x,float y,Color32 tone)
+        {
+            Sign.Disc(x-4,y+6,3.6f,tone);Sign.Disc(x+6,y+4,3.6f,tone);
+            Sign.Line(x-1.2f,y+6,x-1.2f,y-7,2,tone);Sign.Line(x+8.8f,y+4,x+8.8f,y-9,2,tone);
+            Sign.Line(x-1.2f,y-7,x+8.8f,y-9,3,tone);
         }
 
         void Dashboard(bool free,float metres)
         {
             float scale=.9f+.1f*Preferences.hud;
-            var before=GUI.matrix;
-            void Anchor(float x,float y)
-            {
-                GUI.matrix=before;
-                GUIUtility.ScaleAroundPivot(Vector2.one*scale,new Vector2(x,y));
-            }
-            if(!free || !trip.Arrived)
-            {
-                Anchor(26,26);
-                Box(26,26,302,86,Ink);Box(26,26,4,86,Rose);
-                Text(44,36,free?"FREE DRIVE":Title,18,Color.white);
-                Text(44,71,free?$"{CityRoads.Name(destination)}    /    {trip.Metres/1000:F2} km":
-                    route.Trial?$"GOLD   {TimeLabel((int)(route.Spec.gold*1000))}":quick?"QUICK RACE":"CAREER    /    "+Catalog.crews[selected/4],16,Teal);
-            }
-            Anchor(1254,26);
-            if(!free)
-            {
-                Box(964,26,290,98,Ink);
-                string progress=route.Circuit?$"LAP  {human.Lap}/{route.Spec.laps}":$"{Mathf.Max(0,route.Total-metres):0} m";
-                Text(980,32,stage==Stage.Grid?"00:00.000":TimeLabel(Mathf.RoundToInt((human.Done?human.Finish:clock)*1000)),30,Color.white);
-                Text(980,81,progress+(route.Trial?"      SOLO":$"      POS  {Mathf.Max(1,place)}/{Rivals+1}"),18,Teal);
-                Box(964,121,290*Mathf.Clamp01(metres/route.Total),3,Teal);
-            }
-            if(Time.unscaledTime<radioUntil && Preferences.music>0)
-            {
-                int top=free?26:137;
-                Box(964,top,290,60,Ink);
-                Text(979,top+5,"NOW PLAYING",13,Rose);
-                Text(979,top+27,sound.Title,17,Color.white);
-            }
-            Anchor(26,625);
-            Map(26,406,free?routes.Length:selected);
-            Box(26,588,268,37,Ink);
-            Text(40,594,zone<0?"GARAGE QUAY":NightDistrict.Names[zone],16,Teal);
-            Anchor(1254,625);
-            Box(997,490,257,135,Ink);
-            int gear=player.Gear;
-            Text(1014,491,$"{player.Speed*3.6f:000}",54,Color.white);
-            Text(1121,526,"KM/H",16,Muted);
-            Box(1190,508,46,42,Teal);
-            Text(1203,509,gear<0?"R":gear.ToString(),27,Ink);
-            float fill=Mathf.Clamp01(player.Speed/(5+Mathf.Abs(gear)*9));
-            for(int i=0;i<20;i++)
-                Box(1016+i*11,565,9,8,i<fill*20?(i<16?Teal:Rose):new Color(.16f,.22f,.34f));
-            if(player.BoostCapacity>0)
-            {
-                Text(1013,584,gamepad?(Preferences.swapPad?"A":"RB"):NightOptions.KeyName(5),15,Muted);
-                Box(1120,592,114,9,Row);
-                Box(1120,592,114*player.BoostLeft/player.BoostCapacity,9,player.Boosting?Rose:Teal);
-            }
-            else Text(1014,585,Catalog.cars[player.Model].name+"     /     "+Catalog.cars[player.Model].drive,16,Muted);
-            GUI.matrix=before;
+            Sign.Pin(26,26,scale);
+            if(free) { if(!trip.Arrived) Journeying(); }
+            else if(route.Trial) TrialTargets();
+            else Standings();
+            Sign.Pin(1254,26,scale);
+            if(!free) Clock(metres);
+            if(Time.unscaledTime<radioUntil && Preferences.music>0) NowPlaying(1254,free?26:158,false);
+            Sign.Pin(26,694,scale);
+            Radar();
+            Sign.Pin(1254,694,scale);
+            SpeedSign();
+            Sign.Rest();
         }
 
-        void CueShape(string text,int x,int y)
+        // An overhead direction sign. It lights up when the turn is close.
+        void Overhead(int way,string main,string side,bool near,bool alert=false,bool arrow=true)
         {
-            if(!Preferences.shapes) return;
-            int dir=text.StartsWith("LEFT")?-1:text.StartsWith("RIGHT")?1:0;
-            if(dir==0) return;
-            for(int i=0;i<11;i++)
-            {
-                Box(x+i*dir,y-i,5,4,Teal);
-                Box(x+i*dir,y-20+i,5,4,Teal);
-            }
+            float big=SignFont.Measure(main,5.6f)*.34f,small=SignFont.Measure(side)*.21f;
+            bool shape=arrow && Preferences.shapes;
+            float w=big+(side==""?0:small+20)+(shape?66:0)+48,x=640-w*.5f;
+            var back=alert?Sign.Alert:near?Sign.Lit:Sign.Enamel;
+            var ink=alert || near?Sign.Ink:Sign.White;
+            if(near || alert) Sign.Glow(x,26,w,66,12,20,Sign.Fade(back,.4f));
+            Sign.Box(x,26,w,66,12,Sign.Fade(back,near || alert || Sign.Bold?1:.92f),ink,4,1.7f);
+            float at=x+24;
+            if(shape) { Sign.Arrow(at+20,59,42,way,ink);at+=66; }
+            Sign.Text(at,59,main,34,ink,-1,5.6f);
+            if(side!="") Sign.Text(x+w-24,61,side,21,ink,1);
         }
 
-        void Atlas()
+        void Guidance(bool free,float metres)
         {
-            var chosen=routes[selected];
-            var s=chosen.Spec;
-            Box(0,0,1280,720,new Color(.019f,.032f,.075f,.98f));
-            Box(40,34,6,38,Teal);
-            Text(60,31,"MIDNIGHT CITY",33,Color.white);
-            string locked=quick?"":Data.Lock(selected);
-            int chapter=Mathf.Min(2,selected/4);
-            bool crew=selected%4==3;
-            Text(350,42,quick?"QUICK RACE   /   NO CREDITS":$"0{chapter+1}   /   "+Catalog.crews[chapter].ToUpperInvariant(),16,Teal);
-            Text(42,94,gamepad?"EVENT      /      RB   FILTER":"EVENT      /      TAB   FILTER",14,Muted);
-            Text(333,94,quick?"FORMAT":"CAREER",14,Muted);
-            Text(465,94,"DISTANCE",14,Muted);
-            int first=visible.IndexOf(selected)/12*12;
-            for(int k=first;k<Mathf.Min(first+12,visible.Count);k++)
+            if(free)
             {
-                int i=visible[k];
-                var c=routes[i];
-                int y=124+(k-first)*41;
-                Color fg=i==selected?Ink:Color.white;
-                Box(40,y,546,37,i==selected?Teal:new Color(.07f,.103f,.178f));
-                Text(53,y+5,c.Spec.id,16,i==selected?Ink:Teal);
-                Text(111,y+4,c.Spec.title,18,fg);
-                string status=Data.Lock(i)!=""?"Locked":Data.Won(i)?(c.Trial?"Gold":"Winner"):
-                    Data.Qualified(i)?"Cleared":i%4==3?"Crew race":c.Trial?"Time trial":c.Spec.format;
-                Text(333,y+5,quick?(c.Trial?"Time trial":c.Spec.format):status,16,
-                    i==selected?Ink:quick?fg:Data.Qualified(i)?Teal:Data.Lock(i)!=""?Muted:i%4==3?Rose:fg);
-                Text(465,y+5,$"{c.Length/1000:F2} km"+(c.Circuit?" x"+c.Spec.laps:""),16,fg);
-                if(GUI.Button(new Rect(40,y,546,37),GUIContent.none,GUIStyle.none)) selected=i;
+                if(trip.Arrived)
+                    Overhead(0,"Arrived",destination=='G'?"Garage at the yellow marker":CityRoads.Name(destination),true,false,false);
+                else if(trip.AtJunction) Overhead(trip.Path.Length>1?Exit(trip.Path[0],trip.Next):0,"Exit to",
+                    CityRoads.Name(trip.Next),false,false,trip.Path.Length>1);
+                else
+                {
+                    string gap=Sign.Number(Mathf.RoundToInt(trip.Gap/10)*10)+" m";
+                    string way=trip.Path.Length<3?"Ahead":trip.Turning<0?"Left":trip.Turning>0?"Right":"Straight on";
+                    Overhead(trip.Turning,gap,way+" at "+CityRoads.Name(trip.Next),trip.Turning!=0 && trip.Gap<110);
+                }
+                return;
             }
-            Box(614,33,626,580,new Color(.041f,.066f,.123f));
-            for(int n=0;n<14;n++) Box(626+n*46,43,1,440,new Color(.08f,.116f,.178f));
-            for(int n=0;n<10;n++) Box(626,43+n*46,600,1,new Color(.08f,.116f,.178f));
-            chart.Highlight(chosen,null);
-            Rect region=chart.Draw(new Rect(632,86,580,395),chosen);
-            Vector2 Plot(Vector3 p)
+            if(human.Missed) Overhead(0,"Missed gate",(gamepad?"Y":NightOptions.KeyName(6))+" to recover",false,true,false);
+            else if(wrongWay) Overhead(0,"Wrong way","Turn around",false,true,false);
+            else if(clock<1.1f && stage==Stage.Live) Overhead(0,"Go","",true,false,false);
+            else
             {
-                var q=CityChart.Pixel(p)-region.position;
-                return new Vector2(632+q.x*580/region.width,481-q.y*395/region.height);
+                int way=route.Turn(metres,out float gap);
+                if(way!=0)
+                {
+                    int node=Turning(metres);
+                    Overhead(way,gap<5?"Now":Sign.Number(Mathf.RoundToInt(gap/5)*5)+" m",
+                        (way<0?"Left":"Right")+(node<0?"":" at "+CityRoads.Name(route.Spec.path[node])),gap<70);
+                }
             }
-            for(float d=180;d<chosen.Length;d+=390)
+            if(human.Sector>0 && clock-human.SplitTime<4)
             {
-                var m=Plot(chosen.At(d));
-                var ahead=Plot(chosen.At(d+5))-m;
-                var old=GUI.matrix;
-                GUIUtility.RotateAroundPivot(Mathf.Atan2(ahead.y,ahead.x)*Mathf.Rad2Deg,m);
-                Box(m.x-8,m.y-9,17,18,Ink);
-                Text(m.x-7,m.y-14,">",17,Teal);
-                GUI.matrix=old;
+                Sign.Slab(516,102,248,36,9);
+                Sign.Text(534,120,"Split "+Sign.Number(human.Sector),18,Sign.Mist);
+                Sign.Text(746,120,TimeLabel((int)(human.SplitTime*1000)),19,Sign.Amber,1);
             }
-            foreach(char node in CityRoads.Ids)
-            {
-                var m=Plot(CityRoads.Node(node));
-                if(m.x<647 || m.x>1200 || m.y<99 || m.y>467) continue;
-                Box(m.x-11,m.y-12,22,24,s.path[0]==node?Rose:Ink);
-                Text(m.x-8,m.y-13,node.ToString(),16,Color.white);
-                if(!s.path.Contains(node) || region.width>chart.Width*.5f || m.x<682 || m.x>1179 || m.y>444) continue;
-                string name=CityRoads.Name(node);
-                Box(m.x-59,m.y+13,119,22,Ink);
-                Text(m.x-name.Length*3.6f-3,m.y+12,name,14,Muted);
-            }
-            Box(633,47,570,33,Ink);
-            Text(645,51,$"START   {s.path[0]}     /     {s.format.ToUpperInvariant()}     /     {chosen.Total/1000:F2} KM     /     {chosen.Altitude:F0} M ELEVATION RANGE",16,Color.white);
-            Text(637,483,string.Join("  >  ",s.path.ToCharArray()),19,Teal);
-            Text(1000,487,"PB   "+TimeLabel(Data.Best(s.RecordKey)),18,Color.white);
-            Text(637,530,chosen.Trial?$"GOLD   {TimeLabel((int)(s.gold*1000))}     /     SILVER   {TimeLabel((int)(s.gold*1100))}     /     BRONZE   {TimeLabel((int)(s.gold*1250))}":
-                $"RIVALS    {s.rivals}       /       PACE    {Difficulty[difficulty].ToUpperInvariant()}",16,Color.white);
-            int reward=Data.Qualified(selected)?0:crew?Catalog.crewBonus:Catalog.firstClear;
-            string goal=locked!=""?locked:reward==0?"Replay":(crew?"Win":chosen.Trial?"Bronze or better":"Podium")+$"   +{reward} CR";
-            Text(637,562,quick?"Follow the arrows from "+CityRoads.Name(s.path[0])+"     /     PB only":
-                $"{s.format}    /    {goal}    /    Finish {book.prizes[3]} to {book.prizes[0]} CR",15,locked==""?Muted:Rose);
-            if(quick) Text(40,614,$"Event {visible.IndexOf(selected)+1} of {visible.Count}    /    Filter by Outer roads for R13 to R27.",15,Teal);
-            else Text(40,614,"Earn two marks per chapter on different routes, then win the crew race.",15,Teal);
-            if(Button(638,635,280,49,"Filter    /    "+Filters[filter],false)) { Filter(1);return; }
-            Text(40,647,gamepad?"D-PAD   Event and pace       Y   Garage":"Up / Down   Event        Left / Right   Pace        G   Garage",17,Muted);
-            if(Button(939,635,301,49,locked!=""?"LOCKED":gamepad?"A     START EVENT":"ENTER     START EVENT",locked==""))
-                Grid(selected,quick);
+            if(debug) Sign.Text(38,300,$"Next gate {human.Next:0} m   Height {player.Centre.y:0} m",16,Sign.White);
+        }
+        // Which way the driver has to turn, inside a junction, to reach the road out.
+        int Exit(char from,char to)
+        {
+            var road=CityRoads.Between(from,to).Line;
+            var centre=CityRoads.Node(from);
+            bool start=(road.At(0)-centre).sqrMagnitude<(road.At(road.Length)-centre).sqrMagnitude;
+            var way=road.At(start?30:road.Length-30)-player.Centre;
+            float turn=Vector3.SignedAngle(player.transform.forward,new Vector3(way.x,0,way.z),Vector3.up);
+            return Mathf.Abs(turn)<32?0:turn<0?-1:1;
+        }
+        // Which junction of the path comes next.
+        int Turning(float metres)
+        {
+            float m=route.Local(metres);
+            for(int i=0;i<route.Splits.Count && i+1<route.Spec.path.Length;i++)
+                if(route.Splits[i]>m-60) return i+1;
+            return -1;
         }
 
+        void StartLights()
+        {
+            int left=Mathf.CeilToInt(countdown);
+            Sign.Panel(520,46,240,94,16);
+            for(int i=0;i<3;i++)
+            {
+                bool on=i<=3-left;
+                float x=572+i*68;
+                if(on) Sign.Glow(x-24,69,48,48,24,18,Sign.Fade(Sign.Amber,.5f));
+                Sign.Disc(x,93,24,on?Sign.Amber:Sign.Mix(Sign.Enamel,Sign.Night,.6f),Sign.Fade(Sign.White,.5f),1.5f);
+                Sign.Text(x,93,Sign.Number(3-i),28,on?Sign.Ink:Sign.Fade(Sign.Mist,.5f),0,6);
+            }
+            string name=route.Spec.title;
+            string info=NightOptions.Name(streets.Weather.Current)+(route.Trial?". Solo run. Beat the target time for gold.":
+                $". {route.Spec.format}, {Km(route.Total)} against {Drivers[CrewIndex]}, {Drivers[CrewIndex+1]} and {Drivers[CrewIndex+2]}");
+            float w=Mathf.Max(SignFont.Measure(info)*.18f+50,SignFont.Measure(name,5.6f)*.36f+140),x0=640-w*.5f;
+            Sign.Panel(x0,152,w,104,14);
+            Sign.Box(x0+22,172,52,30,7,LineOf(route.Spec.path));
+            Sign.Text(x0+48,187,route.Spec.id,18,Sign.Ink,0,6);
+            Sign.Text(x0+88,187,name,36,Sign.White,-1,5.6f);
+            Sign.Text(x0+22,230,info,18,Sign.Mist);
+        }
 
+        void PauseScreen()
+        {
+            Sign.Box(-600,-400,2480,1520,0,Sign.Fade(Sign.Night,.62f));
+            Sign.Page(40);
+            string[] rows=PauseMenu;
+            float x=440,h=100+rows.Length*54+58;
+            float y=360-h*.5f;
+            Sign.Panel(x,y,400,h,16,.97f);
+            Sign.Text(x+34,y+52,"Paused",40,Sign.White,-1,5.8f);
+            if(stage!=Stage.Roam) Sign.Fit(x+366,y+55,route.Spec.title,19,180,Sign.Mist,1);
+            for(int i=0;i<rows.Length;i++)
+            {
+                float at=y+94+i*54;
+                if(Sign.Over(x+28,at,344,46)) pauseRow=i;
+                bool hit=Sign.Row(x+28,at,344,46,pauseRow==i,400+i,out var tone,out _);
+                Sign.Text(x+48,at+23,rows[i],22,tone);
+                if(hit) { pauseRow=i;PauseChoose(i);return; }
+            }
+            float k=Hint(x+34,y+h-34,"Enter","A","Select",Sign.Mist,15);
+            Hint(k,y+h-34,8,"Start","Resume",Sign.Mist,15);
+        }
+
+        void ResultScreen()
+        {
+            Sign.Page(50+selected);
+            Sign.Box(-600,-400,2480,1520,0,Sign.Fade(Sign.Night,.45f));
+            float slide=Sign.Rise();
+            Sign.Alpha=slide;
+            Sign.Shift(0,(1-slide)*26);
+            Sign.Panel(300,72,680,566,18,.96f);
+            bool win=route.Trial?route.Medal(human.Finish)=="GOLD":place==1;
+            string head=finale?"Harbour Crown":route.Trial?new[]{"Gold","Silver","Bronze","Finished"}[System.Array.IndexOf(new[]{"GOLD","SILVER","BRONZE","FINISH"},route.Medal(human.Finish))]:
+                place==1?"First":place==2?"Second":place==3?"Third":"Fourth";
+            if(win) Sign.Text(338,136,head,76,Sign.Fade(Sign.Amber,.5f),-1,6,1);
+            Sign.Text(338,136,head,76,win?Sign.Amber:Sign.White,-1,6);
+            Sign.Text(340,192,Title,20,Sign.Mist);
+            Sign.Text(944,192,quick?"Quick race":Catalog.crews[selected/4],19,Sign.Mist,1);
+            float y=236;
+            if(route.Trial)
+            {
+                Entry(y,1,"You",TimeLabel(Mathf.RoundToInt(human.Finish*1000)),true);
+                Sign.Text(358,y+46,"Gold target",18,Sign.Mist);
+                Sign.Text(922,y+46,TimeLabel((int)(route.Spec.gold*1000)),20,Sign.White,1);
+                Sign.Text(358,y+80,$"Split {human.Sector}",18,Sign.Mist);
+                Sign.Text(922,y+80,TimeLabel((int)(human.SplitTime*1000)),20,Sign.White,1);
+            }
+            else
+            {
+                int row=0;
+                bool placed=false;
+                for(int pass=0;pass<=Rivals;pass++)
+                {
+                    int at=pass+1;
+                    if(at==place) { Entry(y+row++*40,at,"You",TimeLabel(Mathf.RoundToInt(human.Finish*1000)),true);placed=true;continue; }
+                    int index=RivalAt(placed?pass-1:pass);
+                    var p=bots[index].Progress;
+                    Entry(y+row++*40,at,Drivers[CrewIndex+index],p.Done?TimeLabel(Mathf.RoundToInt(p.Finish*1000)):
+                        Sign.Number(Mathf.RoundToInt(Mathf.Max(0,route.Total-p.Distance)))+" m to go",false);
+                }
+            }
+            Sign.Box(338,410,604,2,1,Sign.Fade(Sign.White,.25f));
+            if(!paid) Sign.Text(340,446,save.Notice,19,Sign.Alert);
+            else if(quick) Sign.Text(340,446,"Quick races update your best time only.",19,Sign.Mist);
+            else
+            {
+                // Count the prize up once, unless transitions are off.
+                float t=Sign.Instant || Preferences.still?1:Mathf.Clamp01((Sign.Age-.35f)/.9f);
+                t=1-(1-t)*(1-t);
+                float w=Sign.Text(340,448,$"+{Mathf.RoundToInt(earned*t):N0}",38,Sign.Amber,-1,5.8f);
+                Sign.Text(348+w,454,bonus>0?$"credits, with {bonus} for a first clear":"credits",18,Sign.Mist);
+                Sign.Text(942,454,$"{Data.Wallet:N0} in the wallet",18,Sign.White,1);
+            }
+            Sign.Text(340,498,"Your best",18,Sign.Mist);
+            Sign.Text(432,498,TimeLabel(Data.Best(route.Spec.RecordKey)),20,Sign.White);
+            if(paid && !quick)
+            {
+                string story=finale?"The ferry horn sounds. Three crews. One city champion.":
+                    selected%4==3 && !Data.Won(selected)?"Win this crew race to take the chapter.":
+                    !Data.Qualified(selected)?"For a mark, finish on the podium or earn a medal.":
+                    Data.Champion?"Every route is open. Improve your best or take a free drive.":
+                    "Next up: "+routes[Data.Recommended()].Spec.title;
+                Sign.Text(340,536,story,19,Sign.White);
+                if(finale) Sign.Text(340,562,"Thanks for racing. The city stays open.",17,Sign.Mist);
+            }
+            string next=!paid?"Try saving again":quick?"City events":"Back to the garage";
+            bool go=Sign.Row(338,578,604,44,true,500,out var ink,out _);
+            Hint(356,600,"Enter","A",next,ink,19);
+            Sign.Alpha=1;
+            Sign.Rest();
+            if(go) LeaveResult();
+
+            void Entry(float at,int number,string name,string time,bool you)
+            {
+                if(you) Sign.Box(338,at-18,604,36,8,Sign.Lit);
+                var tone=you?Sign.Ink:Sign.White;
+                Sign.Text(366,at,Sign.Number(number),20,tone,0,6);
+                Sign.Text(396,at,name,21,tone,-1,you?6:0);
+                Sign.Text(922,at,time,20,tone,1,you?5.8f:0);
+            }
+        }
+        // The rival in this place among the rivals alone.
+        int RivalAt(int rank)
+        {
+            for(int i=0;i<Rivals;i++)
+            {
+                int ahead=0;
+                for(int j=0;j<Rivals;j++)
+                    if(j!=i && (bots[j].Progress.AheadOf(bots[i].Progress) || !bots[i].Progress.AheadOf(bots[j].Progress) && j<i)) ahead++;
+                if(ahead==rank) return i;
+            }
+            return 0;
+        }
 
         void OnGUI()
         {
@@ -242,109 +493,45 @@ namespace Midnight
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if(study) return;
 #endif
-            if(label==null) label=new GUIStyle(GUI.skin.label){clipping=TextClipping.Clip};
-            var old=GUI.matrix;
-            float s=Mathf.Min(Screen.width/1280f,Screen.height/720f);
-            GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-s*1280)/2,(Screen.height-s*720)/2,0),
-                Quaternion.identity,new Vector3(s,s,1));
-            try
-            {
-                if(planning) { WorldMap();return; }
-                if(stage==Stage.Garage) { GarageHud();return; }
-                if(stage==Stage.Workshop) { WorkshopHud();return; }
-                if(stage==Stage.Atlas) { Atlas();return; }
-                bool free=stage==Stage.Roam;
-                float metres=human?.Distance??0;
-                if(free) Navigation();
-                if(stage!=Stage.Result) Dashboard(free,metres);
-                if(paused || stage==Stage.Grid)
-                {
-                    Box(440,242,400,162,Ink);
-                    Text(483,251,paused?"PAUSED":Mathf.CeilToInt(countdown).ToString("00"),54,Teal);
-                    Text(482,347,paused?(gamepad?"START   Resume":NightOptions.KeyName(8)+"    Resume"):$"{route.Spec.format.ToUpperInvariant()}    /    {route.Total/1000:F2} KM",20,Color.white);
-                }
-                else if(stage==Stage.Result)
-                {
-                    Box(328,140,624,470,Ink);
-                    Box(328,140,624,5,Teal);
-                    string result=route.Trial?route.Medal(human.Finish):$"{place} OF {Rivals+1}";
-                    Text(369,173,finale?"HARBOUR CROWN":"FINISH    /    "+result,39,Teal);
-                    Text(369,219,Title+"    /    "+(quick?"Quick race":Catalog.crews[selected/4]),15,Muted);
-                    Text(369,245,(finale?"CITY CHAMPION     ":"YOU    ")+TimeLabel(Mathf.RoundToInt(human.Finish*1000)),23,Color.white);
-                    for(int i=0;i<Rivals;i++)
-                    {
-                        var p=bots[i].Progress;
-                        Text(370,294+i*26,Drivers[CrewIndex+i].ToUpperInvariant()+"    /    "+(p.Done?TimeLabel(Mathf.RoundToInt(p.Finish*1000)):"Behind"),17,Muted);
-                    }
-                    if(route.Trial)
-                        Text(370,309,$"SPLITS  {human.Sector}     LAST  "+TimeLabel((int)(human.SplitTime*1000)),18,Muted);
-                    string payout=$"+{earned:N0} CR     /     {Data.Wallet:N0} CR";
-                    Text(369,390,paid?(quick?"QUICK RACE":payout):save.Notice,paid?22:16,paid?Teal:Rose);
-                    string extra=bonus>0?$"     /     Includes {bonus} CR first clear":"";
-                    Text(369,430,paid?"PB    "+TimeLabel(Data.Best(route.Spec.RecordKey))+extra:"Retry saving before leaving this screen",18,Color.white);
-                    if(paid && !quick)
-                    {
-                        string story=finale?"The ferry horn sounds. Three crews. One city champion.":
-                            selected%4==3 && !Data.Won(selected)?"Win this crew race to take the chapter.":
-                            !Data.Qualified(selected)?"For a mark, finish on the podium or earn a medal.":
-                            Data.Champion?"Every route is open. Improve your best or take a free drive.":
-                            "UP NEXT    /    "+routes[Data.Recommended()].Spec.title;
-                        Text(369,476,story,17,Teal);
-                        if(finale) Text(369,506,"PROJECT MIDNIGHT    /    Thanks for racing. The city stays open.",15,Muted);
-                    }
-                    Text(369,550,(gamepad?"A":"ENTER")+(paid?(quick?"    CITY EVENTS":"    GARAGE"):"    RETRY SAVE"),18,Muted);
-                }
-                else if(!free)
-                {
-                    string cue=route.Cue(metres);
-                    string msg=human.Missed?"MISSED GATE   /   RESET":wrongWay?"WRONG WAY":clock<1?"GO":
-                        cue;
-                    if(msg!="")
-                    {
-                        Box(457,31,366,61,Ink);
-                        CueShape(msg,476,69);
-                        Text(510,43,msg,23,wrongWay||human.Missed?Rose:Teal);
-                    }
-                    if(human.Sector>0 && clock-human.SplitTime<4)
-                    {
-                        Box(457,95,366,38,Ink);
-                        Text(489,101,$"SPLIT {human.Sector}    "+TimeLabel((int)(human.SplitTime*1000)),17,Teal);
-                    }
-                    if(debug) Text(38,292,$"Next gate {human.Next:0} m   Height {player.Centre.y:0} m",16,Color.white);
-                }
-                else
-                {
-                    if(trip.Arrived)
-                    {
-                        Box(26,314,313,48,Ink);
-                        Text(40,324,directions,17,Teal);
-                    }
-                    else
-                    {
-                        Box(386,30,508,54,Ink);
-                        CueShape(directions,405,67);
-                        Text(436,43,directions,19,Teal);
-                    }
-                }
-                if(stage==Stage.Result || (stage==Stage.Live && clock>8 && !paused && !debug)) return;
-                if(stage==Stage.Grid)
-                {
-                    Box(355,562,570,63,Ink);
-                    Text(377,570,quick?"QUICK RACE     /     "+route.Spec.title:Catalog.crews[selected/4].ToUpperInvariant()+"     /     "+route.Spec.title,17,Teal);
-                    Text(377,596,route.Trial?"Solo run. Beat the target for gold.":
-                        $"Grid   /   {Drivers[CrewIndex]}   +   {Drivers[CrewIndex+1]}   +   {Drivers[CrewIndex+2]}",16,Color.white);
-                }
-                Box(28,650,1224,44,Ink);
-                if(free)
-                {
-                    Text(46,660,gamepad?"LB  City map      Y  Recover      UP  Garage      LEFT  Radio      START  Pause      B  Menu":
-                        $"Tab  City map      {NightOptions.KeyName(6)}  Recover      {NightOptions.KeyName(10)}  Garage      {NightOptions.KeyName(12)}  Radio      {NightOptions.KeyName(8)}  Pause      Esc  Menu",17,Color.white);
-                    return;
-                }
-                Text(46,660,gamepad?"START  Pause    Y  Recover    X  Restart    SELECT  Free drive    UP  Garage    B  Menu":
-                    $"{NightOptions.KeyName(8)}  Pause     {NightOptions.KeyName(6)}  Recover     {NightOptions.KeyName(7)}  Restart     {NightOptions.KeyName(9)}  Free drive     {NightOptions.KeyName(10)}  Garage     {NightOptions.KeyName(11)}  Guide     {NightOptions.KeyName(12)}  Radio     Esc  Menu",16,Color.white,1200);
-            }
-            finally { GUI.matrix=old; }
+            Sign.Begin();
+            try { Screens(); }
+            finally { Sign.End(); }
         }
+
+        void Screens()
+        {
+            if(planning) { WorldMap();return; }
+            if(stage==Stage.Garage) { GarageHud();return; }
+            if(stage==Stage.Workshop) { WorkshopHud();return; }
+            if(stage==Stage.Atlas) { Atlas();return; }
+            if(stage==Stage.Result) { ResultScreen();return; }
+            bool free=stage==Stage.Roam;
+            float metres=human?.Distance??0;
+            if(!paused) Sign.Page(free?30:31);
+            if(free) Navigation();
+            Dashboard(free,metres);
+            if(paused) { PauseScreen();return; }
+            if(stage==Stage.Grid) StartLights();
+            else Guidance(free,metres);
+            // Prompts leave the screen once the car is moving.
+            if(stage==Stage.Live && clock>6 && !debug || free && player.Speed>4 && Sign.Age>9) return;
+            // The strip is as wide as the prompts were in the last frame.
+            float x=640-prompts*.5f;
+            Sign.Slab(x-14,656,prompts+28,36,10);
+            float left=x;
+            if(free)
+            {
+                x=Hint(x,674,"Tab","LB","City map",Sign.White,16);
+                x=Hint(x,674,6,"Y","Recover",Sign.White,16);
+                x=Hint(x,674,10,"Up","Garage",Sign.White,16);
+                prompts=Hint(x,674,8,"Start","Pause",Sign.White,16)-22-left;
+                return;
+            }
+            x=Hint(x,674,8,"Start","Pause",Sign.White,16);
+            x=Hint(x,674,6,"Y","Recover",Sign.White,16);
+            x=Hint(x,674,7,"X","Restart",Sign.White,16);
+            prompts=Hint(x,674,11,"Right","Racing line",Sign.White,16)-22-left;
+        }
+        float prompts=500;
     }
 }

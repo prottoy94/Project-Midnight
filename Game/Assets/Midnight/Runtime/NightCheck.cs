@@ -61,7 +61,7 @@ namespace Midnight
             }
             ended=true;
             Debug.Log($"MIDNIGHT {label} PASS");
-            Application.Quit(0);
+            Farewell.Leave(0);
         }
 
         // Architectural inspections are separate from all chase camera captures.
@@ -228,7 +228,7 @@ namespace Midnight
             }
             ended=true;
             Debug.Log("MIDNIGHT LOOK PASS");
-            Application.Quit(0);
+            Farewell.Leave(0);
         }
     }
 }

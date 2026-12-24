@@ -1,5 +1,6 @@
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
 using System.Collections;
+using System.Linq;
 using UnityEngine;
 
 namespace Midnight
@@ -158,7 +159,212 @@ namespace Midnight
             QualitySettings.vSyncCount=sync;
             ended=true;
             Debug.Log("MIDNIGHT TOUR PASS");
-            Application.Quit(0);
+            Farewell.Leave(0);
+        }
+
+        // Towers, the far skyline and street trees. The first number is the part of the
+        // road, then metres left of its centre, eye height, and the pitch and turn of the view.
+        static readonly (string name,string way,float part,float left,float up,float pitch,float turn)[] Outlooks={
+            ("DockStart","GD",.10f,0,0,0,0),("DockAhead","GD",.32f,0,0,0,0),("Quay","GH",.28f,0,0,0,0),
+            ("GlassStart","EF",.14f,0,0,0,0),("GlassMid","EF",.36f,0,0,0,0),("GlassFar","EF",.58f,0,0,0,0),("GlassBack","FE",.30f,0,0,0,0),
+            ("GlassSouth","FI",.34f,0,0,0,0),("GlassPort","EH",.40f,0,0,0,0),("Skyway","DF",.45f,0,0,0,0),("Bridge","ST",.33f,0,0,0,0),
+            ("Port","RS",.40f,0,0,0,0),("Heights","AB",.33f,0,0,0,0),("OldTown","KD",.50f,0,0,0,0),("Blossom","5N",.16f,0,0,0,0),("Maple","5N",.72f,0,0,0,0),
+            ("WalkGlass","EF",.30f,11.5f,1.75f,-7,-6),("WalkGlassUp","EF",.45f,10,1.75f,-38,-14),("WalkPlaza","FI",.40f,11,1.75f,-9,-14),
+            ("WalkGarden","23",.55f,9.5f,1.75f,-6,-16),("Balcony","GD",.30f,30,46,-1,8),("AboveDocks","GH",.5f,-60,120,3,-70)};
+
+        IEnumerator CheckOutlook()
+        {
+            int sync=QualitySettings.vSyncCount;
+            QualitySettings.vSyncCount=0;
+            Application.targetFrameRate=-1;
+            foreach(bool high in new[]{true,false})
+            {
+                string tag=high?"High":"Low";
+                Preferences.high=high;
+                Preferences.still=Preferences.steady=false;
+                Preferences.Apply(streets,GetComponent<Camera>());
+                yield return new WaitForSecondsRealtime(.4f);
+                for(int i=0;i<Outlooks.Length;i++)
+                {
+                    var (name,way,part,left,up,pitch,turn)=Outlooks[i];
+                    if(!high && i%4!=0) continue;
+                    var road=CityRoads.Between(way[0],way[1]);
+                    float m=road.Line.Length*part;
+                    var at=road.From(way[0],m);
+                    var f=(road.From(way[0],m+2)-road.From(way[0],m-2)).normalized;
+                    var side=Vector3.Cross(Vector3.up,f);
+                    study=false;
+                    if(up<=0) { yield return Stand(tag+name,at-side*2.8f,f,.5f);continue; }
+                    Place(player,at+f*24-side*2.8f,f);
+                    studyEye=at-side*left+Vector3.up*up;
+                    studyTarget=studyEye+Quaternion.AngleAxis(turn,Vector3.up)*Quaternion.AngleAxis(pitch,side)*f*20;
+                    study=true;
+                    yield return new WaitForSecondsRealtime(.4f);
+                    yield return Meter(tag+name);
+                }
+            }
+            study=false;
+            QualitySettings.vSyncCount=sync;
+            ended=true;
+            Debug.Log("MIDNIGHT OUTLOOK PASS");
+            Farewell.Leave(0);
+        }
+
+        // Every kind of weather from the same places. A true at the end also takes the time of 120 frames.
+        static readonly (string name,string way,float part,bool timed)[] Skies={("Docks","GD",.32f,true),("Market","DE",.40f,true),
+            ("Glass","EF",.36f,true),("Lantern","13",.30f,false),("Hill","5N",.47f,false),("Skyway","DF",.45f,false)};
+
+        IEnumerator CheckWeather()
+        {
+            // -midnightViews Heavy takes only the pictures with a matching name.
+            var said=System.Environment.GetCommandLineArgs();
+            int views=System.Array.IndexOf(said,"-midnightViews");
+            string only=views>=0 && views+1<said.Length?said[views+1]:"";
+            bool Want(string name)=>only=="" || System.Text.RegularExpressions.Regex.IsMatch(name,only);
+            int sync=QualitySettings.vSyncCount;
+            QualitySettings.vSyncCount=0;
+            Application.targetFrameRate=-1;
+            void Turn(Sky sky,bool high,bool mild=false)
+            {
+                Preferences.weather=1+(int)sky;
+                Preferences.high=high;
+                Preferences.mild=mild;
+                Preferences.still=Preferences.steady=false;
+                Preferences.Apply(streets,lens);
+                streets.Weather.Cut();
+            }
+            IEnumerator Look(string name,string way,float metres,bool timed)
+            {
+                if(!Want(name)) yield break;
+                var road=CityRoads.Between(way[0],way[1]);
+                var at=road.From(way[0],metres);
+                var f=(road.From(way[0],metres+2)-road.From(way[0],metres-2)).normalized;
+                Free();
+                Place(player,at-Vector3.Cross(Vector3.up,f)*2.8f,f);
+                yaw=Quaternion.LookRotation(f).eulerAngles.y;
+                yield return new WaitForSecondsRealtime(.45f);
+                if(timed) yield return Meter(name); else yield return Snap(name);
+            }
+            foreach(Sky sky in System.Enum.GetValues(typeof(Sky)))
+            {
+                Turn(sky,true);
+                foreach(var (name,way,part,timed) in Skies)
+                    yield return Look(sky+name,way,CityRoads.Between(way[0],way[1]).Line.Length*part,timed);
+            }
+            foreach(Sky sky in new[]{Sky.Dry,Sky.Heavy,Sky.Mist})
+            {
+                Turn(sky,false);
+                foreach(var (name,way,part,timed) in Skies)
+                    if(timed) yield return Look("Low"+sky+name,way,CityRoads.Between(way[0],way[1]).Line.Length*part,true);
+            }
+            foreach(Sky sky in new[]{Sky.Heavy,Sky.Mist})
+            {
+                Turn(sky,true,true);
+                yield return Look("Reduced"+sky+"Glass","EF",CityRoads.Between('E','F').Line.Length*.36f,true);
+                // The last look at the signs before a turn.
+                Turn(sky,true);
+                var road=CityRoads.Between('D','E').Line;
+                yield return Look(sky+"Turn","DE",road.Length-236,false);
+                yield return Look(sky+"Turn2","13",CityRoads.Between('1','3').Line.Length-236,false);
+            }
+            Turn(Sky.Heavy,true);
+            var tunnel=CityRoads.Between('G','I').Line;
+            yield return Look("HeavyTunnel","GI",tunnel.Length*.47f,false);
+            yield return Look("HeavyTunnelEnd","GI",tunnel.Length-262,false);
+            yield return Look("HeavyTunnelStart","GI",205,false);
+            yield return Look("HeavyUnder","FI",70,false);
+            if(Want("HeavyBay"))
+            {
+                Garage();
+                yield return new WaitForSecondsRealtime(.5f);
+                yield return Snap("HeavyBay");
+            }
+            // The car under a street lamp, from the front and from behind.
+            var street=CityRoads.Between('D','E').Line;
+            var ahead=street.Forward(244);
+            var side=Vector3.Cross(Vector3.up,ahead);
+            Free();
+            Place(player,street.Lane(244,-5.6f),ahead);
+            yield return new WaitForSecondsRealtime(.6f);
+            var hub=player.Centre;
+            foreach(bool front in new[]{true,false})
+            {
+                if(!Want(front?"HeavyCar":"HeavyCarRear")) continue;
+                studyEye=hub+ahead*(front?4.4f:-4.7f)+side*(front?3.4f:2.8f)+Vector3.up*(front?.85f:1.05f);
+                studyTarget=hub+Vector3.up*.18f;
+                study=true;
+                yield return new WaitForSecondsRealtime(.3f);
+                yield return Snap(front?"HeavyCar":"HeavyCarRear");
+            }
+            study=false;
+            // A race at full speed in the heaviest rain, with spray from every car.
+            Garage();Choose(3);Grid(System.Array.FindIndex(routes,r=>r.Spec.id=="R12"),true);
+            foreach(int mark in Want("HeavyRace")?new[]{8,18,30}:new int[0])
+            {
+                Time.timeScale=8;
+                yield return new WaitUntil(()=>ended || clock>mark);
+                if(ended) yield break;
+                Time.timeScale=1;
+                yield return new WaitForSecondsRealtime(1.2f);
+                yield return Meter("HeavyRace"+mark);
+                if(mark==8) continue;
+                // The same moment from behind the last car and from beside the first one.
+                yield return Beside("HeavySpray"+mark,crowd.OrderBy(c=>-(c.Centre-player.Centre).sqrMagnitude).First(),new Vector3(.8f,1.5f,-7.5f));
+                var near=crowd.Skip(1).OrderBy(c=>(c.Centre-player.Centre).sqrMagnitude).First();
+                float clear=Vector3.Dot(near.Centre-player.Centre,player.transform.right)>0?-1:1;
+                yield return Beside("HeavySide"+mark,player,new Vector3(4.6f*clear,.9f,-4.4f));
+            }
+            QualitySettings.vSyncCount=sync;
+            ended=true;
+            Debug.Log("MIDNIGHT WEATHER PASS");
+            Farewell.Leave(0);
+        }
+
+        // The first moments after starting the game, when the graphics card meets each surface for the
+        // first time. Lists every slow frame of the garage and of a race in heavy rain, with its time.
+        IEnumerator CheckFirst()
+        {
+            Preferences.high=true;
+            Preferences.weather=1+(int)Sky.Heavy;
+            Preferences.Apply(streets,lens);
+            var slow=new System.Collections.Generic.List<string>();
+            float began=Time.realtimeSinceStartup,worst=0,lost=0;
+            int frames=0;
+            IEnumerator Watch(string place,float seconds)
+            {
+                float from=Time.realtimeSinceStartup;
+                while(!ended && Time.realtimeSinceStartup-from<seconds)
+                {
+                    yield return null;
+                    float ms=Time.unscaledDeltaTime*1000;
+                    frames++;
+                    worst=Mathf.Max(worst,ms);
+                    if(ms<=25) continue;
+                    lost+=ms;
+                    slow.Add($"{place}+{Time.realtimeSinceStartup-from:F1}s={ms:F0}");
+                }
+            }
+            yield return Watch("garage",2);
+            Garage();Choose(3);Grid(System.Array.FindIndex(routes,r=>r.Spec.id=="R12"),true);
+            yield return Watch("race",18);
+            if(!Expect(human.Distance>60,"first race")) yield break;
+            Debug.Log($"MIDNIGHT FIRST frames={frames} slow={slow.Count} lostMs={lost:F0} worstMs={worst:F0} from={began:F1}s {string.Join(" ",slow)}");
+            ended=true;
+            Debug.Log("MIDNIGHT FIRST PASS");
+            Farewell.Leave(0);
+        }
+
+        IEnumerator Beside(string name,TrainingCar car,Vector3 offset)
+        {
+            study=true;
+            for(int i=0;i<40;i++)
+            {
+                studyTarget=car.Centre+car.transform.forward*2+Vector3.up*.3f;
+                studyEye=car.Centre+Quaternion.LookRotation(Vector3.ProjectOnPlane(car.transform.forward,Vector3.up))*offset;
+                yield return null;
+            }
+            yield return Snap(name);
+            study=false;
         }
 
         static Vector3 Court(string name,float ahead,float up)
@@ -256,7 +462,7 @@ namespace Midnight
             QualitySettings.vSyncCount=sync;
             ended=true;
             Debug.Log("MIDNIGHT GLANCE PASS");
-            Application.Quit(0);
+            Farewell.Leave(0);
         }
     }
 }

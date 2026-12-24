@@ -1,19 +1,31 @@
-PROJECT MIDNIGHT    /    DRAGON GATE
-Windows x64    |    Phase 9.8a preview    |    Single player
+PROJECT MIDNIGHT    /    PLUM RAIN
+Windows x64    |    Phase 9.5 preview    |    Single player
 
 Extract the whole ZIP to a writable folder. Keep Midnight.exe with its
 neighbouring files. Open Midnight.exe. No Unity installation is needed.
+The first start on a PC takes longer, because the graphics card prepares
+the city once. Later starts are quicker.
 
 YOUR FIRST NIGHT
 Press Enter to visit Garage Quay, Enter for Career and Enter to start
-Quay Lights. Drive two laps through the gates. Follow the turn cues or
-toggle F3 for a continuous line. Finish in any position to open R02 and
-R03. Return with Enter after the result saves.
+Quay Lights. Drive two laps through the gates. The sign at the top of the
+screen shows the next turn and how far away it is. It lights up when the
+turn is close. Press F3 for a continuous line on the road. Finish in any
+position to open R02 and R03. Return with Enter after the result saves.
 
 Use Up and Down to pick an event. Left and Right change rival pace.
-Try Relaxed for your first run. Tab or RB cycles the map filters. The
-route preview identifies the start, travel direction, total distance
-and elevation range. The list shows distance per lap. G goes back.
+Try Relaxed for your first run. Tab or RB steps through the tabs above
+the list. The map marks the start in amber and shows the way round. Below
+it are the stops in order, the climb and the distance. G goes back.
+
+THE DRIVING DISPLAY
+Top left       Position and gaps in metres, or the medal times
+Top middle     Next turn and its distance
+Top right      Race time, lap, distance left and the stops of the route
+Bottom left    Map of the streets around you. Rivals are pink.
+Bottom right   Speed, gear and revs. The outer amber arc is your boost.
+Change its size under Settings, HUD scale. Key prompts leave the screen
+once you are moving and come back in the pause menu.
 
 SETTINGS
 On the title screen choose Settings. Use Up and Down to select a row,
@@ -22,10 +34,21 @@ your garage. High adds road reflections, contact shading, glow and car interiors
 Low keeps the same street lamps, reduces the internal resolution and
 roadside detail and leaves those effects out.
 Choose HUD size, heading or north up, steady camera, reduced flashes,
-turn symbols and driving assists. Steering and braking assists use the
+turn symbols, high contrast and driving assists. High contrast makes
+every sign solid with a stronger outline. Steady camera and Reduce
+flashes also stop the garage turntable. Steering and braking assists use the
 marked route during races. You are always in control of the accelerator.
 
-Choose Keyboard bindings and Enter to change an action. Press a new key
+Weather picks what falls from the sky. Changing, the usual choice, gives
+every event its own weather and lets free drive move from one kind to
+the next every couple of minutes. Or keep the city Dry, on Wet streets,
+in Rain, in Heavy rain or in Mist. Weather effects on Reduced shows less
+rain, spray and glow and keeps the air clearer. It is there for comfort
+and saves no time. If rain slows the game down, choose Low. Weather
+changes what you see and hear. Grip, braking and medal times stay the
+same.
+
+Choose Buttons and keys, then Enter to change an action. Press a new key
 or Esc to cancel. An assigned key swaps with the one you are changing.
 Menu navigation and the arrow keys stay available. The pad button
 setting swaps handbrake and boost.
@@ -44,15 +67,17 @@ Pier Nine       R01 to R03     Win R04 Lantern Run
 Scarlet Ridge   R05 to R07     Win R08 Closing Time
 Crown Transit   R09 to R11     Win R12 Harbour Crown
 
-Every career finish pays 600 to 900 CR, including repeats. Your first
-mark per route adds 300 CR. The first win per crew challenge adds 650 CR.
+Every career finish pays 600 to 900 credits, including repeats. Your first
+mark per route adds 300. The first win per crew challenge adds 650.
 After the finale, replay any race, build your collection or drive home.
 
 MY CARS AND CUSTOMISE
 Start in the front-drive Kite RS. Under My cars, preview the rear-drive
 Veil S2 or all-wheel-drive Sumit GT. Press Enter to buy and drive.
 Select Customise to tune your active car. Up and Down select a category.
-Left and Right preview options. Enter buys and equips the displayed item.
+Left and Right preview options. The car turns to show the part, and the
+bars compare your car now with the car after the change. White is what
+you have, mint is a gain and pink is a loss. Enter buys and fits the part.
 G discards any unconfirmed preview. Choose Stock or Amber to restore the
 original. Owned parts stay with each car and are free to refit. Purchases
 are final. You can finish the career without buying anything.
@@ -70,8 +95,9 @@ CITY MAP
 Choose Free drive in the garage. Press Tab or LB on the road to pause
 and open the city map. Use the arrows, D-pad or mouse to select a
 junction. Press Enter or A to set your destination and resume. Tab or
-LB cancels the change. Your car is marked in pink, the route in mint.
-The city map faces north. Driving directions update as you change roads.
+LB cancels the change. Your car is the pink arrow, the route is mint.
+Every district has its own line colour, listed below the map. The city
+map faces north. Directions update as you change roads.
 Follow the destination signs at each junction. The flyover above E and
 tunnel below H connect at their ends only.
 
@@ -130,6 +156,24 @@ rails and crossing are painted on the road and do not affect grip.
 Shop signs use fonts installed with Windows. A missing font changes how
 some signs look and nothing else.
 
+PLUM RAIN
+The title screen and garage follow the weather outside. The event list
+names the weather of each race, and so does the panel at the start.
+R05, R12 and R20 run in the heaviest rain. R03, R11, R16 and R19 run in
+mist. For the best view of the rain, set the weather to Heavy rain,
+choose Free drive and go from D to E, where the signs run together on
+the road. It stays dry under the flyover and in the Ferry Tunnel.
+Reduce flashes also shows fewer rings in the puddles, dims the falling
+drops and keeps the mist still.
+
+LIVING SKYLINE
+Look past the kerb on this one. From Garage Quay the towers on the horizon
+differ in height and shape and thin out towards the hills. From E to F the
+offices light up company by company, and you can see the ceilings inside. Street
+trees have branches and leaves, and no two are the same. The road from
+5 to N shows the cherry and maple trees at their best. Nothing about
+the roads, races or saves has changed.
+
 AFTERGLOW NIGHT DRIVE
 For a waterfront drive from the garage, choose S for Ocean Park and
 follow the coast past Ferry Pier. The observation wheel marks Ocean
@@ -159,18 +203,19 @@ Space             Handbrake
 Left Shift        Boost with throttle when fitted. Release to recharge.
 R                 Recover at the last checkpoint
 T                 Restart the event
-P                 Pause or resume
+P or Esc          Pause. The menu can restart, open the map or leave.
 F                 Leave the event and drive freely
 G                 Return to Garage Quay
 F3                Toggle racing line and checkpoint details
-Esc               Main menu, then quit
+Esc               One screen back. On the title screen it quits.
 
 On a gamepad, steer with the left stick, use the triggers for pedals and
 the bottom face button for handbrake or confirmation. Use the D-pad to
 choose garage options. The top face button recovers the car on the road
 or closes a preview. The right shoulder button activates boost. On the
 road D-pad Up opens the garage, Left changes songs, and Right toggles the
-guide. Start pauses. X restarts. B returns to the main menu.
+racing line. Start or B pauses. X restarts. In menus B goes back one
+screen.
 
 HANDLING LAB
 Press H on the main menu. Drive clockwise between the coloured lines.

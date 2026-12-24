@@ -23,13 +23,16 @@ namespace Midnight
         void Awake()
         {
             atTrack = gameObject.scene.name == Track;
+            useGUILayout = false;
             smoke = Array.IndexOf(Environment.GetCommandLineArgs(), "-midnightSmoke") >= 0;
             startFrame = Time.frameCount;
             trial = HandlingLab.TrialCap() != 0;
+            CityWeather.Rest();
             if(!atTrack && !trial && !QuayRace.Check)
             {
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
-                inspecting=QuayRace.Journey && Array.IndexOf(Environment.GetCommandLineArgs(),"-midnightLook")>=0;
+                inspecting=QuayRace.Journey && (Array.IndexOf(Environment.GetCommandLineArgs(),"-midnightLook")>=0 ||
+                    Array.IndexOf(Environment.GetCommandLineArgs(),"-midnightScreens")>=0);
 #endif
                 if(!QuayRace.Journey || inspecting)
                     menu=new NightMenu(GetComponent<Camera>(),Launch,smoke || inspecting);
@@ -70,7 +73,7 @@ namespace Midnight
         {
             yield return menu.VerifyNavigation();
             var folder=System.IO.Path.GetDirectoryName(Application.consoleLogPath);
-            foreach(string name in new[]{"Title","Settings","Bindings","Guide","Credits","Confirm"})
+            foreach(string name in new[]{"Title","TitlePad","Settings","Bindings","BindingsPad","Guide","Credits","Confirm"})
             {
                 menu.Inspect(name);
                 yield return new WaitForSecondsRealtime(.3f);
@@ -91,6 +94,7 @@ namespace Midnight
                 failed = true;
         }
 
+        internal void Leave()=>Switch();
         void Switch()
         {
             if (switching) return;
@@ -116,7 +120,7 @@ namespace Midnight
                         pad?.buttonEast.wasPressedThisFrame == true;
             if(atTrack)
             {
-                if(back && !(TryGetComponent<QuayRace>(out var race) && race.BackFromChart())) Switch();
+                if(back && !(TryGetComponent<QuayRace>(out var race) && race.Back())) Switch();
                 return;
             }
             menu?.InputStep();
@@ -133,7 +137,7 @@ namespace Midnight
             {
                 Debug.LogError("MIDNIGHT SMOKE FAILED: check rendering, scene and collision");
                 switching = true;
-                Application.Quit(2);
+                Farewell.Leave(2);
                 return;
             }
             if (!atTrack)
@@ -141,7 +145,7 @@ namespace Midnight
                 if (!returned) { Switch(); return; }
                 Debug.Log("MIDNIGHT SMOKE PASS");
                 switching = true;
-                Application.Quit(0);
+                Farewell.Leave(0);
                 return;
             }
 

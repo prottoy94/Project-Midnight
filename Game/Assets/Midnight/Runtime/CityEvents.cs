@@ -10,6 +10,14 @@ namespace Midnight
         public string id,title,path,format;
         public int laps,rivals;
         public float gold;
+        // Picture and sound only. A route keeps its times in every weather.
+        public string sky="Wet";
+        public Sky Weather { get; private set; }=Midnight.Sky.Wet;
+        public void Forecast()
+        {
+            if(Array.IndexOf(Enum.GetNames(typeof(Sky)),sky)<0) throw new ArgumentException($"Unknown weather {sky} for {id}");
+            Weather=(Sky)Enum.Parse(typeof(Sky),sky);
+        }
         // Preserve records for the old curves in PM3. Only a through turn at D
         // changes the racing line. Starting or finishing on a straight does not.
         public string RecordKey=>path!=null && path.Length>2 &&
@@ -39,7 +47,10 @@ namespace Midnight
                 Array.Exists(book.prizes,v=>v<0 || v>1000000)) throw new ArgumentException("Invalid pace, prizes or garage slots");
             var ids=new HashSet<string>();
             foreach(var spec in book.events)
+            {
                 if(!ids.Add(spec.id)) throw new ArgumentException("Duplicate "+spec.id);
+                spec.Forecast();
+            }
             return book;
         }
     }
@@ -167,18 +178,24 @@ namespace Midnight
         }
         public string Medal(float time)=>!Trial?"":time<=Spec.gold?"GOLD":time<=Spec.gold*1.10f?"SILVER":
             time<=Spec.gold*1.25f?"BRONZE":"FINISH";
-        public string Cue(float distance)
+        // The next marked turn within 200 m. -1 left, 1 right, 0 none.
+        public int Turn(float distance,out float gap)
         {
             float m=Local(distance);
             for(int i=0;i<Turns.Count;i++)
             {
-                float gap=Turns[i]-m;
+                gap=Turns[i]-m;
                 if(gap < -44) continue;
                 if(gap>200) break;
-                string direction=bearings[i]<0?"LEFT":"RIGHT";
-                return direction+(gap<5?"   NOW":$"   {gap:0} m");
+                return bearings[i]<0?-1:1;
             }
-            return "";
+            gap=0;
+            return 0;
+        }
+        public string Cue(float distance)
+        {
+            int way=Turn(distance,out float gap);
+            return way==0?"":(way<0?"LEFT":"RIGHT")+(gap<5?"   NOW":$"   {gap:0} m");
         }
         public DriverCommand Drive(Vector3 position,Vector3 forward,float distance,float velocity,float lane,float top,float pace)
         {

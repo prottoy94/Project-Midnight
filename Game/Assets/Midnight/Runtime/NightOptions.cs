@@ -17,8 +17,13 @@ namespace Midnight
             "Handbrake","Boost","Recover","Restart","Pause","Free drive","Garage","Route guide","Next track"};
         public int version=1;
         public Key[] keys={Key.W,Key.S,Key.A,Key.D,Key.Space,Key.LeftShift,Key.R,Key.T,Key.P,Key.F,Key.G,Key.F3,Key.N};
-        public bool high=true, north, steady, still, shapes=true, steerHelp, brakeHelp, swapPad;
+        public bool high=true, north, steady, still, shapes=true, steerHelp, brakeHelp, swapPad, contrast;
         public int hud=1, music=5, engines=7, effects=6, ui=6;
+        // Weather 0 changes by itself. The others keep one kind, in the order of Sky.
+        public static readonly string[] Weathers={"Changing","Dry","Wet streets","Rain","Heavy rain","Mist"};
+        public int weather;
+        public bool mild;
+        public static string Name(Sky sky)=>Weathers[1+(int)sky];
         public static NightOptions Current { get; private set; }=new NightOptions();
         public static string Notice { get; private set; }="";
         public static string Folder
@@ -34,7 +39,24 @@ namespace Midnight
         }
         public static bool Press(Keyboard k,int index)=>k!=null && k[Current.keys[index]].wasPressedThisFrame;
         public static bool Held(Keyboard k,int index)=>k!=null && k[Current.keys[index]].isPressed;
-        public static string KeyName(int index)=>Current.keys[index].ToString().ToUpperInvariant();
+        // Set while the player uses a controller, so prompts show pad buttons.
+        internal static bool PadShown;
+        static readonly System.Collections.Generic.Dictionary<Key,string> labels=new System.Collections.Generic.Dictionary<Key,string>();
+        public static string KeyName(int index)
+        {
+            var key=Current.keys[index];
+            if(labels.TryGetValue(key,out var name)) return name;
+            // LeftShift reads as Left Shift, and Digit1 as 1.
+            string raw=key.ToString();
+            if(raw.StartsWith("Digit")) raw=raw.Substring(5);
+            var text=new System.Text.StringBuilder();
+            for(int i=0;i<raw.Length;i++)
+            {
+                if(i>0 && char.IsUpper(raw[i]) && char.IsLower(raw[i-1])) text.Append(' ');
+                text.Append(raw[i]);
+            }
+            return labels[key]=text.ToString();
+        }
         public static bool Allowed(Key key)=>(int)key>0 && (int)key<=(int)Key.OEM5 &&
             key!=Key.Enter && key!=Key.Escape && key!=Key.Tab && key!=Key.UpArrow &&
             key!=Key.DownArrow && key!=Key.LeftArrow && key!=Key.RightArrow &&
@@ -54,7 +76,8 @@ namespace Midnight
             try { x=JsonUtility.FromJson<NightOptions>(json); }
             catch(ArgumentException) {return null;}
             if(x==null || x.version!=1 || x.keys==null || x.keys.Length!=Actions.Length ||
-                (uint)x.hud>2 || (uint)x.music>10 || (uint)x.engines>10 || (uint)x.effects>10 || (uint)x.ui>10) return null;
+                (uint)x.hud>2 || (uint)x.music>10 || (uint)x.engines>10 || (uint)x.effects>10 || (uint)x.ui>10 ||
+                (uint)x.weather>=Weathers.Length) return null;
             for(int i=0;i<x.keys.Length;i++)
                 if(!Allowed(x.keys[i]) || Array.IndexOf(x.keys,x.keys[i])!=i) return null;
             return x;

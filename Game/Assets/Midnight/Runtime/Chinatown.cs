@@ -356,7 +356,7 @@ namespace Midnight
                     // Washing, plants and lanterns on the balconies.
                     int k=seed+f*5;
                     if(k%4==1) for(int i=0;i<4;i++) Pane((i-1.5f)*w*.13f,y+1.75f,front+1,w*.09f,.8f,Paints[(k+i)%8],Net);
-                    if(k%4==2) for(int i=0;i<3;i++) Crown(At((i-1)*w*.24f,y+1.02f,front+.9f),.34f,.8f,i,0x5E8A3C,5,3);
+                    if(k%4==2) for(int i=0;i<3;i++) Bush(At((i-1)*w*.24f,y+1.02f,front+.9f),.34f,.8f,i+k,0x5E8A3C);
                     if(k%4==0) Lanterns(y+2.3f,front+1,w-2.2f,3,.24f);
                 }
                 Box(second,Tile,0,top+.55f,front-.18f,w,1.1f,.36f);

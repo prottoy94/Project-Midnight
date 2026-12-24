@@ -11,12 +11,13 @@ namespace Midnight
     {
         static bool Flag(string name) => Array.IndexOf(Environment.GetCommandLineArgs(),name) >= 0;
         static readonly bool ReloadCheck=Flag("-midnightReload");
-        public static readonly bool Journey=Flag("-midnightJourney") || Flag("-midnightFleet") || Flag("-midnightLook") || Flag("-midnightGlance") || Flag("-midnightTour") || Flag("-midnightLow") || Flag("-midnightHigh") || ReloadCheck;
+        public static readonly bool Journey=Flag("-midnightJourney") || Flag("-midnightFleet") || Flag("-midnightLook") || Flag("-midnightOutlook") || Flag("-midnightWeather") || Flag("-midnightFirst") || Flag("-midnightGlance") || Flag("-midnightTour") || Flag("-midnightScreens") || Flag("-midnightLow") || Flag("-midnightHigh") || ReloadCheck;
         string Evidence => Path.GetDirectoryName(Application.consoleLogPath);
         bool picture;
         bool captureRace;
         int progressTick;
 
+        int lettering;
         IEnumerator Snap(string name)
         {
             picture=true;
@@ -24,6 +25,14 @@ namespace Midnight
             var image=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
             image.ReadPixels(new Rect(0,0,Screen.width,Screen.height),0,0);
             image.Apply();
+            if(Flag("-midnightScreens"))
+            {
+                // Bright pixels beside enamel blue. The streets have neither together.
+                lettering=0;
+                var pixels=image.GetPixels32();
+                for(int i=2;i<pixels.Length;i++)
+                    if(pixels[i].r>200 && pixels[i].g>200 && pixels[i-2].b>pixels[i-2].r+28 && pixels[i-2].r<70) lettering++;
+            }
             File.WriteAllBytes(Path.Combine(Evidence,name+".png"),ImageConversion.EncodeToPNG(image));
             Destroy(image);
             picture=false;
@@ -89,17 +98,26 @@ namespace Midnight
             Time.timeScale=1;
             ended=true;
             Debug.Log("MIDNIGHT FLEET PASS");
-            Application.Quit(0);
+            Farewell.Leave(0);
         }
 
         IEnumerator CheckCareer()
         {
+            // Picture checks keep the streets wet and the rain away, so that they compare with older ones.
+            // A race check with -midnightHeavy runs every route in the heaviest rain.
+            bool fixedLook=Array.Exists(new[]{"Look","Screens","Glance","Tour","Outlook"},n=>Flag("-midnight"+n));
+            Preferences.weather=fixedLook?1+(int)Sky.Wet:Flag("-midnightHeavy")?1+(int)Sky.Heavy:0;
+            streets.Weather.Cut();
             yield return new WaitForSecondsRealtime(1);
             if(Flag("-midnightLow") || Flag("-midnightHigh"))
             { yield return DrivePreset(Flag("-midnightHigh")); yield break; }
             if(Flag("-midnightLook")) { yield return CheckLook();yield break; }
+            if(Flag("-midnightScreens")) { yield return CheckScreens();yield break; }
             if(Flag("-midnightGlance")) { yield return CheckGlance();yield break; }
             if(Flag("-midnightTour")) { yield return CheckTour();yield break; }
+            if(Flag("-midnightOutlook")) { yield return CheckOutlook();yield break; }
+            if(Flag("-midnightWeather")) { yield return CheckWeather();yield break; }
+            if(Flag("-midnightFirst")) { yield return CheckFirst();yield break; }
             if(Flag("-midnightFleet")) { yield return CheckFleet();yield break; }
             if(ReloadCheck)
             {
@@ -118,7 +136,7 @@ namespace Midnight
                 Debug.Log("MIDNIGHT RESTORE PASS");
                 Debug.Log("MIDNIGHT RELOAD PASS");
                 ended=true;
-                Application.Quit(0);
+                Farewell.Leave(0);
                 yield break;
             }
             if(!Expect(Data.PaidFinishes==0 && !Data.FerryOpen && Data.Wallet==0,"not a fresh profile")) yield break;
@@ -253,7 +271,7 @@ namespace Midnight
             Debug.Log("MIDNIGHT DECK RECOVERY PASS");
             Debug.Log("MIDNIGHT JOURNEY PASS");
             ended=true;
-            Application.Quit(0);
+            Farewell.Leave(0);
         }
 
         void AutoDrive()

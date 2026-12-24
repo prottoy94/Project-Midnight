@@ -18,6 +18,7 @@ namespace Midnight
         public float SlipAngle => Mathf.Atan2(Vector3.Dot(body.linearVelocity, transform.right),
             Mathf.Max(1, Mathf.Abs(ForwardSpeed))) * Mathf.Rad2Deg;
         public int Gear => drive.Gear;
+        public float Rev => drive.Rev(ForwardSpeed);
         public int ContactCount { get; private set; }
 
         Rigidbody body;
@@ -87,8 +88,36 @@ namespace Midnight
             body.WakeUp();
         }
 
+        // The garage turntable carries the car. Its tyres let go so that the body turns freely
+        // while the springs still settle.
+        internal void Present(Vector3 at,float heading,float dt)
+        {
+            Apply(default,true);
+            Loose(true);
+            Vector3 v=body.linearVelocity,turn=body.angularVelocity,gap=at-body.position;
+            body.linearVelocity=new Vector3(gap.x*8,v.y,gap.z*8);
+            turn.y=Mathf.DeltaAngle(body.rotation.eulerAngles.y,heading)*Mathf.Deg2Rad/dt;
+            body.angularVelocity=turn;
+        }
+        bool loose;
+        void Loose(bool on)
+        {
+            foreach(var wheel in tyres)
+            {
+                var pull=wheel.forwardFriction;
+                pull.stiffness=on?0:1+.045f*GarageBook.Level(parts,GarageBook.Brakes);
+                wheel.forwardFriction=pull;
+                if(!on) continue;
+                var grip=wheel.sidewaysFriction;
+                grip.stiffness=0;
+                wheel.sidewaysFriction=grip;
+            }
+            loose=on;
+        }
+
         public void Apply(DriverCommand cmd, bool stop)
         {
+            if(loose) Loose(false);
             drive.Step(cmd,ForwardSpeed,Time.fixedDeltaTime);
             held=stop;
             Boosting=!stop && cmd.Boost && !cmd.Handbrake && drive.Drive>.05f &&

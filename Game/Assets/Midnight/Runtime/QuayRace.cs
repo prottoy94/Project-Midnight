@@ -38,7 +38,9 @@ namespace Midnight
         bool InBay=>stage==Stage.Garage || stage==Stage.Atlas || stage==Stage.Workshop;
         void RestoreCar()=>player.Configure(streets.Kit,Data.Active,Data.Build(Data.Active));
         int Rivals=>route.Spec.rivals;
-        string Title=>route.Spec.id+"    "+route.Spec.title.ToUpperInvariant();
+        TrainingCar[] crowd;
+        Camera lens;
+        string Title=>route.Spec.id+"  "+route.Spec.title;
         int[] order;
         float peakSpeed,firstLap;
 
@@ -46,6 +48,8 @@ namespace Midnight
         {
             oldStep=Time.fixedDeltaTime;
             Time.fixedDeltaTime=1f/60;
+            useGUILayout=false;
+            Sign.Instant=Journey || Check;
             var original=GameObject.Find("Test straight").GetComponent<MeshRenderer>().sharedMaterial;
             book=CityBook.Load();
             routes=System.Array.ConvertAll(book.events,QuayRoute.Validate);
@@ -59,7 +63,8 @@ namespace Midnight
                 bots[i]=new Bot{Car=NewCar(true),Lane=i==0?2.8f:i==1?-7.3f:7.3f,Top=43-i*2};
                 bots[i].Car.Style(streets.Kit,new[]{"3AABEB","B78AF4","E4DA74"}[i],false);
             }
-            var cameraView=GetComponent<Camera>();
+            crowd=new[]{player,bots[0].Car,bots[1].Car,bots[2].Car};
+            var cameraView=lens=GetComponent<Camera>();
             cameraView.nearClipPlane=.09f;
             if(Journey || Check) NightOptions.StartSession(true);
             Preferences.Apply(streets,cameraView);
@@ -104,11 +109,16 @@ namespace Midnight
 
         void Garage()
         {
+            // Coming back from the workshop or the board, the camera glides instead of cutting.
+            bool inside=stage==Stage.Garage || stage==Stage.Workshop || stage==Stage.Atlas;
             Free();
             stage=Stage.Garage;
             if(sound.Track!=0) sound.SetTrack(0);
             RestoreCar();
-            Place(player,QuayStreets.Bay,Vector3.forward);
+            if(Sign.Instant || Preferences.still || Preferences.steady) table=Welcome;
+            framed&=inside;
+            if(!inside) streets.Weather.Cut();
+            Place(player,QuayStreets.Bay,Quaternion.Euler(0,table,0)*Vector3.forward);
             focus=0;
         }
 
@@ -118,6 +128,7 @@ namespace Midnight
             RestoreCar();
             selected=index;
             route=routes[index];
+            streets.Weather.Cut();
             quick=practice;
             stage=Stage.Grid;
             nextZone=0;
@@ -200,6 +211,7 @@ namespace Midnight
             if(k?.anyKey.wasPressedThisFrame==true) gamepad=false;
             if(g!=null && (g.leftStick.ReadValue().sqrMagnitude>.1f || g.rightTrigger.isPressed ||
                 g.buttonSouth.wasPressedThisFrame || g.dpad.ReadValue().sqrMagnitude>0)) gamepad=true;
+            NightOptions.PadShown=gamepad;
             bool select=k?.enterKey.wasPressedThisFrame==true || g?.buttonSouth.wasPressedThisFrame==true;
             bool down=k?.downArrowKey.wasPressedThisFrame==true || g?.dpad.down.wasPressedThisFrame==true;
             bool up=k?.upArrowKey.wasPressedThisFrame==true || g?.dpad.up.wasPressedThisFrame==true;
@@ -207,7 +219,7 @@ namespace Midnight
             bool left=k?.leftArrowKey.wasPressedThisFrame==true || g?.dpad.left.wasPressedThisFrame==true;
             if(stage==Stage.Roam && ChartControls(k,g,up,down,left,right,select)) return;
             if((InBay?k?.nKey.wasPressedThisFrame==true:NightOptions.Press(k,NightOptions.Skip)) ||
-                (!InBay && g?.dpad.left.wasPressedThisFrame==true))
+                ((!InBay || stage==Stage.Garage) && g?.dpad.left.wasPressedThisFrame==true))
             {sound.Next();radioUntil=Time.unscaledTime+4;}
 
             if(InBay && (k?.gKey.wasPressedThisFrame==true || g?.buttonNorth.wasPressedThisFrame==true))
@@ -240,17 +252,11 @@ namespace Midnight
             }
             if(NightOptions.Press(k,NightOptions.Pause) || g?.startButton.wasPressedThisFrame==true)
             {
-                paused=!paused;
-                Time.timeScale=paused?0:1;
-                input=default;
+                if(stage!=Stage.Result) Halt(!paused);
                 return;
             }
-            if(paused) return;
-            if(stage==Stage.Result && select)
-            {
-                if(!paid) { Pay(); if(!paid) return; }
-                Garage();if(quick) stage=Stage.Atlas;return;
-            }
+            if(paused) { PauseInput(up,down,select);return; }
+            if(stage==Stage.Result && select) { LeaveResult();return; }
             if(NightOptions.Press(k,NightOptions.Home) || g?.dpad.up.wasPressedThisFrame==true) { Garage();return; }
             if(NightOptions.Press(k,NightOptions.Restart) || g?.buttonWest.wasPressedThisFrame==true) { Grid(selected,quick);return; }
             if((NightOptions.Press(k,NightOptions.Free) || g?.selectButton.wasPressedThisFrame==true) && stage!=Stage.Roam)
@@ -265,6 +271,33 @@ namespace Midnight
                 debug=!debug;
                 if(stage!=Stage.Roam) streets.Show(true,debug);
             }
+        }
+
+        void Halt(bool on)
+        {
+            paused=on;
+            pauseRow=0;
+            Time.timeScale=on?0:1;
+            input=default;
+        }
+
+        // Escape or B steps back one screen. False leaves for the title.
+        internal bool Back()
+        {
+            if(BackFromChart()) return true;
+            if(stage==Stage.Garage) return false;
+            if(stage==Stage.Workshop || stage==Stage.Atlas) Garage();
+            else if(stage==Stage.Result) LeaveResult();
+            else Halt(!paused);
+            sound.Signal();
+            return true;
+        }
+
+        void LeaveResult()
+        {
+            if(!paid) { Pay(); if(!paid) return; }
+            Garage();
+            if(quick) stage=Stage.Atlas;
         }
 
         void Pay()
@@ -307,7 +340,8 @@ namespace Midnight
             if(!player || ended || paused) return;
             player.Crewed=!InBay;
             float dt=Time.fixedDeltaTime;
-            if(InBay || stage==Stage.Result)
+            if(InBay) { StageStep(dt);return; }
+            if(stage==Stage.Result)
             {
                 player.Apply(default,true);
                 return;
@@ -388,7 +422,7 @@ namespace Midnight
                 Debug.Log($"QUAY FINISH run={attempts} seconds={clock:F2} recoveries=0 id={route.Spec.id} driver={human.Finish:F2} rivals={done} lapMetres={route.Length:F1} splits={human.Sector} lapOne={firstLap:F2} peakKmh={peakSpeed:F1}");
                 Free();
                 if(streets.Event.activeSelf || System.Array.Exists(bots,b=>b.Car.gameObject.activeSelf)) { Fail("cleanup");return; }
-                if(attempts>=order.Length) { ended=true; Debug.Log("QUAY CHECK PASS");Application.Quit(0); }
+                if(attempts>=order.Length) { ended=true; Debug.Log("QUAY CHECK PASS");Farewell.Leave(0); }
                 else Grid(order[attempts],true);
             }
             else
@@ -493,13 +527,30 @@ namespace Midnight
         {
             ended=true;
             Debug.LogError("QUAY CHECK FAILED "+reason);
-            Application.Quit(4);
+            Farewell.Leave(4);
         }
 
         void LateUpdate()
         {
             if(!player || paused) return;
             ShadowStep();
+            Follow();
+            WeatherStep();
+        }
+
+        // Races have their own weather. Everywhere else the sky takes its time.
+        bool Racing=>stage==Stage.Grid || stage==Stage.Live || stage==Stage.Result;
+        void WeatherStep()
+        {
+            float dt=Time.deltaTime;
+            if(!Racing) CityWeather.Pass(dt);
+            var sky=CityWeather.Choose(Preferences.weather,Racing?route.Spec.Weather:(Sky?)null);
+            streets.Weather.Step(lens,sky,dt,InBay,crowd);
+            streets.Bleed(Preferences.still);
+        }
+
+        void Follow()
+        {
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if(study)
             {
@@ -511,9 +562,7 @@ namespace Midnight
             var t=player.transform;
             if(InBay)
             {
-                bool rear=stage==Stage.Workshop && !showCars && slot>=GarageBook.Aero;
-                transform.position=t.position+new Vector3(5.2f,1.9f,rear?-4.3f:4.1f);
-                transform.LookAt(t.position+(rear?new Vector3(0,.28f,-2.16f):new Vector3(0,-.27f,-2.32f)));
+                StageCamera();
                 return;
             }
             yaw=Mathf.LerpAngle(yaw,t.eulerAngles.y,1-Mathf.Exp((Preferences.steady?-5:-8)*Time.deltaTime));

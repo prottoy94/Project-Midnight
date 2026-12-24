@@ -8,25 +8,18 @@ namespace Midnight
         readonly StreetPlan trip=new StreetPlan();
         char destination='G',cursor;
         bool planning;
-        string directions;
         float navigationAt;
         CityChart chart;
-        Texture2D radar;
-        readonly Color32[] crop=new Color32[192*129];
-        int lastChart=-1;
-        float nextMapTick;
         static readonly string[] Difficulty={"Relaxed","Sport","Expert"};
 
         void PrepareMaps()
         {
             if(Check) return;
             chart=new CityChart();
-            radar=new Texture2D(192,129,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
         }
 
         void ReleaseMaps()
         {
-            if(radar) Destroy(radar);
             chart?.Dispose();
         }
 
@@ -35,7 +28,6 @@ namespace Midnight
             if(!force && Time.unscaledTime<navigationAt) return;
             navigationAt=Time.unscaledTime+.25f;
             trip.Follow(player.Centre,player.transform.forward,planning?cursor:destination);
-            directions=trip.Cue;
             chart.Highlight(null,trip.Path);
         }
 
@@ -96,53 +88,79 @@ namespace Midnight
 
         void WorldMap()
         {
-            Box(0,0,1280,720,new Color(.015f,.029f,.073f,.99f));
-            Box(40,35,6,38,Teal);
-            Text(61,28,"CITY MAP",34,Color.white);
-            Text(252,43,"FREE DRIVE     /     NORTH UP",15,Muted);
-            var map=new Rect(40,99,676,555);
-            Box(map.x,map.y,map.width,map.height,new Color(.042f,.078f,.142f));
-            var grid=new Color(.072f,.116f,.192f);
-            for(int i=1;i<14;i++) Box(map.x+i*48,map.y,1,map.height,grid);
-            for(int i=1;i<12;i++) Box(map.x,map.y+i*46,map.width,1,grid);
-            Rect view=chart.Draw(map);
-            Vector2 Plot(Vector3 p)
-            {
-                var q=CityChart.Pixel(p);
-                return new Vector2(map.x+q.x*map.width/view.width,map.yMax-q.y*map.height/view.height);
-            }
-            var car=Plot(player.Centre);
-            Box(car.x-16,car.y-16,32,32,Rose);
+            Sign.Page(20);
+            Backdrop();
+            Sign.Text(44,52,"City map",42,Sign.White,-1,5.8f);
+            Sign.Text(228,57,"North is up. Pick a stop and the signs lead you there.",19,Sign.Mist);
+            var box=new Rect(40,88,752,498);
+            Sign.Box(box.x,box.y,box.width,box.height,16,Sign.Mix(Sign.Enamel,Sign.Night,.3f));
+            var view=CityChart.Whole(new Rect(box.x+8,box.y+8,box.width-16,box.height-16));
+            chart.Draw(view,10,4.6f);
+            Sign.Box(box.x,box.y,box.width,box.height,16,Sign.None,Sign.Fade(Sign.White,Sign.Bold?1:.82f),4,1.6f);
             int rows=(CityRoads.Nodes.Length+1)/2;
+            char pick='-';
             foreach(char node in CityRoads.Ids)
             {
-                var p=Plot(CityRoads.Node(node));
-                int i=CityRoads.Index(node);
+                var p=view.Plot(CityRoads.Node(node));
                 bool chosen=node==cursor;
-                int x=744+i/rows*252,y=146+i%rows*28;
-                bool onRoute=trip.Path.Contains(node);
-                Color bg=chosen?Teal:Ink, fg=chosen?Ink:onRoute?Teal:Color.white;
-                Box(p.x-12,p.y-12,24,24,bg);
-                Text(p.x-7,p.y-13,node.ToString(),16,fg);
-                Box(x,y,240,26,chosen?Teal:new Color(.049f,.084f,.156f));
-                Text(x+12,y,node.ToString(),16,chosen?Ink:Teal);
-                Text(x+50,y,CityRoads.Name(node),16,fg);
-                if(GUI.Button(new Rect(p.x-14,p.y-14,28,28),GUIContent.none,GUIStyle.none) ||
-                    GUI.Button(new Rect(x,y,240,26),GUIContent.none,GUIStyle.none)) Pick(node);
+                if(chosen) Sign.Glow(p.x-13,p.y-13,26,26,13,14,Sign.Fade(Sign.Amber,.7f));
+                bool stop=trip.Path.IndexOf(node)>=0;
+                Sign.Disc(p.x,p.y,chosen?13:9.5f,chosen?Sign.Amber:stop?Sign.Route:Sign.White,Sign.Ink,1.8f);
+                Sign.Text(p.x,p.y,node.ToString(),chosen?17:12.6f,Sign.Ink,0,6.4f);
+                if(Sign.Hit(p.x-14,p.y-14,28,28)) pick=node;
             }
-            Box(40,673,12,12,Rose);
-            Text(61,666,"Your car",15,Muted);
-            Box(174,673,12,12,Teal);
-            Text(195,666,"Route",15,Muted);
-            Box(283,673,12,12,new Color(.77f,.55f,.98f));
-            Text(305,666,"Flyover / tunnel",15,Muted);
-            Text(744,34,"DESTINATION",15,Rose);
-            Text(742,60,CityRoads.Name(cursor),30,Color.white);
-            Text(1114,64,$"{trip.Metres/1000:F2} km",22,Teal);
-            Text(745,111,gamepad?"D-PAD    Select       LB    Cancel":"Arrows or click    Select       Tab    Cancel",16,Muted);
-            if(Button(744,610,492,47,gamepad?"A     SET DESTINATION":"ENTER     SET DESTINATION",true))
-                ConfirmPoint();
-            Text(745,666,"Recalculates as you drive. G marks Garage Quay.",15,Muted);
+            // The car, pointing the way it faces.
+            var at=view.Plot(player.Centre);
+            var f=player.transform.forward;
+            var ahead=new Vector2(f.x,-f.z).normalized;
+            var side=new Vector2(-ahead.y,ahead.x);
+            for(int pass=0;pass<2;pass++)
+            {
+                float w=pass==0?8:4;
+                var tone=pass==0?Sign.Night:Sign.Alert;
+                var nose=at+ahead*10;
+                foreach(int j in new[]{-1,1})
+                {
+                    var tail=at-ahead*7+side*(7*j);
+                    Sign.Line(nose.x,nose.y,tail.x,tail.y,w,tone);
+                    Sign.Line(tail.x,tail.y,at.x-ahead.x*3,at.y-ahead.y*3,w,tone);
+                }
+            }
+            // The key to the lines, one colour for each district.
+            for(int i=0;i<NightDistrict.Names.Length;i++)
+            {
+                float x=52+i%4*188,y=608+i/4*26;
+                Sign.Line(x,y,x+22,y,6,Sign.Lines[i]);
+                Sign.Text(x+34,y,NightDistrict.Names[i],16,Sign.White);
+            }
+
+            Sign.Panel(812,88,428,102,16);
+            Sign.Fit(836,124,CityRoads.Name(cursor),32,250,Sign.White,-1,5.6f);
+            Sign.Text(1216,125,Km(trip.Metres),22,Sign.Amber,1);
+            Trip(trip.Path,846,162,360);
+            for(int i=0;i<CityRoads.Ids.Length;i++)
+            {
+                char node=CityRoads.Ids[i];
+                float x=812+i/rows*217,y=202+i%rows*25.5f;
+                bool chosen=node==cursor;
+                if(chosen)
+                {
+                    float power=Sign.Spark(600+i);
+                    Sign.Glow(x,y,211,24,7,12,Sign.Fade(Sign.Lit,.4f*power));
+                    Sign.Box(x,y,211,24,7,Sign.Lit);
+                }
+                else Sign.Box(x,y,211,24,7,Sign.Fade(Sign.Plate,trip.Path.IndexOf(node)>=0?.95f:.5f));
+                Sign.Disc(x+14,y+12,8.6f,chosen?Sign.Ink:trip.Path.IndexOf(node)>=0?Sign.Route:Sign.White);
+                Sign.Text(x+14,y+12,node.ToString(),11.8f,chosen?Sign.Lit:Sign.Ink,0,6.4f);
+                Sign.Text(x+32,y+12.5f,CityRoads.Name(node),17,chosen?Sign.Ink:Sign.White,-1,chosen?5.8f:0);
+                if(Sign.Hit(x,y,211,24)) pick=node;
+            }
+            bool go=Sign.Row(812,622,428,46,true,590,out var ink,out _);
+            Hint(832,645,"Enter","A","Set as destination",ink,20);
+            float k=Hint(816,692,"Arrows","D-pad","Choose",Sign.Mist,16);
+            Hint(k,692,"Tab","LB","Close",Sign.Mist,16);
+            if(pick!='-') Pick(pick);
+            else if(go) ConfirmPoint();
         }
     }
 }

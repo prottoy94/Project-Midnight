@@ -297,7 +297,7 @@ namespace Midnight
                             break;
                         case Scenery.Blossom:
                             if(step%5==(side>0?0:2) && Spot(m,side,half+3.1f,out p)) { b.Grove(p,1.28f,k,k%3==0?0xF7CBD8:0xEFA9BF);Lamps.Glow(p+Up*1.1f+inward*1.1f,"FFC6CF",15,16); }
-                            if(step%6==3 && Spot(m,side,Off(8,15),out p)) b.Grove(p,1.4f,k+5,0xE59DB6);
+                            if(step%6==3 && Spot(m,side,Off(8,15),out p)) b.Grove(p,1.4f,k+5,0xE59DB6,true);
                             break;
                         case Scenery.Maple:
                             if(step%6==(side>0?0:3) && Spot(m,side,half+3.2f,out p)) { b.Grove(p,1.35f,k,k%4==0?0xE39A2E:k%4==1?0xC6361C:0xD9591F);if(k%2==0) Lamps.Glow(p+Up*1.1f+inward*1.1f,"FFC48A",14,16); }
@@ -587,27 +587,7 @@ namespace Midnight
         {
             const int Tinted46=46,Needles=55;
 
-            // A lighter crown than Blob, in any colour.
-            void Crown(Vector3 c,float r,float tall,int turn,int rgb,int columns,int rows)
-            {
-                Vector3 P(float g,float e)
-                {
-                    float k=r*(.93f+.12f*Mathf.Sin(3*g+turn)+.08f*Mathf.Sin(5*e+2*g+turn*1.7f));
-                    return c+new Vector3(Mathf.Cos(e)*Mathf.Cos(g)*k,Mathf.Sin(e)*k*tall,Mathf.Cos(e)*Mathf.Sin(g)*k);
-                }
-                for(int i=0;i<columns;i++)
-                {
-                    float a=i*Mathf.PI*2/columns,b=(i+1)*Mathf.PI*2/columns;
-                    for(int j=0;j<rows;j++)
-                    {
-                        float u=j*Mathf.PI/rows-Mathf.PI*.5f,v=u+Mathf.PI/rows;
-                        shell.Quad(P(a,u),P(a,v),P(b,v),P(b,u));
-                        shell.Crown(rgb,Tinted46,new Vector2(a,u),new Vector2(b,v));
-                    }
-                }
-            }
-
-            public void Shrub(Vector3 p,float r,int k,int rgb)=>Crown(p+Vector3.up*(r*.45f),r,.72f,k,rgb,8,4);
+            public void Shrub(Vector3 p,float r,int k,int rgb)=>Bush(p+Vector3.up*(r*.45f),r,.80f,k,rgb);
 
             // A clump of bamboo. The front row arches over the road.
             public void Bamboos(Vector3 root,Vector3 inward,int k,bool front)
@@ -615,7 +595,6 @@ namespace Midnight
                 var dice=new Dice(k*19+3);
                 int stems=front?6:4;
                 var side=Vector3.Cross(Vector3.up,inward);
-                Vector3 crown=default;
                 for(int i=0;i<stems;i++)
                 {
                     var foot=root+side*dice.Between(-1.5f,1.5f)+inward*dice.Between(-.9f,.9f)-Vector3.up*.3f;
@@ -634,10 +613,18 @@ namespace Midnight
                         }
                         shell.Coat(i%3==0?0xA8B45C:0x7E9A48,Tinted46);
                     }
-                    crown+=top/stems;
+                    // Leaves start halfway up and hang from the stem.
+                    int sprays=front?8:6;
+                    for(int j=0;j<sprays;j++)
+                    {
+                        float t=(j+dice.Next())/sprays;
+                        var at=Vector3.Lerp(middle,top,t);
+                        var way=(Flat(dice.Next()*6.28f)+Vector3.up*dice.Between(-.25f,.5f)).normalized;
+                        var across=Vector3.Cross(way,Flat(dice.Next()*6.28f)+Vector3.up*.4f).normalized;
+                        float half=Mathf.Lerp(.95f,.66f,t)*dice.Between(.85f,1.15f);
+                        shell.Spray(at+way*(half*.7f),across*half,way*half,foot+Vector3.up*(h*.6f),Vector3.up*.8f,Shade(j%3==0?0x8FB04C:0x7FA544,dice.Between(.80f,1.08f)),Sprig,LeafSheet.Bamboo);
+                    }
                 }
-                Crown(crown-Vector3.up*.9f,front?2.5f:2.9f,.62f,k,0x7FA544,7,4);
-                if(front) Crown(crown-Vector3.up*3.1f-inward*.7f+side*dice.Between(-1,1),1.5f,.6f,k+4,0x6C9238,6,3);
             }
 
             // Layers of drooping branches. Distant trees use fewer sides and no undersides.
@@ -673,19 +660,14 @@ namespace Midnight
                 }
             }
 
-            // Three crowns on a leaning trunk, like Tree, in the colour of the season.
-            public void Grove(Vector3 root,float size,int k,int rgb)
+            // A cherry, a maple or a green tree in the colour of the season.
+            public void Grove(Vector3 root,float size,int k,int rgb,bool far=false)
             {
-                float a=k*2.4f;
-                Vector3 Out(float turn,float reach)=>new Vector3(Mathf.Cos(a+turn),0,Mathf.Sin(a+turn))*(reach*size);
-                var fork=root+Vector3.up*(2.1f*size)+Out(1,.2f);
-                Rod(shell,root-Vector3.up*.3f,fork,.26f*size,0x44352C,Timber);
-                Vector3 p=fork+Out(0,1.05f)+Vector3.up*(1.35f*size),q=fork+Out(2.2f,1.1f)+Vector3.up*(1.05f*size);
-                Rod(shell,fork,p,.15f*size,0x44352C,Timber);
-                Rod(shell,fork,q,.15f*size,0x44352C,Timber);
-                Crown(p,1.62f*size,.74f,k,rgb,7,4);
-                Crown(q,1.45f*size,.76f,k+3,rgb,7,4);
-                Crown(fork+Out(4.1f,.95f)+Vector3.up*(1.75f*size),1.36f*size,.74f,k+5,rgb,7,4);
+                int r=rgb>>16,g=rgb>>8&255,b=rgb&255;
+                bool pink=b>130,red=!pink && r>g*1.25f;
+                var greens=pink?new[]{rgb,Shade(rgb,1.06f),0xF8DDE4,Shade(rgb,.94f)}:red?new[]{rgb,Shade(rgb,1.12f),Shade(rgb,.86f),0xD98A2C}:new[]{rgb,Shade(rgb,.88f),Shade(rgb,1.1f)};
+                root-=Vector3.up*.15f;
+                if(pink) Grow(root,Cherry,size,k,greens,far); else if(red) Grow(root,Acer,size,k,greens,far); else Grow(root,Avenue,size*.8f,k,greens,far);
             }
 
             // Pampas grass.
@@ -717,7 +699,7 @@ namespace Midnight
             public void Planting(Vector3 p,Vector3 face,bool summit)
             {
                 lot=new MarketLot(p,face,0,0,0,0,"",0);
-                for(int i=0;i<5;i++) Crown(At((i-2)*1.36f,.42f,.1f*(i%2)),1.02f,.74f,i*3+(int)p.x,i%2==0?0x3D5C30:0x36512B,7,3);
+                for(int i=0;i<6;i++) Bush(At((i-2.5f)*1.12f,.42f,.1f*(i%2)),1.02f,.80f,i*3+(int)p.x,i%2==0?0x4D6E3A:0x446434);
                 if(summit) Grove(p+Vector3.up*.1f,1.42f,(int)(p.x+p.z),0xF2B4C6);
             }
 

@@ -12,7 +12,7 @@ namespace Midnight
             void TenantTower()
             {
                 float w=lot.Width,d=lot.Depth;
-                int n=lot.Floors,wall=seed%3==0?0x5E6468:seed%3==1?0xB9B4AA:0x3E444C;
+                int n=lot.Floors,wall=Skin(seed%3==0?0x5E6468:seed%3==1?0xB9B4AA:0x3E444C,seed);
                 const float floor=3.3f,low=4.4f;
                 float h=n*floor,front=.7f,top=low+h;
                 bool glassy=seed%4!=1;
@@ -57,7 +57,7 @@ namespace Midnight
                 int tint=Tubes[seed%8];
                 Volume(0,0,-.02f,w,low,d-.04f,0x3D434B,Side,4,1,seed);
                 Shops(w-.3f,low,2);
-                Volume(0,low,front,w,h,d+front-.1f,0x39414A,Curtain,Mathf.RoundToInt(w/2.5f),n,seed);
+                Volume(0,low,front,w,h,d+front-.1f,Skin(0x39414A,seed),Curtain,Mathf.RoundToInt(w/2.5f),n,seed);
                 Level(0,low+.01f,front*.5f,w,front,0x8C9094,Cement,false);
                 Box(0x20252C,Alloy,0,low+.1f,1.5f,w,.5f,2.6f);
                 Box(tint,Light,0,low+.1f,2.83f,w*.98f,.12f,.05f);
@@ -73,14 +73,36 @@ namespace Midnight
                 Box(0x7C8B94,Alloy,-w*.2f,top+1.4f,-d*.5f,4,2.8f,5);
             }
 
+            // Trees stand where the paving allows, in pits, planters or not at all.
             void Trees(float z,int count)
             {
+                var row=new Dice(seed*17+3);
+                // One forecourt is planted at one time, so its trees share a kind.
+                bool green=row.Chance(.45f),planters=row.Chance(.5f);
+                float room=lot.Width-3,step=room/count;
                 for(int i=0;i<count;i++)
                 {
-                    float x=((i+.5f)/count-.5f)*(lot.Width-3);
-                    Box(0x6B6F73,Tile,x,.42f,z,1.9f,.6f,1.9f);
-                    Tree(At(x,.5f,z),1+.12f*((seed+i)%3),seed+i);
-                    Box(0xFFE0B0,Light,x+.7f,.78f,z+.7f,.16f,.1f,.16f);
+                    float x=((i+.5f)/count-.5f)*room+row.Between(-.24f,.24f)*step,at=z+row.Between(-.5f,.35f);
+                    float roll=row.Next(),size=row.Between(.84f,1.16f);
+                    if(roll<.16f)
+                    {
+                        // A long bed of low plants takes the place of a tree.
+                        Box(0x6B6F73,Tile,x,.36f,at,3.4f,.5f,1.3f);
+                        for(int j=0;j<4;j++) Bush(At(x+(j-1.5f)*.8f,.78f,at),.62f,.9f,seed+i*7+j,j%2==0?0x55783C:0x47683A);
+                        continue;
+                    }
+                    if(planters)
+                    {
+                        Box(0x6B6F73,Tile,x,.42f,at,1.9f,.6f,1.9f);
+                        for(int j=0;j<3;j++) Bush(At(x+(j-1)*.52f,.86f,at+(j%2)*.4f-.2f),.42f,.8f,seed+i*5+j,0x4F7238);
+                        Box(0xFFE0B0,Light,x+.7f,.78f,at+.7f,.16f,.1f,.16f);
+                    }
+                    else Box(0x3A3E42,Alloy,x,.135f,at,1.5f,.05f,1.5f);
+                    var foot=At(x,planters?.6f:.08f,at);
+                    int k=seed*5+i*13;
+                    if(roll<.30f) Grow(foot,Young,size*1.1f,k);
+                    else if(green) Grow(foot,Evergreen,size*1.08f,k);
+                    else Grow(foot,Avenue,size*1.08f,k);
                 }
             }
 
@@ -88,7 +110,7 @@ namespace Midnight
             {
                 float w=lot.Width,d=lot.Depth;
                 int n=lot.Floors,shape=seed%4;
-                int skin=shape==0?0x5E7688:shape==1?0x7B7468:shape==2?0x47616A:0x586078;
+                int skin=Skin(OfficeSkins[(seed*5+seed/7)%OfficeSkins.Length],seed);
                 const float floor=3.7f,lobby=8.4f,set=-3;
                 float h=n*floor,tw=w-3,td=d-6;
                 // Lobby glass with a lit ceiling and a stone frame.
@@ -105,7 +127,7 @@ namespace Midnight
                 lamps.Glow(At(-tw*.22f,5.6f,set+2.6f),0xFFE9CC,26,28);
                 lamps.Glow(At(tw*.22f,5.6f,set+2.6f),0xFFE9CC,26,28);
                 Board(At(0,lobby+1,set+.4f),lot.Face,tw*.46f,1.35f,.24f,CitySigns.Towers[seed%8],Enamel41,seed%2==0?0x12324E:0x20303A,false,false);
-                Trees(2.6f,3);
+                Trees(2.3f,2+dice.Pick(3));
                 int bays=Mathf.RoundToInt(tw/2.3f);
                 float roof=lobby+h;
                 if(shape==1)

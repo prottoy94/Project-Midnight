@@ -110,10 +110,7 @@ namespace Midnight
                         if(j<0 || k%5>2) continue;
                         float h=46+idx;
                         var block=anchor+outwards*19;
-                        Solid("1B3258",block+Up*((h-baseDepth)*.5f),f,26,h+baseDepth,30,19);
-                        Solid(lamp,block+Up*h,f,27,1,31,6);
-                        Solid("1D294B",block+Up*(h+5),f,16,10,19);
-                        Solid(Pink,block+Up*(h+13),f,.85f,6,.85f,6);
+                        Tower(block,f,26,h,30,baseDepth,idx%3!=0,idx*13+k);
                     }
                     else if(!span)
                     {

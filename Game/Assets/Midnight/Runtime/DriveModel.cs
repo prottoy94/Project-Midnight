@@ -24,6 +24,15 @@ namespace Midnight
         public float Drive { get; private set; }
         public float Brake { get; private set; }
         float reverseTimer;
+        // How far through the current gear the car is, for the gauge. Zero at the lower
+        // change, one at the upper change.
+        public float Rev(float speed)
+        {
+            speed=Math.Abs(speed);
+            if(Gear<0) return Math.Clamp(speed/11f,0f,1f);
+            float low=Gear>1?Shift[Gear-1]:0,high=Gear<6?Shift[Gear]:62;
+            return Math.Clamp((speed-low)/(high-low),0f,1f);
+        }
         static readonly float[] Shift = { 0, 12, 21, 31, 42, 54 };
         static readonly float[] Ratios = { 0, 1, .83f, .67f, .54f, .44f, .36f };
 

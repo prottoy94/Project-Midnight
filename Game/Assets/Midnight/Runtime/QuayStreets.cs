@@ -10,6 +10,7 @@ namespace Midnight
     {
         public readonly TrainingGround Kit;
         internal readonly CityLamps Lamps=new CityLamps();
+        internal readonly CityWeather Weather;
         readonly CityLandscape land=new CityLandscape();
         readonly Transform streets=new GameObject("Midnight city").transform;
         public readonly GameObject Event=new GameObject("Race overlay");
@@ -120,6 +121,50 @@ namespace Midnight
                     roadUV[k]=new Vector2(16+(first?from:to),v.y);
                 }
             }
+            // Corners of the last quad in bays and floors. The roof line may slope.
+            public void Grid(int rgb,int code,float left,float right,float low,float highLeft,float highRight)
+            {
+                Coat(rgb,code);
+                int k=roadUV.Count-4;
+                roadUV[k]=new Vector2(left,low);roadUV[k+1]=new Vector2(left,highLeft);
+                roadUV[k+2]=new Vector2(right,highRight);roadUV[k+3]=new Vector2(right,low);
+            }
+            // A card of leaves, seen from both sides. All corners take their light
+            // from the shape of the crown and not from the card.
+            public void Spray(Vector3 centre,Vector3 across,Vector3 up,Vector3 middle,Vector3 lift,int rgb,int finish,int tile)
+            {
+                int i=vertices.Count;
+                vertices.Add(centre-across-up);vertices.Add(centre-across+up);vertices.Add(centre+across+up);vertices.Add(centre+across-up);
+                indices.Add(i);indices.Add(i+1);indices.Add(i+2);indices.Add(i);indices.Add(i+2);indices.Add(i+3);
+                indices.Add(i);indices.Add(i+2);indices.Add(i+1);indices.Add(i);indices.Add(i+3);indices.Add(i+2);
+                Coat(rgb,finish,tile);
+                for(int k=0;k<4;k++) Bend(i+k,vertices[i+k]-middle+lift);
+            }
+            List<(int at,Vector3 way)> bent;
+            void Bend(int at,Vector3 way)
+            {
+                if(bent==null) bent=new List<(int,Vector3)>();
+                bent.Add((at,way.normalized));
+            }
+            // One length of a round branch. V runs along it in metres.
+            public void Limb(Vector3 a,Vector3 b,float ra,float rb,int sides,int rgb,int finish,float from)
+            {
+                var way=(b-a).normalized;
+                var side=Vector3.Cross(way,Mathf.Abs(way.y)>.9f?Vector3.forward:Vector3.up).normalized;
+                var other=Vector3.Cross(way,side);
+                float to=from+Vector3.Distance(a,b);
+                for(int s=0;s<sides;s++)
+                {
+                    float g=s*Mathf.PI*2/sides,h=(s+1)*Mathf.PI*2/sides;
+                    Vector3 u=side*Mathf.Cos(g)+other*Mathf.Sin(g),v=side*Mathf.Cos(h)+other*Mathf.Sin(h);
+                    int i=vertices.Count;
+                    Quad(a+u*ra,a+v*ra,b+v*rb,b+u*rb);
+                    Coat(rgb,finish);
+                    roadUV[i]=new Vector2(s/(float)sides,from);roadUV[i+1]=new Vector2((s+1)/(float)sides,from);
+                    roadUV[i+2]=new Vector2((s+1)/(float)sides,to);roadUV[i+3]=new Vector2(s/(float)sides,to);
+                    Bend(i,u);Bend(i+1,v);Bend(i+2,v);Bend(i+3,u);
+                }
+            }
             // Tree crowns store a direction for each corner of the last quad.
             public void Crown(int rgb,int finish,Vector2 low,Vector2 high)
             {
@@ -155,6 +200,12 @@ namespace Midnight
                 if(roadUV!=null) mesh.SetUVs(0,roadUV);
                 if(finishes!=null) mesh.SetColors(finishes);
                 mesh.SetTriangles(indices,0); mesh.RecalculateNormals();
+                if(bent!=null)
+                {
+                    var normals=mesh.normals;
+                    foreach(var (at,way) in bent) normals[at]=way;
+                    mesh.normals=normals;
+                }
                 // Scenery is never read back, so keep a single copy on the graphics card.
                 if(!solid) mesh.UploadMeshData(true);
                 owned.Add(mesh);
@@ -185,6 +236,7 @@ namespace Midnight
             var night=Resources.Load<Material>("HarbourNight");
             Kit=new TrainingGround(night?night:original,false);
             CitySigns.Prepare();
+            LeafSheet.Prepare();
             vertexTotal=0;
             foreach(var road in CityRoads.Links)
                 if(!titleOnly || NightDistrict.Zone(road.Id)<6) BuildLink(road);
@@ -192,11 +244,12 @@ namespace Midnight
             MarketBuildings();
             DistrictStreets(titleOnly);
             Surroundings(titleOnly);
-            Horizon();
+            Horizon(titleOnly);
             Garage();
             Flush(streets,world);
             Panorama();
             Lamps.Bake();
+            Weather=new CityWeather(streets,Lamps.All);
             beacon=Kit.Part(streets,"Next gate",Vector3.zero,new Vector3(25,.025f,.19f),Gold);
             beacon.GetComponent<Renderer>().sharedMaterial=Kit.Tint(Gold,Lit);
             Show(false);
@@ -385,6 +438,7 @@ namespace Midnight
         void Garage()
         {
             Vector3 at=Bay;
+            const string Warm="FFE9C4";
             Kit.Part(streets,"Workshop",at+new Vector3(-15,5,0),new Vector3(19,10,38),"213459",true);
             void Trim(float x,float y,float z,float w,float h,float depth,string color,int kind=0)
                 =>Paint(color,kind).Box(at+new Vector3(x,y,z),Vector3.forward,new Vector3(w,h,depth));
@@ -393,16 +447,28 @@ namespace Midnight
             for(int j=0;j<19;j++) Trim(-5.17f,.16f+j*.26f,0,.12f,.052f,14,"283855");
             for(int j=-1;j<=1;j+=2)
             {
-                Trim(j*2.4f,.04f,0,.046f,.035f,10,Mint,Lit);
                 Trim(-5,2.6f,j*6.3f,.6f,5,.67f,"1F304B");
                 Trim(-4.6f,2.6f,j*6.3f,.15f,5,.27f,Coral,Lit);
-                for(int k=0;k<8;k++) Trim(-1.6f+k*.74f,.045f,j*3.5f,.41f,.016f,.11f,Ice);
                 for(int k=0;k<3;k++) Trim(-3.95f,1+j*.1f,j*(4.4f+.43f*k),1.13f,2.12f,.4f,k==1?Coral:Steel);
                 Trim(-2,4.4f,j*3.9f,6,.12f,.18f,CityLamps.Neutral,LampHead);
                 for(int k=0;k<2;k++) Lamps.Glow(at+new Vector3(-3.4f+k*3.2f,4.15f,j*3.9f),CityLamps.Neutral,14,18);
             }
             Sign("MIDNIGHT",at+new Vector3(-4.88f,2.56f,-2.18f),Vector3.right,.098f,Ice);
-            Trim(-5,1.57f,0,.1f,.09f,11,Mint,Lit);
+            Trim(-5,1.57f,0,.1f,.09f,11,Warm,Lit);
+            // The turntable: a flat plate, a lit edge and a hanging ring of light above it.
+            const int Cuts=48;
+            Vector3 Ring(float a,float r,float y)=>at+new Vector3(Mathf.Cos(a)*r,y,Mathf.Sin(a)*r);
+            for(int i=0;i<Cuts;i++)
+            {
+                float a=i*2*Mathf.PI/Cuts,b=(i+1)*2*Mathf.PI/Cuts,mid=(a+b)*.5f;
+                var tangent=Ring(b,1,0)-Ring(a,1,0);
+                float arc=2*Mathf.PI/Cuts;
+                Paint(i%2==0?"232D42":"2A3550").Quad(Ring(a,.05f,.03f),Ring(b,.05f,.03f),Ring(b,2.72f,.03f),Ring(a,2.72f,.03f),true);
+                Paint(Warm,Lit).Box(Ring(mid,2.80f,.03f),tangent,new Vector3(.075f,.05f,arc*2.84f));
+                if(i%4!=3) Paint(Warm,LampHead).Box(Ring(mid,2.35f,4.72f),tangent,new Vector3(.17f,.09f,arc*2.4f));
+            }
+            foreach(float side in new[]{-1.7f,1.7f})
+                Lamps.Glow(at+new Vector3(1.9f,4.3f,side),Warm,17,15);
         }
 
         public void Show(bool racing,bool debug=false)
@@ -470,6 +536,7 @@ namespace Midnight
         {
             foreach(var m in world) Object.Destroy(m);
             foreach(var m in overlay) Object.Destroy(m);
+            Weather.Dispose();
             Lamps.Dispose();
             if(profile)
             {

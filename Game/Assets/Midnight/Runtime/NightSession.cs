@@ -66,6 +66,8 @@ namespace Midnight
                     pan=Vector3.Dot(delta,player.transform.right);
                 }
             }
+            // The canopy of the garage takes the edge off the rain.
+            sound.Weather(streets.Weather.Heard*(InBay?.6f:1),streets.Weather.Now.Wet);
             sound.Mix(player,Data.Volume,InBay || stage==Stage.Result,input.Forward,zone,gap,pan,paused);
         }
 

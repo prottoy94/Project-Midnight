@@ -17,7 +17,6 @@ namespace Midnight
             data.SetRenderer(high?1:0);
             data.requiresColorOption=data.requiresDepthOption=high?CameraOverrideOption.On:CameraOverrideOption.Off;
             data.renderPostProcessing=true;
-            Shader.SetGlobalFloat("_MidnightWet",.72f);
             // Small fittings are smaller than a pixel beyond this distance.
             var reach=new float[32];
             reach[SmallLayer]=high?230:1;
@@ -45,7 +44,13 @@ namespace Midnight
                 lens.smoothness.value=.42f;
             }
             glow.active=high;
-            glow.intensity.value=still?.11f:.24f;
+            Bleed(still);
+        }
+
+        // Light spreads a little further in wet air.
+        public void Bleed(bool still)
+        {
+            if(glow) glow.intensity.value=(still?.11f:.24f)*(1+.42f*Weather.Glow);
         }
 
         void Surroundings(bool titleOnly)

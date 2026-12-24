@@ -10,15 +10,16 @@ float4 _MidnightDirection;  // player heading, half track
 float4 _MidnightLight;      // underglow
 float4 _PaceA,_PaceB,_PaceC; // rival centre, yaw
 float _MidnightDetail;      // 1 on High
-float _MidnightStill;       // 1 with reduced flashes
-float _MidnightWet;         // 0 dry, 1 soaked
 float4 _LampMap;            // origin x and z, squares per metre, lamps are present
-float4 _LampSize;           // columns, rows
+float4 _LampSize;           // columns, rows, one texel of _LampRest
 TEXTURE2D_FLOAT(_LampCells);
+TEXTURE2D(_LampRest);       // 5 by 5 points a full square: light of the lamps it had no room for, ground height in A
 TEXTURE2D_FLOAT(_LampList);
 #if defined(_SCREEN_SPACE_OCCLUSION)
 TEXTURE2D_X(_ScreenSpaceOcclusionTexture);
 #endif
+
+#include "NightWeather.hlsl"
 
 // Fine stone texture. Fades out before it becomes smaller than a pixel.
 float gravel(float2 p,float dist)
@@ -50,7 +51,7 @@ float3 sky(float3 view,float stars=1)
     float3 c=lerp(float3(.0042,.0060,.0115),glow,exp(-max(up,0)*4.6));
     float2 plane=view.xz/(.17+abs(up));
     float bank=noise(plane*.9)+.5*noise(plane*2.3)+.25*noise(plane*5.9);
-    float cover=smoothstep(.70,1.28,bank)*smoothstep(.015,.17,up);
+    float cover=smoothstep(.70,1.28,bank)*smoothstep(.015,.17,up)*(1-_MidnightSky.x);
     c=lerp(c,glow*.62+float3(.0045,.0055,.008),cover*.78);
     float star=hash(floor(plane*230));
     c+=step(.9988,star)*(.05+.16*frac(star*7919))*saturate(up*3-.25)*(1-cover)*stars;
@@ -58,22 +59,29 @@ float3 sky(float3 view,float stars=1)
     float seas=.72+.28*noise(view.xy*190);
     c+=float3(1.5,1.44,1.3)*seas*(1-smoothstep(.0125,.0137,moon))*(1-.6*cover);
     c+=float3(.050,.056,.066)*exp(-19*moon)*(1-.4*cover);
+    // Low cloud holds the light of the streets below. At the horizon it meets the haze.
+    [branch] if(_MidnightSky.y>0)
+    {
+        float3 deck=glow*.62*_MidnightAir.y*lerp(1,.46,saturate(up*1.7))*lerp(1,.62+.44*bank,smoothstep(.02,.22,up));
+        c=lerp(c,deck,_MidnightSky.y);
+    }
     // Mountain silhouettes, continuous in world direction.
     float2 dir=view.xz/max(.01,length(view.xz));
     float ridge=.035+noise(dir*7)*.091+noise(dir*28)*.025+.023*dir.y;
-    c=lerp(c,glow*.42+float3(.001,.002,.005),1-smoothstep(ridge-.0025,ridge,up));
+    c=lerp(c,glow*.42+float3(.001,.002,.005),(1-smoothstep(ridge-.0025,ridge,up))*(1-_MidnightSky.z));
     float hill=.016+noise(dir*14)*.057+noise(dir*48)*.013;
-    return lerp(c,glow*.20+float3(.001,.0015,.003),1-smoothstep(hill-.002,hill,up));
+    return lerp(c,glow*.20+float3(.001,.0015,.003),(1-smoothstep(hill-.002,hill,up))*(1-_MidnightSky.z));
 }
 float3 haze(float3 view)
 {
-    return lerp(skyGlow(view)*.62,float3(.008,.009,.012),saturate(-view.y*3));
+    float3 air=skyGlow(view)*.62*_MidnightAir.y;
+    return lerp(air,lerp(float3(.008,.009,.012),air*.8,_MidnightSky.y),saturate(-view.y*3));
 }
 
 float3 ambient(float3 n)
 {
     // Street light bounced from the ground, then the dim sky above.
-    return lerp(float3(.108,.093,.082),float3(.088,.099,.126),n.y*.5+.5);
+    return lerp(float3(.108,.093,.082),float3(.088,.099,.126)*(1+.16*_MidnightSky.y),n.y*.5+.5);
 }
 
 // A soft shadow of one car body for one lamp. The box follows the car's
@@ -108,8 +116,24 @@ Illumination cityLight(float3 p,float3 n,float3 v,float rough,float f0,bool onCa
     o.diffuse=0;
     o.gloss=0;
     if(_LampMap.w<.5) return o;
-    int2 cell=int2(floor((p.xz-_LampMap.xy)*_LampMap.z));
+    float2 place=(p.xz-_LampMap.xy)*_LampMap.z;
+    int2 cell=int2(floor(place));
     if(any(cell<0) || cell.x>=(int)_LampSize.x || cell.y>=(int)_LampSize.y) return o;
+    // Lamps that found no room in this square arrive together as one soft light.
+    float2 tiles=LOAD_TEXTURE2D_LOD(_LampCells,int2(cell.x*6+5,cell.y),0).xy;
+    int tile=(int)(_MidnightDetail>.5?tiles.x:tiles.y);
+    [branch] if(tile>=0)
+    {
+        float2 spot=float2(tile&127,tile>>7)*5+.5+(place-cell)*4;
+        float4 rest=SAMPLE_TEXTURE2D_LOD(_LampRest,sampler_LinearClamp,spot*_LampSize.zw,0);
+        o.diffuse=rest.rgb*exp2(-.18*max(0,abs(p.y-rest.a)-3));
+    }
+
+    // How far this point lies from the four edges of its square, 1 from 6 m.
+    float2 low=(place-cell)/(_LampMap.z*6), high=1/(_LampMap.z*6)-low;
+    float4 gap=saturate(float4(low.x,high.x,low.y,high.y));
+    gap*=gap*(3-2*gap);
+    float4 corner=max(gap.xyxy,gap.zzww);
 
     // Only cars close to this pixel can shade it.
     float4 cars[4]={float4(_MidnightFootprint.xyz,0),_PaceA,_PaceB,_PaceC};
@@ -136,11 +160,12 @@ Illumination cityLight(float3 p,float3 n,float3 v,float rough,float f0,bool onCa
     int rows=_MidnightDetail>.5?3:2;
     [loop] for(int r=0;r<rows;r++)
     {
-        float4 set=LOAD_TEXTURE2D_LOD(_LampCells,int2(cell.x*3+r,cell.y),0);
+        float4 set=LOAD_TEXTURE2D_LOD(_LampCells,int2(cell.x*6+(rows>2?r:3+r),cell.y),0);
         [loop] for(int k=0;k<4;k++)
         {
-            int id=(int)set[k];
+            int id=(int)set[k], edges=id>>15;
             if(id<0) return o;
+            id&=32767;
             int2 at=int2((id&1023)*2,id>>10);
             float4 pos=LOAD_TEXTURE2D_LOD(_LampList,at,0);
             float4 tone=LOAD_TEXTURE2D_LOD(_LampList,at+int2(1,0),0);
@@ -149,12 +174,13 @@ Illumination cityLight(float3 p,float3 n,float3 v,float rough,float f0,bool onCa
             float fade=saturate(1-d2*d2/(pos.w*pos.w*pos.w*pos.w));
             if(fade<=0) continue;
             l*=rsqrt(max(d2,.0001));
-            float e=fade*fade/(d2+.6);
+            fade*=fade;
+            float e=fade/(d2+.6);
             if(tone.a>0)
             {
                 float level=smoothstep(-5.2,-3.2,p.y-(pos.y-tone.a));
                 // Light returned by the street fills walls, ceilings and car sides.
-                o.diffuse+=tone.rgb*fade*fade*level*(.70-.30*n.y)*.045/(d2*.25+14);
+                o.diffuse+=tone.rgb*fade*level*(.70-.30*n.y)*.045/(d2*.25+14);
                 // Street lantern. Its optics push light along the road, it never
                 // shines upwards, and it stops at the deck below it.
                 e*=smoothstep(.02,.24,l.y)*lerp(1,2.6,saturate((.96-l.y)*1.7));
@@ -187,7 +213,14 @@ Illumination cityLight(float3 p,float3 n,float3 v,float rough,float f0,bool onCa
                 float spread=a2/(3.14159*q*q)*exp(-(1-nh)*trim);
                 float mask=.5/max(.02,lerp(2*nl*nv,nl+nv,a));
                 float fres=f0+(1-f0)*pow(1-saturate(dot(l,h)),5);
-                o.gloss+=light*min(9,nl*spread*mask*fres);
+                float shine=min(9,nl*spread*mask*fres);
+                // The next square may have had no room for this lamp, so its shine fades out before the edge.
+                [branch] if(edges>0)
+                {
+                    float4 share=min((edges&int4(1,2,4,8))!=0?gap:(float4)1,(edges&int4(16,32,64,128))!=0?corner:(float4)1);
+                    shine*=min(min(share.x,share.y),min(share.z,share.w));
+                }
+                o.gloss+=light*shine;
             }
         }
     }

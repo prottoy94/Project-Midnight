@@ -7,8 +7,6 @@ TEXTURE2D(_SignSheet);
 SAMPLER(sampler_SignSheet);
 float _SignCount;
 
-float slab(float x,float lo,float hi,float w) { return saturate((x-lo)/w+.5)*saturate((hi-x)/w+.5); }
-float opening(float2 f,float4 r,float2 w) { return slab(f.x,r.x,r.z,w.x)*slab(f.y,r.y,r.w,w.y); }
 float3 bulbColour(float h)
 {
     return h<.44?float3(1,.64,.34):h<.74?float3(1,.86,.66):h<.93?float3(.78,.92,1):float3(.60,1,.78);
@@ -101,6 +99,12 @@ void cityFacade(float3 p,float3 n,float3 v,float2 raw,float2 gx,float2 gy,float3
     float2 scale=max(1,float2(bays,storeys));
     float2 grid=uv*scale, cell=floor(min(grid,scale-.001)), f=grid-cell;
     float2 px=max(abs(gx)+abs(gy),.00005)*scale;
+    if(kind==35)
+    {
+        // Offices use the walls of the towers behind them.
+        officeWall(grid,scale,px,dot(floor(sqrt(tint)*255+.5),float3(1.3,2.7,.9)),id,max(p.y,0),1,tint,p,n,v,dist,m);
+        return;
+    }
     float wide=max(px.x,px.y);
     float fine=(1-smoothstep(.05,.22,wide))*(.35+.65*_MidnightDetail);
     float merge=smoothstep(.34,1.0,wide);
@@ -113,9 +117,9 @@ void cityFacade(float3 p,float3 n,float3 v,float2 raw,float2 gx,float2 gy,float3
     float3 wall=natural(tint,.85)*.62*(.52+.38*grime+.42*stain*stain);
     float facing=max(dot(n,v),.06);
     float2 sight=float2(dot(cross(n,float3(0,1,0)),v),v.y)/(facing+.40);
-    bool office=kind==35, flats=kind==34, block=kind==33, side=kind==36;
+    bool flats=kind==34, block=kind==33, side=kind==36;
 
-    float4 rect=office?float4(.035,.17,.965,.985):flats?float4(.06,.02,.94,.76):
+    float4 rect=flats?float4(.06,.02,.94,.76):
         block?float4(.12,.33,.88,.82):side?float4(.30,.38,.70,.80):float4(.08,.30,.92,.85);
     float has=side?step(.62,q)*step(.25,frac(key*.17+cell.x*.37)):1;
     // Home-made extensions stand a little proud of the wall in their own colours.
@@ -132,44 +136,34 @@ void cityFacade(float3 p,float3 n,float3 v,float2 raw,float2 gx,float2 gy,float3
     }
     float window=opening(f,rect,px)*has;
     float2 pane=saturate((f-rect.xy)/(rect.zw-rect.xy));
-    float2 back=pane-sight*(office?float2(.10,.17):float2(.19,.26));
+    float2 back=pane-sight*float2(.19,.26);
 
     // Which rooms are awake, and what kind of lamp they use.
-    float awake=office?step(.42,hash(float2(floor(cell.x*.2+key),cell.y+key)))*step(.12,r)+step(.93,r):
-        step(side?.62:flats?.44:.53,r);
+    // A family uses two or three windows, and most of the street is asleep.
+    float family=hash(float2(floor((cell.x+floor(3*hash(float2(key,8.8))))/3)*1.3+key,cell.y*1.7));
+    float awake=side?step(.80,r):step(family,.24+.34*hash(float2(key,1.7)))*step(.30,r)+step(.955,r);
     awake=saturate(awake);
-    float3 bulb=office?(hash(float2(key,floor(cell.y*.34)))<.4?float3(1,.80,.55):float3(.78,.91,1)):bulbColour(q);
-    float level=office?.26+.22*r:.13+.62*t*t;
+    float3 bulb=bulbColour(q);
+    float level=1.15*lampLevel(t);
     float room=.38+.70*saturate(back.y);
-    float curtain=office?0:step(pane.x,.52*q)+step(1-.42*t,pane.x);
+    float curtain=step(pane.x,.52*q)+step(1-.42*t,pane.x);
     curtain=saturate(curtain)*step(.30,hash(cell+7.7));
     float ceiling=1-smoothstep(.02,.10,abs(back.y-.82));
-    if(office)
-    {
-        // Rows of ceiling panels, desks and a few blinds.
-        room=.32+.55*saturate(back.y)+1.1*ceiling*step(.22,frac(back.x*2+.1));
-        room*=1-.55*step(back.y,.24)*step(.35,frac(back.x*3+q));
-        room*=1-.6*step(.86,q)*step(.5-.4*t,pane.y);
-    }
-    else
-    {
-        room+=1.3*ceiling*step(.3,back.x)*step(back.x,.62);
-        room*=1-.62*step(back.y,.22+.20*hash(float2(floor(back.x*5),r*91)));
-    }
+    room+=1.3*ceiling*step(.3,back.x)*step(back.x,.62);
+    room*=1-.62*step(back.y,.22+.20*hash(float2(floor(back.x*5),r*91)));
     room=lerp(room,.62+.16*cos(pane.x*64)*fine,curtain);
     room=lerp(.62,room,saturate(fine+.25));
     // Aluminium frames: two to four sashes and a transom.
-    float sashes=office?1:flats?2:side?2:4;
+    float sashes=flats?2:side?2:4;
     float2 fw=px/(rect.zw-rect.xy);
     float gap=abs(frac(pane.x*sashes+.5)-.5)/sashes;
     float bars=1-smoothstep(.012,.012+fw.x+.004,gap);
-    if(!office && !flats) bars=max(bars,1-smoothstep(.012,.012+fw.y+.004,abs(pane.y-.70)));
+    if(!flats) bars=max(bars,1-smoothstep(.012,.012+fw.y+.004,abs(pane.y-.70)));
     bars*=1-.75*smoothstep(.02,.12,fw.x);
     float3 light=bulb*level*awake*room*lerp(1,.72,curtain);
     m.glow=window*(1-bars)*light;
 
     float3 surface=wall;
-    if(!office)
     {
         // Floor stripe, reveal shadow, sill and the dirt that runs from it.
         float edge=slab(f.y,-.2,.05,px.y);
@@ -207,23 +201,19 @@ void cityFacade(float3 p,float3 n,float3 v,float2 raw,float2 gx,float2 gy,float3
             m.rough=.42;
         }
     }
-    else
-        surface=lerp(float3(.020,.024,.030),natural(tint,.6)*.35,.55);
-    float3 frame=office?.030:.17*(.7+.5*grime);
+    float3 frame=.17*(.7+.5*grime);
     float dark=window*(1-bars);
     m.albedo=lerp(surface,frame,window*bars);
     m.albedo=lerp(m.albedo,.012,dark);
     m.rough=lerp(max(m.rough,.62),.10,dark);
-    m.mirror=(office?1:.65)*dark;
-    // Unlit curtain wall still carries the glow of the city around it.
-    if(office) m.glow+=lerp(float3(.005,.009,.016),natural(tint,1.1)*.055,.5)*(.55+.8*noise(plane*.055+key))*(1-window*awake);
+    m.mirror=.65*dark;
     // The top of an opening sits in shadow.
     m.glow*=1-.5*slab(pane.y,.93,1.5,fw.y);
 
     // Rooms smaller than a pixel become an even glow instead of sparkling.
-    float3 average=office?float3(.90,.92,.92)*.115:side?float3(1,.74,.48)*.006:float3(1,.76,.50)*(flats?.070:.058);
+    float3 average=(side?.005:flats?.032:.026)*float3(1,.76,.50)*(.4+1.2*noise(grid*float2(.21,.15)+key));
     m.glow=lerp(m.glow,average,merge);
-    m.albedo=lerp(m.albedo,wall*(office?.15:.55),merge);
+    m.albedo=lerp(m.albedo,wall*.55,merge);
     m.mirror*=1-.7*merge;
 }
 
@@ -366,6 +356,29 @@ void cityMaterial(float3 p,inout float3 n,float3 v,float2 raw,float4 data,float 
         m.albedo=natural(tint,.95)*.52*(.12+spray*spray*1.5)*lerp(1,.40,up);
         m.glow=m.albedo*float3(.20,.26,.34)*saturate(.4+.6*n.y);
         m.rough=.8;
+    }
+    else if(kind==56)
+    {
+        // A spray of leaves. Its light and lean come from the sheet, its shade and
+        // colour from the tree. Leaves let some light through from behind.
+        float4 s=leafSpray(raw,gx,gy);
+        float2 lean=(s.ba-.5)*2;
+        float3 t=normalize(cross(n,float3(.13,1,.07)));
+        n=normalize(n+(t*lean.x+cross(n,t)*lean.y)*.95+v*.38);
+        float hue=noise(p.xz*1.7+p.y*1.3);
+        float3 leaf=natural(tint,.95)*lerp(float3(.84,.95,1.10),float3(1.18,1.04,.80),hue);
+        m.albedo=leaf*.92*(.10+1.05*s.g*s.g)*(.80+.40*noise(p.xy*2.3+p.z));
+        m.glow=m.albedo*float3(.10,.13,.18)*saturate(.4+.6*n.y);
+        m.rough=.62;
+    }
+    else if(kind==57)
+    {
+        // Bark, ridged along the branch, paler where it flakes.
+        float ridge=noise(float2(raw.x*13,raw.y*2.1))*.6+noise(float2(raw.x*31,raw.y*6.3+4))*.4;
+        float flake=smoothstep(.56,.74,noise(raw*float2(3.1,1.7)+p.y));
+        float plate=smoothstep(.10,.42,noise(float2(raw.x*7+3,raw.y*4.6)));
+        m.albedo=tint*(.20+.62*ridge)*lerp(1,1.35,flake)*(.45+.55*plate);
+        m.rough=.85;
     }
     else if(kind==47)
     {

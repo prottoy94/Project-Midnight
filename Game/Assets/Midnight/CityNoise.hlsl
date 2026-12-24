@@ -1,9 +1,11 @@
 #ifndef MIDNIGHT_CITY_NOISE
 #define MIDNIGHT_CITY_NOISE
 // Shared by the colour and depth passes, so cut-outs match in both.
+// "precise" makes neighbouring cells agree on the corner they share. Without it the
+// ground broke up into small rectangles far from the middle of the map.
 float hash(float2 p)
 {
-    float3 v=frac(p.xyx * float3(.1031,.1030,.0973));
+    precise float3 v=frac(p.xyx * float3(.1031,.1030,.0973));
     v+=dot(v,v.yzx+33.33);
     return frac((v.x+v.y)*v.z);
 }
@@ -13,6 +15,23 @@ float noise(float2 p)
     b=b*b*(3-2*b);
     return lerp(lerp(hash(a),hash(a+float2(1,0)),b.x),
         lerp(hash(a+float2(0,1)),hash(a+1),b.x),b.y);
+}
+
+// 1 with reduced flashes. Movement in the scenery stops.
+float _MidnightStill;
+
+// Leaf sprays on cards. The game draws this sheet when it starts: four by two
+// sprays with coverage in red, light in green and the lean of each leaf in blue
+// and alpha. The whole part of U names the spray.
+TEXTURE2D(_LeafSheet);
+SAMPLER(sampler_LeafSheet);
+float4 leafSpray(float2 raw,float2 gx,float2 gy)
+{
+    float tile=floor(raw.x*.5+.125);
+    float2 uv=float2(raw.x-2*tile,raw.y);
+    const float2 cell=float2(.25,.5);
+    float2 at=(float2(fmod(tile,4),floor(tile*.25))+clamp(uv,.004,.996))*cell;
+    return SAMPLE_TEXTURE2D_GRAD(_LeafSheet,sampler_LeafSheet,at,gx*cell,gy*cell);
 }
 
 // Crowns carry their direction from the middle of the tree in the UVs.

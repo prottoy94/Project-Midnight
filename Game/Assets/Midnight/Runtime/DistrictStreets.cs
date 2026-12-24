@@ -115,12 +115,7 @@ namespace Midnight
         {
             var lot=tower.Lot;
             float deep=lot.Front.y+30,h=tower.Height;
-            string tint=tower.Office?(lot.Seed%2==0?"212845":"1C3040"):lot.Seed%3==0?"4A4038":lot.Seed%3==1?"3A4048":"40383E";
-            var centre=lot.Point(0,0,-lot.Depth*.5f);
-            Solid(tint,centre+Up*((h-deep)*.5f),lot.Face,lot.Width,h+deep,lot.Depth,tower.Office?19:1);
-            Solid(Steel,centre+Up*(h+2),lot.Face,lot.Width*.5f,4,lot.Depth*.5f);
-            if(lot.Seed%4==0) Solid(tower.Office?"BFE8FF":"FFD9A6",centre+Up*(h-.24f),lot.Face,lot.Width+.3f,.4f,lot.Depth+.3f,Lit);
-            if(h>90) Solid("FF2B24",centre+Up*(h+4.6f),lot.Face,.8f,.8f,.8f,Lit);
+            Tower(lot.Point(0,0,-lot.Depth*.5f),lot.Face,lot.Width,h,lot.Depth,deep,tower.Office,lot.Seed);
         }
 
         // Contact wires on brackets, high enough for every camera.

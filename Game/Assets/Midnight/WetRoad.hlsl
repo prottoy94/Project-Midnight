@@ -41,9 +41,9 @@ float3 reflection(float3 p,float3 r,float rough,float2 pixel)
     float jitter=frac(52.9829189*frac(dot(pixel,float2(.06711056,.00583715))));
     float4 origin=TransformWorldToHClip(p);
     float4 step4=mul(UNITY_MATRIX_VP,float4(r,0));
-    float t=.22, last=0;
-    float2 uv=0;
-    bool hit=false;
+    float t=.22, last=0, slip=0;
+    float2 uv=0, edge=0;
+    bool hit=false, hidden=false;
     t*=1+.27*jitter;
     [loop] for(int i=0;i<30;i++)
     {
@@ -55,19 +55,28 @@ float3 reflection(float3 p,float3 r,float rough,float2 pixel)
         float behind=clip.w-depth;
         if(behind>0)
         {
-            // Refine, then reject a ray that only passed behind a thin object.
+            // Refine. A ray that was hidden before must first come out again.
             float near=last,far=t;
+            bool seen=!hidden;
             [loop] for(int k=0;k<5;k++)
             {
                 float mid=(near+far)*.5;
                 clip=origin+step4*mid;
                 uv=screenPoint(clip);
                 depth=LinearEyeDepth(SampleSceneDepth(uv),_ZBufferParams);
-                if(clip.w>depth) far=mid; else near=mid;
+                if(clip.w>depth) far=mid; else { near=mid;seen=true; }
+                if(!seen && k==2) break;
             }
-            t=far;
-            if(abs(clip.w-depth)<.35+.06*t) { hit=true;break; }
+            if(seen)
+            {
+                t=far;
+                if(abs(clip.w-depth)<.35+.06*t) { hit=true;break; }
+                // It passed behind something thin or slipped into a gap.
+                slip=t;
+                edge=uv;
+            }
         }
+        hidden=behind>0;
         last=t;
         t*=1.29;
     }
@@ -75,12 +84,11 @@ float3 reflection(float3 p,float3 r,float rough,float2 pixel)
     {
         // Nothing solid on the ray. Use the far view if it is still on screen.
         float4 clip=origin+step4*900;
-        if(clip.w<=0) return distant;
         uv=screenPoint(clip);
-        if(any(uv<0) || any(uv>1)) return distant;
-        float depth=LinearEyeDepth(SampleSceneDepth(uv),_ZBufferParams);
-        if(depth<140) return distant;
-        t=300;
+        if(clip.w>0 && all(uv>=0) && all(uv<=1) && LinearEyeDepth(SampleSceneDepth(uv),_ZBufferParams)>=140) t=300;
+        // The ray never came out from behind a column. Its colour is a better guess than the night sky.
+        else if(hidden) { uv=edge;t=slip; }
+        else return distant;
     }
     float2 border=smoothstep(0,.09,uv)*smoothstep(0,.09,1-uv);
     float blur=rough*(.05+.24*saturate(t*.035));
@@ -91,6 +99,12 @@ float marking(float delta,float halfSize,float footprint)
 {
     float w=max(.002,footprint*.53);
     return (1-smoothstep(halfSize-w,halfSize+w,abs(delta)))*saturate(halfSize*1.85/w);
+}
+
+// The road through the tunnel is dry, apart from the water that tyres carry in.
+float indoors(float metres)
+{
+    return _Kind==15?smoothstep(0,34,min(metres-_MidnightTunnel.x,_MidnightTunnel.y-metres)):0;
 }
 
 struct Pavement
@@ -105,7 +119,7 @@ struct Pavement
 Pavement asphalt(float3 p,float2 uv,float dist)
 {
     Pavement s;
-    bool tunnel=_Kind==15;
+    float dry=indoors(uv.y);
     bool market=_Kind==20 || _Kind==21;
     float2 q=p.xz;
     float x=abs(uv.x), z=uv.y;
@@ -118,7 +132,9 @@ Pavement asphalt(float3 p,float2 uv,float dist)
     float2 cut=abs(frac(cell)-.5);
     float relaid=step(.80,patch);
     float seam=smoothstep(.491,.497,max(cut.x,cut.y))*relaid*(1-smoothstep(40,110,dist));
-    float grey=.062*(.70+.34*broad+.22*mid+.95*(grit-.5));
+    // Heavy rain fills more of the dips and then the wheel tracks. As a road dries, the puddles go last.
+    float flood=soaking()*(1-dry);
+    float grey=.062*(.70+.34*broad+.22*mid+.95*(grit-.5)*(1-.5*flood));
     grey*=1-.15*relaid;
     grey*=1-.45*seam;
 
@@ -139,8 +155,9 @@ Pavement asphalt(float3 p,float2 uv,float dist)
     // Water settles in shallow dips and along the gutters.
     float dip=noise(q*.115+7)*.58+noise(q*.41)*.42;
     float gutter=market?smoothstep(6.4,9,x)*.16:_Kind==5?0:smoothstep(10,13.6,x)*.16;
-    float pool=smoothstep(.55,.71,dip+gutter-.05*track);
-    s.wet=_MidnightWet*lerp(.40-.13*track,1,pool)*(tunnel?.10:1);
+    float pool=smoothstep(.55-.13*flood,.71-.13*flood,dip+gutter-(.05-.10*flood)*track);
+    float deep=_MidnightWet<.72?sqrt(_MidnightWet*.72):_MidnightWet;
+    s.wet=lerp(_MidnightWet*(.40-.13*track+(.36+.13*track)*flood),deep,pool)*(1-.90*dry);
 
     s.paint=0;
     s.shade=1;
@@ -184,10 +201,17 @@ Pavement asphalt(float3 p,float2 uv,float dist)
         s.steel=marking(off-.6,.042,foot);
         s.albedo=lerp(s.albedo,.010,marking(off-.530,.022,foot)*.8*(1-smoothstep(12,45,dist)));
         s.albedo=lerp(s.albedo,float3(.44,.42,.40),s.steel);
-        s.wet=lerp(s.wet,.55,slab*.4);
+        s.wet=lerp(s.wet,.55*min(1,_MidnightWet*1.389),slab*.4);
     }
     s.wet*=1-.45*s.paint;
     return s;
+}
+
+// Tail lamps on the road behind a car. The bumper shades the first half metre.
+float tailGlow(float across,float back)
+{
+    float x=saturate(1-abs(across-.55)/(1.45+.36*max(back,0)));
+    return x*x*(3-2*x)*smoothstep(-.12,.75,back)*exp2(-.80*max(back,0))*1.35;
 }
 
 float3 wetRoad(float3 p,float3 n,float3 v,float2 uv,float dist,float4 pixel)
@@ -195,18 +219,29 @@ float3 wetRoad(float3 p,float3 n,float3 v,float2 uv,float dist,float4 pixel)
     Pavement s=asphalt(p,uv,dist);
     float pool=saturate((s.wet-.45)*2);
     float fine=1-smoothstep(9,46,dist);
+    float soak=soaking()*(1-indoors(uv.y));
     // Stone texture breaks up the film. Standing water lies almost flat.
     float2 rubble=float2(noise(p.xz*7.1),noise(p.zx*7.1+31))-.5;
     if(_MidnightDetail>.5) rubble+=.8*(float2(noise(p.xz*23),noise(p.zx*23+17))-.5);
     // Beyond a few car lengths the texture is finer than a pixel. Blur instead.
-    float bump=(.085*(1-pool)+.004)*fine;
-    float3 bent=normalize(n+float3(rubble.x,0,rubble.y)*bump);
-    float rough=lerp(.62,lerp(.36,.13,pool),saturate(s.wet*1.8));
-    rough=min(.7,rough+(1-fine)*lerp(.15,.10,pool));
+    float bump=(.085*(1-pool)+.004)*fine*(1-.35*soak);
+    float3 lean=float3(rubble.x,0,rubble.y)*bump;
+    // Falling rain covers the water with rings. Farther away they only roughen it.
+    float splash=0;
+    float beaten=_MidnightRain.w*(1-indoors(uv.y));
+    [branch] if(beaten>.01 && dist<34 && !covered(p))
+    {
+        float3 ring=ripples(p.xz)*(1-smoothstep(13,34,dist))*saturate(s.wet*1.3);
+        lean.xz+=ring.xy*lerp(.05,.17,pool);
+        splash=ring.z;
+    }
+    float3 bent=normalize(n+lean);
+    float rough=lerp(.62,lerp(lerp(.36,.25,soak),.13,pool),saturate(s.wet*1.8));
+    rough=min(.7,rough+(1-fine)*(lerp(.15,.10,pool)+.05*beaten));
 
     Illumination lamps=cityLight(p,bent,v,rough,.03,false);
     float3 beams=headlights(p,n);
-    float3 albedo=s.albedo*lerp(1,.44,s.wet*(1-s.paint));
+    float3 albedo=s.albedo*lerp(1,lerp(.44,.30,soak),s.wet*(1-s.paint));
     float3 c=albedo*(ambient(n)*s.shade+lamps.diffuse+beams*(1+1.3*s.paint));
 
     float3 r=reflect(-v,bent);
@@ -221,6 +256,7 @@ float3 wetRoad(float3 p,float3 n,float3 v,float2 uv,float dist,float4 pixel)
     rough=lerp(rough,.16,s.steel);
     // The image already contains most lamps, so keep the direct glint modest.
     c+=lamps.gloss*lerp(.10,1,film)*(_MidnightDetail>.5?.42:.85);
+    c+=(lamps.diffuse*.26+beams*.10+.008)*splash;
     [branch] if(mirror>.004) c=c*(1-mirror)+reflection(p,r,rough,pixel.xy)*mirror*s.shade;
 
     if(_MidnightFootprint.w>0)
@@ -236,9 +272,8 @@ float3 wetRoad(float3 p,float3 n,float3 v,float2 uv,float dist,float4 pixel)
         float d=length(max(edge,0))+min(0,max(edge.x,edge.y));
         c*=1-.94*contact*(1-smoothstep(-.42,.36,d));
         c+=_MidnightLight.rgb*contact*.42*exp2(-4.6*abs(d-.06))*(.45+s.wet);
-        float cone=saturate(1-abs(q.x-.55)/(1.0+.24*q.y));
         float back=-along-_MidnightFootprint.w;
-        c+=float3(.115,.0035,.004)*contact*cone*step(0,back)*exp2(-.85*max(back,0));
+        c+=float3(.115,.0035,.004)*contact*tailGlow(q.x,back)*(1-.78*soak);
     }
     if(_MidnightDetail>.5 && dist<150)
     {
@@ -253,8 +288,7 @@ float3 wetRoad(float3 p,float3 n,float3 v,float2 uv,float dist,float4 pixel)
             float2 edge=q-float2(.76,1.72);
             float d=length(max(edge,0))+min(0,max(edge.x,edge.y));
             c*=1-.94*(1-smoothstep(-.42,.36,d));
-            float back=-along-2.14;
-            c+=float3(.115,.0035,.004)*saturate(1-abs(q.x-.55)/(1.0+.24*q.y))*step(0,back)*exp2(-.85*max(back,0));
+            c+=float3(.115,.0035,.004)*tailGlow(q.x,-along-2.14)*(1-.78*soak);
         }
     }
     return c;

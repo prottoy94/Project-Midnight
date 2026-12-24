@@ -1,6 +1,6 @@
 # Project Midnight | Game and production plan
 
-**Phase 9.8a · Dragon Gate** | 22 December 2026 | Working title | [Development instructions](CODEX.md)
+**Phase 9.5 · Plum Rain** | 23 December 2026 | Working title | [Development instructions](CODEX.md)
 
 [City sketch](#city-sketch) · [Race routes](#measured-event-book) · [Gameplay](#3-how-the-game-plays) · [Technical design](#4-technical-design) · [Phases](#5-phased-production) · [Tests](#repeatable-verification-matrix) · [Progress](#7-phase-ledger)
 
@@ -37,9 +37,9 @@ Gameplay numbers below are design targets for testing. Change them when driving 
 | First race | One city loop in simple geometry, one AI driver, countdown, legal lap, finish, restart. |
 | Vertical slice | A small end-to-end sample. One car, two routes, three AI opponents, a lit waterfront block, garage, one performance part, one cosmetic change, rewards and durable saves. |
 | Original offline candidate through P7 | One free-roam city, four neighbourhoods, twelve authored events, three car archetypes, up to five AI opponents, career, quick race, time trials, tuning, settings and a tested Windows package. |
-| Expansion candidates | Dedicated drift scoring, drag races, more districts and cars, cockpit view, traffic, active weather, police, other platforms and multiplayer. Each needs its own decision and budget. |
+| Expansion candidates | Dedicated drift scoring, drag races, more districts and cars, cockpit view, traffic, weather that changes the grip, police, other platforms and multiplayer. Each needs its own decision and budget. |
 
-The first three event formats are sprint, circuit and solo time trial. Drifting as a driving technique can exist well before a judged drift event. Fixed wet streets provide the signature look without committing to weather simulation. Race roads can be closed to ambient traffic in the first release.
+The first three event formats are sprint, circuit and solo time trial. Drifting as a driving technique can exist well before a judged drift event. Wet streets provide the signature look. Since P9.5 the weather can change, in picture and sound only. Race roads can be closed to ambient traffic in the first release.
 
 ## 2. One city, many routes
 
@@ -377,7 +377,7 @@ Each phase needs a separate request. These are working priorities. The scale of 
 | P9.2 | Architecture and materials | Moonlight preview covers the hall and both market streets. See the driving comparisons and checks in the phase ledger. |
 | P9.3 | Street detail | Lantern Row adds shop displays, signs, service lanes, seating and utility lines. See the before-and-after viewer in the phase ledger. |
 | P9.4 | Night lighting | Lamplight lights the whole city from its own lamps, with car shadows and wet road reflections. See the before-and-after viewer in the phase ledger. |
-| P9.5 | Weather | Add rain, puddles and atmospheric depth with adjustable settings and a clear alternative. |
+| P9.5 | Weather | Plum Rain adds five kinds of weather with a setting for each and a reduced version. See the comparison viewer in the phase ledger. |
 | P9.6 | District variation | Give each neighbourhood its own Hong Kong or Tokyo character in three stages. See the realism programme. Retain garage access and both split levels. |
 | P9.7 | Graphics performance | Measure memory, frame times and transitions on both presets before introducing traffic. |
 | P10 | Traffic and activity | Add adjustable ambient drivers and junction behaviour. Check crossings, blocked lanes and race transitions. |
@@ -407,9 +407,10 @@ The user asked for a more realistic look. The city, routes, handling and saves s
 | 2 · preview ready | P12a · Car bodies | Redraw all three cars in the language of current production cars. Continuous curved panels, real wheel arches, slim lamps, light bars, flush handles, large wheels with visible brakes and a cabin behind the glass. Keep collision sizes, part indices and handling. | All three cars and every fitted part look right in the garage and at speed. |
 | 3 · first of three stages ready | P9.6 · Two cities | Give every district its own character drawn from Hong Kong and Tokyo. Built in three stages, listed below. | Each district is recognisable from a still picture without its name. Each stage passes the same street survey, driving captures and frame-time target. |
 | 4 · first of two stages ready | P9.8 · Chinatown and the hill roads | A new district west of Paper Mill that shows Chinatown and its culture, and scenic mountain roads that climb out of its north gate. Built in two stages, listed below. | Chinatown and each scenic section are recognisable from a still picture without their names. New roads meet the road design rules, connect at both ends and carry at least one event each. Existing roads, routes and saves do not change. High stays within 16.7 ms. |
-| 5 | P15a · Interface | Redesign the title, garage, car and parts screens, city map and racing display as one set. | Every screen works with keyboard and controller. Speed, position and turn cues read at a glance at 180 km/h. HUD size, reduced flashes and high-contrast options still apply. |
-| 6 | P9.5 · Weather and air | Rain, puddles, tyre spray, mist and light shafts, with a dry option and a reduced-effects setting. | Turn cues stay visible in the heaviest setting. |
-| 7 | P9.7 · Speed and polish | Motion blur, camera weight, then a final memory and frame-time pass. | Both presets meet their targets on every sampled route. |
+| 5 · preview ready | P15a · Interface | Redesign the title, garage, car and parts screens, city map and racing display as one set. | Every screen works with keyboard and controller. Speed, position and turn cues read at a glance at 180 km/h. HUD size, reduced flashes and high-contrast options still apply. |
+| 6 · preview ready | P9.9 · Towers, skyline and trees | Added on 23 December 2026 after the user found the city too repetitive. Windows light up by company and by flat, towers differ in shape and facade, the far skyline has real depth and every tree grows branches and leaves. | Neighbouring towers rarely share a finish. Trees differ along one street. Frame times stay inside the target on both presets. |
+| 7 · preview ready | P9.5 · Weather and air | Rain, puddles, tyre spray, mist and light shafts, with a dry option and a reduced-effects setting. | Turn cues stay visible in the heaviest setting. |
+| 8 | P9.7 · Speed and polish | Motion blur and camera weight. Light for the dark middle of Garage Quay, a loading picture for the pause at the very first start, and room on R01, which is close to its limit on High. Then a final memory and frame-time pass. | Both presets meet their targets on every sampled route. |
 
 #### Direction added after Lamplight · 22 December 2026
 
@@ -450,6 +451,29 @@ The user asked for a Chinatown that represents the area and its culture, and for
 P9.8b needs three or four more junctions and about 8 km of road. Settle its route after the user has driven Nine Bends.
 
 **P15a · Interface** — One visual system built from night signage, instrument clusters and transit maps. Animated title, a turning car with lit stage in the garage, part changes shown on the car, comparison bars instead of number pairs, a transit-style city map and a compact speed cluster with a rev arc. Any font needs a licence that allows distribution, recorded in Credits.md.
+
+*Look.* The preview is called Night Line. Every panel is an enamel road sign: deep blue, a thin white line inside the edge, rounded corners. The chosen item switches on like a lightbox sign, warm white with dark lettering. Neon belongs to the title alone.
+
+| Colour | Hex | Used for |
+| --- | --- | --- |
+| Enamel | #0D2052 | Panels. Fully solid with High contrast. |
+| Plate | #1C387A | Rows that are not chosen |
+| Lightbox | #FFF2D4 | The chosen row and any sign that needs action |
+| Amber | #FFC24B | Credits, best times and distances |
+| Signal | #FF606C | Rivals, warnings and the top of the rev arc |
+| Route | #4AF0D2 | The way to go, matching the gates in the street |
+
+Each of the 12 districts has its own line colour, used on every map and on each event's number plate.
+
+*Lettering.* One original typeface drawn for the game, with rounded single-weight strokes like the older hand-drawn Japanese road signs. No font file is added. Sentence case throughout.
+
+*The line diagram.* A route is shown as a metro line with its junctions as stops. The same diagram appears on the garage board, the event list, the race clock and the city map.
+
+*Screens.* The title lights its name one letter at a time. The garage car stands on a lit turntable, and the camera moves to each part as it is chosen. Six bars compare the car now with the car after a change. The event list has a zoomed map, the climb of the route and tabs for the filters. The city map draws the roads as coloured lines at any size. On the road, an overhead sign shows the next turn, a round sign shows speed, gear, revs and boost, and a round map shows the streets ahead.
+
+*Controls.* Escape or B now steps back one screen at a time, and opens the pause menu on the road instead of leaving the race. The pause menu has its own rows. Every other key and button keeps its job.
+
+*Options.* High contrast is new. HUD size, north up, reduced flashes, steady camera and turn arrows still apply. Steady camera and Reduce flashes both stop the turntable. Reduce flashes also stops signs from flickering on.
 
 Each phase ends with a playable preview, a before-and-after comparison and a ledger entry. Stop there for feedback. The order can change after each review.
 
@@ -527,10 +551,173 @@ Do not trade away offline play, a coherent city, enjoyable driving, reliable sav
 | P12a · Coachwork | Windows preview | New bodies, wheels, brakes, cabins and lamps for all three cars, influenced by current production cars. Second phase of the realism programme. |
 | P9.6a · Tin Street | Windows preview | New streets for the Old Quarter and Glass Mile, influenced by Hong Kong and Tokyo, plus signs over the road at Night Market. Third phase of the realism programme. |
 | P9.8a · Dragon Gate | Windows preview | Chinatown, the Nine Bends hill road, five junctions and five Quick Race events. Fourth phase of the realism programme. |
-| P9.8b · North Crest | Proposed | The remaining scenic mountain roads. |
-| P9.6b, P9.6c, P9.5 and P9.7 · Environment | Proposed | Rebuild the remaining districts, add weather and profile the city. |
+| P9.8b · North Crest | Proposed | The remaining scenic mountain roads. Waits for the user's drive of Nine Bends. |
+| P15a · Night Line | Windows preview | One interface for the title, garage, workshop, events, city map, driving display, pause and results. Fifth phase of the realism programme. |
+| P9.9 · Living Skyline | Windows preview | Varied towers and lit windows, a deep far skyline, and trees with branches and leaves. Sixth phase of the realism programme. |
+| P9.5 · Plum Rain | Windows preview | Dry, wet, rainy, stormy and misty nights with puddles, spray, halos and beams, plus a fix for the crash on closing. Seventh phase of the realism programme. |
+| P9.6b, P9.6c and P9.7 · Environment | Proposed | Rebuild the remaining districts and profile the city. |
 | P10 · Traffic and activity | Proposed | Test ambient drivers and interactions with races. |
 | P11–P17 · Further development and release | Proposed | See the sequence in section 5. Clean disconnected verification remains open. |
+
+### Storage cleanup · 22 December 2026
+
+At the user's request, 12.53 GiB was freed on D:, which left 84.6 GiB free. The cleanup removed 79 development builds, 15 unpacked previews and the two Unity installers in `LocalOnly/Downloads`.
+
+- Every packaged preview keeps its ZIP. All 15 were compared with their folders file by file before removal. Where an older entry below names an unpacked preview, extract its ZIP.
+- Two development players remain, `P1-20261222-144015-602` for Night Line and `P1-20261222-125923-974` for Dragon Gate. Older entries name players that no longer exist. Use one of these two with `-Player`.
+- Setup-Phase1.cmd needs a fresh download of the installers only if Unity has to be installed again.
+- Test evidence in `LocalOnly/QA`, the Unity installation and the `Library` cache were kept. All 90 Edit Mode tests passed afterwards in `20261222-210752-680`.
+
+### P9.5 · Plum Rain · 23 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightPlumRain-20261223-154551-506/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. In Settings choose Weather, then Heavy rain. Choose Free drive and go from D to E. Set Weather back to Changing to give every event its own weather. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder.
+
+**Review** — Open `LocalOnly/QA/20261223-210238-945/PlumRain.html`. Pick a place and a kind of weather for each side, then drag across the picture. A small demo shows why a wet road shines. The page contains its own pictures.
+
+**Request** — On 23 December the user chose weather as the next phase.
+
+**Five kinds of weather** — Dry, Wet streets, Rain, Heavy rain and Mist. Wet streets is the look the city has had since Lamplight, and a test keeps its numbers. With the setting on Changing, each of the 27 events has its own weather and free drive passes slowly from one kind to the next. Any other choice keeps that weather everywhere.
+
+**On the road** — Water fills the dents in the asphalt and gathers in puddles. Lamps and signs reflect as long colours, and each drop leaves a ring. Dry roads are matt and lighter. The Ferry Tunnel, the road under the flyover and the garage bay stay dry.
+
+**In the air** — Up to 15,000 drops fall around the camera and catch the light of the lamps they pass. Damp air gives each lamp a halo and makes headlight beams visible. Distant towers fade, and their tops stand in low cloud. Rain thins out where the player looks down the road.
+
+**On the cars** — Rear wheels throw spray that grows with speed and with the water on the road. Beads stand on flat panels and run down the sides. A car dries slowly under cover.
+
+**Options** — Weather and Weather effects are new rows in Settings. Reduced shows less rain, spray and glow and clears the air. It is a comfort setting and saves no time, because the mirror in the road costs the most. Low is the setting for speed. Reduce flashes also shows fewer rings, dims the drops and keeps the mist still. The event list and the start panel name the weather of each race. Older preference files still load. Weather changes the picture and the sound only. Grip, braking, medal times and saves never read it.
+
+**Sound** — The code makes one rain loop at start-up. It follows the Effects volume and drops to about a third in the tunnel. A test checks that it is even and has no click where it repeats. No person has heard it yet.
+
+**Implementation** — `CityWeather` holds each kind of weather as plain numbers and moves between them. It finds the roofs, draws the drops, halos, spray and beams with `NightAir.shader`, and hands the wetness and the haze to every surface through `NightWeather.hlsl`. No image, sound or other asset was downloaded.
+
+**Lamps at the edge of a square** — The city sorts its lamps into squares of 20 m, and each square has room for 12 lamps on High and 8 on Low. In crowded streets a lamp could stop at the edge of a square. Wet asphalt showed that as a line across the road. The shine of such a lamp now fades before the edge. The light of every lamp without a place is added up at 25 points in the square and put back, so no light is lost.
+
+**Closing fault** — The crash noted under P9.9 came back in three of four short check runs, and its cause was found. All six crash reports stop at the same step. When the game closes, Unity 6000.3.30f1 saves a cache of ready-made graphics settings after it has freed the shaders in that cache, so it reads memory that is gone. The game had already saved everything, so no progress was lost. The game now leaves through `Farewell`, which ends the process once Unity has finished with every script and before that step. After that the game was closed by the X of its window seven times, three of them with the final build. The packaged game was closed the same way twice. It always ended with exit code 0 and left no crash report. Unity's own window settings are still saved. The cache is no longer written, so the races below were measured without one. The graphics driver keeps its own cache, and that is enough. From the second start on, no picture in the first 20 seconds took longer than 35 ms, with or without a cache from Unity.
+
+**Corrected during the phase** — The first puddles left white patches on the pavements that looked like snow. The first spray was a row of round balls and became torn mist drawn out behind the wheels. The first version of the lamp fix left a dotted pattern on the road, and the second a dark band across it on Low. A new test then showed that light stored only at the corners of a square was too weak halfway along its edges, which led to the 25 points. In mist, the glow of a street lamp ended in a straight line above the lamp. It now fades out before that line. In rain, reflections on Lantern Street had small black holes. The search for a mirror image got stuck behind columns there. It now carries on past them. The holes on Lantern Street fell from 0.31 to 0.02 per cent of the road.
+
+**Speed** — Standing still at three places, High took 6.8 to 8.1 ms for a picture on dry streets, 8.1 to 9.3 ms on wet streets, 9.7 to 10.4 ms in heavy rain and 9.0 to 9.8 ms in mist. Low took 2.8 to 3.4 ms on dry streets and 3.6 to 4.1 ms in heavy rain. Low now draws the depth of the scene first, as High has since P9.9, so hidden walls and leaves are never shaded. Nine Low views fell from 5.15 to 3.29 ms on average and show the same picture. High pays for the weather even when it does not rain. In paired Outlook runs on wet streets the 22 High views went from 7.08 to 7.57 ms on average since P9.9, and the 6 Low views from 3.33 to 2.61 ms. Two rounds of the same player differed by up to 1 ms in a single view, so only the averages count.
+
+**Reproduce** — Close the editor and run these from the project root.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Look
+.\Tools\Phase1.ps1 Weather -Player 'LocalOnly\Builds\P1-20261223-145805-356\Midnight.exe'
+.\Tools\Phase1.ps1 Screens -Player 'LocalOnly\Builds\P1-20261223-145805-356\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -Player 'LocalOnly\Builds\P1-20261223-145805-356\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -HeavyRain -Player 'LocalOnly\Builds\P1-20261223-145805-356\Midnight.exe'
+.\Tools\Phase1.ps1 CareerChecks -Player 'LocalOnly\Builds\P1-20261223-145805-356\Midnight.exe'
+.\Tools\Phase1.ps1 Preview
+~~~
+
+**Evidence** — All 105 editor tests passed in `20261223-205558-063`. Weather, Look, Tour, Outlook, Screens and Handling passed, with handling unchanged at 12.47 s and 67.09 m. All 27 races finished without a recovery in four sets. High `20261223-210456-728` and Low `20261223-210903-204` used each event's own weather. High `20261223-211620-124` and Low `20261223-212028-059` used heavy rain everywhere. Finish times and places were the same as in P9.9 in every set. The journey, save recovery, restore and reload checks passed in `20261223-212703-320`. RoadChecks drove every event with all its rivals to the finish in `20261223-213246-769`, also without a recovery. The turn signs could be read in every picture of heavy rain and mist. These checks ran on development players made from the same game code. The packaged game itself had only start-up and closing checks.
+
+**Frame times** — R01 is the tightest race. In the High set with each event's own weather its p99 was 20.83 ms, over the 16.6 ms limit, because two of its 180 pictures took about that long. The race was then run by itself in turns with the P9.9 player. Four more runs gave 13.91 to 16.30 ms, against 13.90 to 14.74 ms for P9.9, and heavy rain gave 13.91 ms. Single pictures of about 20 ms turned up in both players, in three of eight samples with P9.9 and in two of eight with this build. R01 keeps the limit most of the time and has little room left, so P9.7 should win some back. A first thing to try there: for surfaces more than about 60 m away, High could read the shorter lamp list that Low uses. It is already stored beside the full one. Every other High sample had a p99 of 13.93 ms or less in its own weather, and every High sample stayed at or below 13.96 ms in heavy rain. The price shows on a 144 Hz screen. Five of eleven High samples mostly ran at 72 pictures a second in their own weather and seven in heavy rain, where P9.9 had one. In Low races most pictures took 6.95 ms, which is all that screen can show. The slowest Low p99 was 9.96 ms in R21 with its own weather and 6.99 ms in heavy rain. The longest single Low picture took 13.89 ms. Peak memory was 1,074 MiB on High and 862 MiB on Low, both in heavy rain.
+
+**Package** — The ZIP is 50.04 MiB with SHA-256 `8F988C31EAB55B04E57E15707D6E5E76258A1FF635B0F68D38018C995257192E`. All 190 files match the extracted folder. It holds no saves, logs, fonts or separate music files.
+
+**Limits and next step** — D: had 78 GiB free at the last check. No downloads, spending, new dependencies or publication. The Living Skyline package remains available. The very first start of this build paused once for 13.5 seconds while the driver prepared the shaders. Expect a pause like that on every new PC. P9.7 is the place to hide it behind a loading picture. No person has listened to the rain, played with a controller or read the signs at 180 km/h in this build. Other PCs, other screen shapes and play without a network are also untested. Puddles have fixed places and never grow or drain by themselves. Small flecks remain in the mirrored road where the picture holds nothing to show, for example beside the hill village. The wide junction at Garage Quay, where free drive begins, is still dark in the middle. It was just as dark before this phase, and P9.7 should light it. Wipers are not drawn, and rivals do not slow down for rain, because weather never touches the driving. P9.6b, P9.6c, P9.8b and P9.7 wait for the user's choice.
+
+### P9.9 · Living Skyline · 23 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightLivingSkyline-20261222-200823-061/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. Choose Free drive. The skyline is widest from Garage Quay looking north. Set E and then F for the office towers and street trees, and 5 then N for the cherry and maple trees. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder.
+
+**Review** — Open `LocalOnly/QA/20261223-020809-385/LivingSkyline.html`. Pick a view and drag across it to compare Night Line with Living Skyline. A small demo shows why random windows looked wrong and what replaced them. The page contains its own pictures.
+
+**Request** — The user said on 23 December that the city looked too repetitive and asked for a more natural, more realistic feel, with pictures of the South Docks skyline and Glass Mile. Both showed the same three causes. Every window was lit by its own coin toss at one brightness, distant towers were wide slabs with one dot pattern, and trees were smooth balls at equal spacing.
+
+**Windows** — Offices light up by company. A tenant takes a run of bays over one or more floors, so lit areas form blocks, bands and dark gaps. Each has its own lamp colour and brightness, with ceilings, blinds and desks behind the glass. Homes light up by flat, with curtains, dimmer bedrooms and small bathroom windows. Dark glass reflects a city instead of turning flat black.
+
+**Towers** — Roadside and distant towers now differ in height, plan, setbacks, crowns, balconies, facade material and roof plant. They stand on street level with shopfronts at the foot. Each building draws one of 512 finishes from its seed, so neighbours rarely match. A test checks that 400 seeds give more than 150 different finishes.
+
+**Far skyline** — 2,314 towers gather around several centres and thin out towards the hills, in place of rows of slabs. They fade into haze with distance and small streets with lamps run between them.
+
+**Trees** — Every tree has a trunk, limbs, shoots and sprays of leaves, grown from its own seed. There are street trees, evergreens, figs, young trees, cherries, maples, bamboo and conifers. Bushes and hedges use the same leaves. Spacing, size, lean and species vary along each street.
+
+**Implementation** — `CityTowers` plans and builds the towers. `TowerMaterials.hlsl` works out walls and windows from the bay and floor numbers stored in the mesh, which keeps each tower light. `Foliage` draws eight leaf sprays at start-up and grows the trees. `FarCity` in NightDistrict.cs places the skyline. No image, model or other asset was downloaded.
+
+**Corrected during the phase** — In the first pictures the far city was too dim, reflections were blotchy and bark was too pale. Lit squares of ground around the towers had hard edges from the air and became small winding streets. Shopfronts were too white and even. Small bushes looked like hollow rings and gained leaves in the middle. A new test found the bamboo spray almost empty, and it now has twice the leaves.
+
+**Speed** — The new scenery first cost too much on High. Race R13 reached a p99 of 20.96 ms against the 16.6 ms limit. High already drew the depth of the scene once for contact shading, and it now reuses that so hidden walls and leaves are never shaded. Reflections on glass stop at 440 m instead of 620 m. R13 fell to 14.07 ms.
+
+**Reproduce** — Close the editor and run these from the project root.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Look
+.\Tools\Phase1.ps1 Outlook -Player 'LocalOnly\Builds\P1-20261222-192130-968\Midnight.exe'
+.\Tools\Phase1.ps1 Tour -Player 'LocalOnly\Builds\P1-20261222-192130-968\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -Player 'LocalOnly\Builds\P1-20261222-192130-968\Midnight.exe'
+.\Tools\Phase1.ps1 CareerChecks -Player 'LocalOnly\Builds\P1-20261222-192130-968\Midnight.exe'
+.\Tools\Phase1.ps1 Preview
+~~~
+
+**Evidence** — All 92 editor tests passed in `20261223-011435-591`, and again in `20261223-021507-348` after a test was renamed. Look, Tour, Outlook, Screens and Handling passed, with handling unchanged at 12.47 s and 67.09 m. Every race in the High set `20261223-011000-653` and the Low set `20261223-012606-990` finished cleanly. The journey, save recovery, restore and reload checks passed in `20261223-020513-327`. Pictures from the Tour before and after the depth change were compared, and nothing was missing. These checks ran on development players made from the same game code. The packaged game itself had only start-up checks.
+
+**Frame times** — In High races the slowest p99 was 16.22 ms in R01, close to the limit, and every other race stayed at or below 14.32 ms. In Low races the slowest p99 was 6.97 ms, with one single frame of 13.90 ms in R18. Peak memory was 965 MiB on High and 830 MiB on Low. In paired Outlook runs the depth change saved 0.2 to 3.8 ms on High views. Low did not change by more than 0.2 ms.
+
+**Package** — The ZIP is 49.99 MiB with SHA-256 `4C7AE275362AB8AFA9F9EB106121B74BDBB8136765C581A212B743E70D39627A`. All 190 files match the extracted folder. It holds no saves, logs, fonts or separate music files.
+
+**Open fault** — Two check runs of player `P1-20261222-190528-457` crashed while closing, in `20261223-011750-421` (Screens at 1920×1080) and `20261223-012317-909` (Journey). Both had passed and saved everything first. Both crash dumps show Unity's graphics shutdown using memory that was already freed in `D3D12Core.dll`. The fault did not return in 28 later runs with the same renderer setting: the Low races and 11 repeats of Screens on that player, four runs that repeated both failed checks on the next player, and 12 starts of the final build. Swapping in a large shader cache did not bring it back. The cause was unknown at the time and nothing was changed to fix it. It was found and fixed in P9.5. The depth setting was not to blame.
+
+**Limits and next step** — D: had 79 GiB free at the last check. No downloads, spending, new dependencies or publication. The Night Line package remains available. No person has yet judged the new city at racing speed. A physical controller, audio, other window shapes, other hardware and play with networking disconnected remain unverified. The next choices are P9.8b, the North Crest mountain roads, P9.6b for Ridge Heights and Akari Pass, or P9.5 weather. Wait for the user's choice.
+
+### P15a · Night Line · 22 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightNightLine-20261222-144503-710/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. Start leads to the garage. Try Customise, then Quick race, and press Escape on the road for the new pause menu. High contrast and the display size are in Settings. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder.
+
+**Review** — Open `LocalOnly/QA/20261222-204451-059/NightLine.html`. Pick a screen and drag across it to compare Dragon Gate with Night Line. The page also shows the display options and turns any words into a road sign in the game's lettering. It contains its own pictures.
+
+**One set of signs** — Panels are enamel road signs. The chosen row lights up like a lightbox. A route is a metro line with its junctions as stops, and each of the 12 districts has one line colour on every map and event plate. The lettering is an original typeface kept as strokes in the code.
+
+**Menus** — The title lights its name one letter at a time. In the garage the car stands on a turntable, and the camera moves to the chosen part. Six bars compare the car now with the car after a change. The event list shows the route, its stops and its climb. The city map lists all 31 junctions by name.
+
+**On the road** — A road sign at the top shows the next turn and its distance. The dial holds speed, gear, revs and boost. The places panel shows the gap to each rival in metres. The race clock shows progress along the route. A round map shows the streets ahead.
+
+**Controls and options** — Escape or B goes back one screen, and opens the pause menu on the road. It used to leave the race for the title. Prompts change between keyboard and controller as they are used. High contrast is new. Older preferences still load.
+
+**Implementation** — `Sign` collects every mark on a screen into one mesh and `NightSign.shader` draws it in one pass, so shapes and letters stay sharp at any size. `SignFont` holds the typeface. `GarageStage` runs the turntable and cameras, `EventBoard` the event list and `ScreenCheck` the pictures. Races, routes, saves and car handling were not changed. The turntable lets go of the tyres only while the car is on show.
+
+**Corrected during the phase** — The first pictures had no interface apart from map lines, although the check had passed. It counted marks instead of looking at the picture. It now fails when a screen shows no lettering. A second round came out almost black because the colours were converted twice. The new tests found one symbol with no letter shape. The Handling lab had shown yellow glass and lights on the car since P12a. It now uses the city's material for those parts.
+
+**Reproduce** — Close the editor and run these from the project root.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Look
+.\Tools\Phase1.ps1 Screens -Player 'LocalOnly\Builds\P1-20261222-144015-602\Midnight.exe'
+.\Tools\Phase1.ps1 Handling
+.\Tools\Phase1.ps1 CareerChecks -Player 'LocalOnly\Builds\P1-20261222-144015-602\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -Player 'LocalOnly\Builds\P1-20261222-144015-602\Midnight.exe'
+.\Tools\Phase1.ps1 Preview
+~~~
+
+**Evidence** — IDs refer to `LocalOnly/QA`. The final code is development player `P1-20261222-144015-602`. The races and the screen pictures were made on earlier builds of the same day. After the races only the Handling lab's car material, its test picture and the pause menu checks changed.
+
+- `20261222-194406-071` · Screens passed with a blank interface. This result is invalid.
+- `20261222-194940-896` · Screens failed because the colours were too dark.
+- `20261222-195902-074` · All screens photographed at 1280×720 and 1920×1080 with keyboard and controller labels, the small and large display, high contrast and no turn arrows.
+- `20261222-195812-039` · One of 90 tests failed on the missing symbol. The symbol was added.
+- `20261222-200531-964` and `20261222-200928-114` · All 27 Quick Race events completed on Low and on High with every gate passed and zero test-driver recoveries.
+- `20261222-203633-277` · All 90 Edit Mode tests passed. Six are new. They check that every word can be drawn, that letters fit, that older preferences load, that map lines follow the roads, that turn arrows agree with the written cue and that the rev arc fills through each gear. The handling trials gave 12.4667 s and 67.09 m at 30, 60 and 120 frames per second, the same as on 15 December.
+- `20261222-204004-449` · Look passed on the final code. Simulated keyboard and controller input covers the title, settings, garage, events and city map, the restart, free drive and city map rows of the pause menu, and each step back.
+- `20261222-204152-292` · Twelve career races, purchases, save recovery and reload passed on the final code.
+
+**Frame times** — RTX 3050 Laptop GPU, Direct3D 12, vertical sync at 144 Hz, racing display on screen. Low ran at 1280×720 with 75% internal resolution and High at 1920×1080. Milliseconds, slowest value among the eleven samples.
+
+| Race samples | Median | p95 | p99 | Maximum |
+| --- | ---: | ---: | ---: | ---: |
+| Low, Dragon Gate | 6.95 | 6.95 | 6.95 | 6.96 |
+| Low, Night Line | 6.95 | 6.95 | 6.95 | 6.95 |
+| High, Dragon Gate | 13.89 | 13.90 | 13.93 | 20.83 |
+| High, Night Line | 13.89 | 14.00 | 14.06 | 20.84 |
+
+R01 and R13 each had one High frame of about 20.8 ms. Every p99 was inside the 16.7 ms target. No sample had a garbage collection. Vertical sync hides small differences, so the cost of the interface alone was not measured. Low peaked at 796 MiB of process working memory and High at 902 MiB. Temperature was not recorded.
+
+**Packaging** — `20261222-204451-059` · The release build and a fresh ZIP extraction both launched, ran the test track and returned to the title. The title screen of an earlier package of this phase was also photographed from its own extraction. The 49.95 MiB ZIP excludes fonts, loose MP3s, game profiles, logs and debugging symbols. All 190 archived files matched a fresh extraction and the build folder by SHA-256. ZIP SHA-256 `5C45D040FB5F6045B0BFDFC12DC8793EA8EAD4B2799A23968B1A2AECCE9C2FF5`.
+
+**Limits and next step** — D: had 70 GiB free at the last check. No downloads, spending, new dependencies or publication. The Dragon Gate package remains available. No person has yet driven with the new display, so reading it at 180 km/h needs the user's judgement. A physical controller, audio, other window shapes, other hardware and play with networking disconnected remain unverified. The next choices are P9.8b, the North Crest mountain roads, after the user has driven Nine Bends, P9.6b for Ridge Heights and Akari Pass, or P9.5 weather. Wait for the user's choice.
 
 ### P9.8a · Dragon Gate · 22 December 2026
 

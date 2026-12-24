@@ -82,6 +82,9 @@ namespace Midnight.Editor
             var high = GetOrCreate("ForwardHigh.asset", () => ScriptableObject.CreateInstance<UniversalRendererData>());
             high.postProcessData = low.postProcessData;
             high.copyDepthMode = CopyDepthMode.AfterOpaques;
+            // Contact shading draws the depth first. Reuse it, so hidden walls and leaves are never shaded.
+            // Low draws it for that reason alone. One hidden wall costs more than all of the depth.
+            high.depthPrimingMode = low.depthPrimingMode = DepthPrimingMode.Forced;
             var contact = high.rendererFeatures.OfType<ScreenSpaceAmbientOcclusion>().FirstOrDefault();
             if (!contact)
             {
@@ -119,6 +122,7 @@ namespace Midnight.Editor
             renderers.GetArrayElementAtIndex(1).objectReferenceValue = high;
             urp.ApplyModifiedPropertiesWithoutUndo();
             pipeline.colorGradingMode = ColorGradingMode.HighDynamicRange;
+            EditorUtility.SetDirty(low);
             EditorUtility.SetDirty(high);
             EditorUtility.SetDirty(contact);
             EditorUtility.SetDirty(pipeline);

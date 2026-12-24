@@ -1,16 +1,20 @@
 # Run in a fresh PowerShell process. Only child processes inherit these cache paths.
 [CmdletBinding()]
 param(
-    [ValidateSet('Check','Prepare','Test','Build','Smoke','Verify','Handling','Race','RaceSoak','City','Playtest','PlayerChecks','Preview','Fleet','Look','Glance','Tour','Night','PresetChecks','RoadChecks','CareerChecks','Open')]
+    [ValidateSet('Check','Prepare','Test','Build','Smoke','Verify','Handling','Race','RaceSoak','City','Playtest','PlayerChecks','Preview','Fleet','Look','Screens','Glance','Tour','Outlook','Weather','Night','PresetChecks','RoadChecks','CareerChecks','Open')]
     [string]$Action = 'Check',
     [string]$Editor,
     [string]$Player,
     [ValidateSet('Low','High')]
-    [string]$OnlyPreset
+    [string]$OnlyPreset,
+    [switch]$HeavyRain,
+    [string]$Views
 )
 if ($OnlyPreset -and $Action -ne 'PresetChecks') {
     throw '-OnlyPreset is for PresetChecks. Night always checks both settings.'
 }
+if ($HeavyRain -and $Action -ne 'PresetChecks') { throw '-HeavyRain is for PresetChecks.' }
+if ($Views -and $Action -ne 'Weather') { throw '-Views is for Weather. It takes only the pictures whose names match.' }
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 if ($root -notlike 'D:\*') { throw 'Use the D: project checkout.' }
@@ -150,7 +154,7 @@ try {
         if ($tests.result -ne 'Passed' -or [int]$tests.passed -lt 24 -or [int]$tests.failed -ne 0) { throw "Check $xml" }
     }
     # Glance can repeat its views on an existing development player.
-    if ($Action -in 'Build','Preview','Fleet','Look','Verify','Handling','Race','RaceSoak','City','Playtest','Night' -or ($Action -in 'Glance','Tour' -and !$Player)) {
+    if ($Action -in 'Build','Preview','Fleet','Look','Verify','Handling','Race','RaceSoak','City','Playtest','Night' -or ($Action -in 'Glance','Tour','Outlook','Weather','Screens' -and !$Player)) {
         $method = if ($Action -eq 'Preview') { 'Preview' } else { 'Build' }
         Invoke-EditorStage Build @('-executeMethod',"Midnight.Editor.PhaseOneBuild.$method",'-quit') 'MIDNIGHT BUILD PASS'
         $line = (Select-String "$qa\Build.log" -Pattern 'MIDNIGHT BUILD PASS (.+?\.exe)' | Select-Object -Last 1)
@@ -169,7 +173,7 @@ try {
     if ($Action -eq 'Preview') {
         # Only package fresh Unity output. Never include a previous player profile or a debug folder.
         $base = Split-Path -Parent $Player
-        $id = 'MidnightDragonGate-' + (Split-Path -Leaf $base).Substring(3)
+        $id = 'MidnightPlumRain-' + (Split-Path -Leaf $base).Substring(3)
         $zip = "$local\Builds\$id.zip"
         $target = "$local\Builds\$id"
         if ((Test-Path -LiteralPath $zip) -or (Test-Path -LiteralPath $target)) { throw 'Build ID is in use.' }
@@ -250,7 +254,7 @@ try {
         Invoke-CheckedProcess $Player @('-midnightLook','-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$log) $log 'MIDNIGHT LOOK PASS' 300
         Select-String -LiteralPath $log -CaseSensitive -Pattern '^MIDNIGHT ' | ForEach-Object { $_.Line }
     }
-    if ($Action -in 'Glance','Tour','PresetChecks','RoadChecks','CareerChecks') {
+    if ($Action -in 'Glance','Tour','Outlook','Weather','Screens','PresetChecks','RoadChecks','CareerChecks') {
         if (!$Player) { throw 'Specify the development build with -Player.' }
         $Player = (Resolve-Path -LiteralPath $Player).Path
         if ($Player -notlike "$local\Builds\P1-*\Midnight.exe") { throw 'Use the local development player.' }
@@ -261,18 +265,42 @@ try {
         Invoke-CheckedProcess $Player @('-midnightGlance','-screen-fullscreen','0','-screen-width','1920','-screen-height','1080','-logFile',$log) $log 'MIDNIGHT GLANCE PASS' 180
         Select-String -LiteralPath $log -Pattern '^MIDNIGHT GLANCE' | ForEach-Object { $_.Line }
     }
+    if ($Action -eq 'Screens') {
+        # Every interface screen at both supported picture sizes.
+        foreach ($size in '1280x720','1920x1080') {
+            $w,$h = $size.Split('x')
+            $log = "$qa\$size\Screens.log"
+            New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null
+            Invoke-CheckedProcess $Player @('-midnightScreens','-screen-fullscreen','0','-screen-width',$w,'-screen-height',$h,'-logFile',$log) $log 'MIDNIGHT SCREENS PASS' 240
+        }
+    }
     if ($Action -eq 'Tour') {
         # The rebuilt districts from fixed driving and pavement views.
         $log = "$qa\Tour.log"
         Invoke-CheckedProcess $Player @('-midnightTour','-screen-fullscreen','0','-screen-width','1920','-screen-height','1080','-logFile',$log) $log 'MIDNIGHT TOUR PASS' 240
         Select-String -LiteralPath $log -Pattern '^MIDNIGHT GLANCE' | ForEach-Object { $_.Line }
     }
+    if ($Action -eq 'Outlook') {
+        # Towers, the far skyline and street trees from fixed driving and pavement views.
+        $log = "$qa\Outlook.log"
+        Invoke-CheckedProcess $Player @('-midnightOutlook','-screen-fullscreen','0','-screen-width','1920','-screen-height','1080','-logFile',$log) $log 'MIDNIGHT OUTLOOK PASS' 240
+        Select-String -LiteralPath $log -Pattern '^MIDNIGHT GLANCE' | ForEach-Object { $_.Line }
+    }
+    if ($Action -eq 'Weather') {
+        # The same places in every kind of weather, then the car, the tunnel and a race in heavy rain.
+        $log = "$qa\Weather.log"
+        $some = if ($Views) { @('-midnightViews',$Views) } else { @() }
+        Invoke-CheckedProcess $Player (@('-midnightWeather','-screen-fullscreen','0','-screen-width','1920','-screen-height','1080','-logFile',$log) + $some) $log 'MIDNIGHT WEATHER PASS' 240
+        Select-String -LiteralPath $log -Pattern '^MIDNIGHT GLANCE' | ForEach-Object { $_.Line }
+    }
     if ($Action -in 'Night','PresetChecks') {
+        # Every route in its own weather, or all of them in the heaviest rain with -HeavyRain.
+        $storm = if ($HeavyRain) { @('-midnightHeavy') } else { @() }
         foreach ($preset in 'Low','High') {
             if ($OnlyPreset -and $OnlyPreset -ne $preset) { continue }
             $log = "$qa\$preset.log"
             $w,$h = if ($preset -eq 'Low') { '1280','720' } else { '1920','1080' }
-            Invoke-CheckedProcess $Player @("-midnight$preset",'-screen-fullscreen','0','-screen-width',$w,'-screen-height',$h,'-logFile',$log) $log "MIDNIGHT $preset PASS" 1400
+            Invoke-CheckedProcess $Player (@("-midnight$preset",'-screen-fullscreen','0','-screen-width',$w,'-screen-height',$h,'-logFile',$log) + $storm) $log "MIDNIGHT $preset PASS" 1400
             $specs = (Get-Content "$game\Assets\Midnight\Content\Resources\CityEvents.json" -Raw | ConvertFrom-Json).events
             $checks = @(Select-String -LiteralPath $log -Pattern '^MIDNIGHT ROUTE ')
             if ($checks.Count -ne $specs.Count) { throw "Incomplete $preset route set" }

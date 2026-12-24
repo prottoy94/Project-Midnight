@@ -31,6 +31,15 @@ Shader "Midnight/HarbourNight"
             o.normal = TransformObjectToWorldNormal(normal);
             o.road=uv;
             o.finish=colour;
+            if(_Kind==24 && (int)floor(colour.a*255+.5)==56)
+            {
+                // A light wind. Each spray moves a few centimetres.
+                float time=_Time.y*(1-_MidnightStill);
+                float gust=.5+.5*sin(time*.37+o.world.x*.021);
+                float3 at=o.world;
+                o.world+=float3(sin(time*1.3+at.x*.7+at.y*.9),.5*sin(time*1.9+at.z*1.3),cos(time*1.1+at.z*.8+at.y))*(.012+.026*gust);
+                o.clipPos=TransformWorldToHClip(o.world);
+            }
             if(_Kind==9)
                 o.clipPos.z=UNITY_RAW_FAR_CLIP_VALUE*o.clipPos.w;
             if(_Kind==26)
@@ -61,6 +70,8 @@ Shader "Midnight/HarbourNight"
         // in both the colour and depth images.
         void CutRails(Varyings i,float dist)
         {
+            float2 gx=ddx(i.road),gy=ddy(i.road);
+            float3 px0=ddx(i.world),py0=ddy(i.world);
             if(_Kind==23)
             {
                 float x=i.road.x,y=i.road.y;
@@ -81,6 +92,13 @@ Shader "Midnight/HarbourNight"
                 clip(edge*1.25+leafPattern(i.road,i.world,dist)-.86);
             }
             if(_Kind==24 && code==55) clip(needles(i.road));
+            if(_Kind==24 && code==56)
+            {
+                // A card seen from its edge would show as a streak, so it thins out.
+                float3 flat0=normalize(cross(px0,py0)+1e-9);
+                float turn=abs(dot(flat0,normalize(GetCameraPositionWS()-i.world)));
+                clip(leafSpray(i.road,gx,gy).r-.5-.5*(1-smoothstep(.04,.24,turn)));
+            }
         }
         ENDHLSL
 
@@ -96,57 +114,10 @@ Shader "Midnight/HarbourNight"
             #include "NightLight.hlsl"
             #include "WetRoad.hlsl"
             #include "MarketMaterials.hlsl"
+            #include "TowerMaterials.hlsl"
             #include "CityMaterials.hlsl"
             #include "CarMaterials.hlsl"
 
-            // Rooms behind glass. Most are dark at this hour. Lit rooms differ in
-            // lamp colour, brightness, blinds and furniture.
-            void tower(float3 p,float3 n,float3 base,float dist,bool office,inout Material m)
-            {
-                float3 tone=natural(base,.22);
-                float block=hash(floor(p.xz*.021));
-                m.albedo=(.13+.11*block)*lerp(1,tone/max(.004,luma(tone)),.55);
-                m.rough=.8;
-                if(abs(n.y)>.75) { m.albedo*=.7;return; }
-                float across=dot(p.xz,float2(n.z,-n.x));
-                float2 tile=float2(across/(office?2.4:3.2),p.y/3.35);
-                float2 id=floor(tile), uv=frac(tile);
-                float2 edge=abs(uv-.5);
-                float pane=hash(id+floor(p.xz*.003));
-                float unit=hash(float2(floor(id.x*.25),id.y)+block*41);
-                float2 margins=office?float2(.478,.391):float2(.34,.27);
-                float2 aa=max(fwidth(tile)*.6,.006);
-                float2 mask=1-smoothstep(margins-aa,margins+aa,edge);
-                float window=mask.x*mask.y;
-                // Whole office floors stay on, homes switch on one at a time.
-                float on=office?step(.70,unit)*step(.16,pane)+step(.94,pane):step(.71,pane);
-                on=saturate(on);
-                float warmth=hash(float2(unit*97,office?id.y:id.x+id.y*7));
-                float3 bulb=warmth<.55?float3(1,.62,.31):warmth<.84?float3(1,.82,.60):float3(.74,.88,1);
-                if(office) bulb=warmth<.30?float3(1,.72,.44):warmth<.74?float3(1,.90,.76):float3(.78,.91,1);
-                float level=.10+.55*pane*pane;
-                float room=.45+.75*uv.y;
-                if(_MidnightDetail>.5 && dist<260)
-                {
-                    float mullion=smoothstep(.009,.028,abs(uv.x-.5));
-                    float blinds=step(.80,frac(pane*7))*step(.46,uv.y)*step(.42,frac(uv.y*17));
-                    float furniture=step(uv.y,.25+hash(float2(floor(uv.x*6),pane))*.19)*step(.45,warmth);
-                    float ceiling=1-smoothstep(.015,.05,abs(uv.y-.80));
-                    room*=(.25+.75*mullion)*(1-.55*blinds-.62*furniture);
-                    room+=ceiling*.8*(office?1:.25);
-                    m.albedo*=.86+.28*noise(float2(across*.8,p.y*.21));
-                }
-                m.glow=window*on*bulb*level*room;
-                // Distant rooms merge into an even glow instead of flickering.
-                float2 span=fwidth(tile);
-                float merge=smoothstep(.38,1.1,max(span.x,span.y));
-                m.glow=lerp(m.glow,float3(1,.76,.50)*(office?.052:.040),merge);
-                m.albedo=lerp(m.albedo,.012,window);
-                m.rough=lerp(m.rough,.10,window);
-                m.mirror=window*(office?1:.75);
-                // Floor edges collect dirt and shade.
-                m.albedo*=.62+.38*step(.075,uv.y);
-            }
             void frontage(float3 p,float3 n,float3 tint,inout Material m)
             {
                 float along=dot(p.xz,float2(n.z,-n.x));
@@ -165,6 +136,31 @@ Shader "Midnight/HarbourNight"
                 m.rough=lerp(.5,.10,pane);
                 m.mirror=pane*.8;
             }
+            // Side streets on the level ground between the towers. They wander, so
+            // no two crossings are alike, and a lamp stands every so often.
+            void sideStreets(float3 p,float3 n,float dist,inout Material m)
+            {
+                float flat0=smoothstep(.975,.995,n.y)*smoothstep(-3.4,-2.6,p.y)*(1-smoothstep(5,9,p.y));
+                if(flat0<.01) return;
+                float2 wander=float2(noise(p.xz*.0061),noise(p.zx*.0053+17))*74+float2(noise(p.xz*.021+5),noise(p.zx*.019+9))*13;
+                float2 q=float2(p.x*.924-p.z*.383,p.x*.383+p.z*.924)+wander;
+                const float2 size=float2(58,83);
+                float2 id=floor(q/size), f=(q/size-id-.5)*size;
+                // Distance to the middle of the nearest street in both directions.
+                float2 off=size*.5-abs(f);
+                float road=1-smoothstep(3.2,3.9+dist*.004,min(off.x,off.y));
+                // Lamps along both kinds of street, some of them out.
+                float2 step0=float2(27,23);
+                float2 k=floor(q/step0), g=(q/step0-k-.5)*step0;
+                float2 lane=floor(q/size+.5);
+                float la=exp(-(off.x*off.x*.030+g.y*g.y*.022))*step(.24,hash(float2(lane.x*3.1,k.y)));
+                float lb=exp(-(off.y*off.y*.030+g.x*g.x*.022))*step(.24,hash(float2(k.x,lane.y*5.3+7)));
+                float yard=smoothstep(.45,.75,noise(p.xz*.037+31));
+                float3 tone=lerp(float3(1,.66,.36),float3(1,.86,.68),hash(lane));
+                m.albedo=lerp(m.albedo,.050+.030*noise(p.xz*.9),flat0*max(road,yard*.7));
+                m.glow+=tone*flat0*(.105*max(la,lb)*(.55+.45*road)+.0045*road+.0030*yard);
+            }
+
             void landscape(float3 p,float3 n,float3 v,float dist,inout Material m)
             {
                 if(p.y< -6.19)
@@ -193,6 +189,7 @@ Shader "Midnight/HarbourNight"
                 // Moonlight on the open slopes, so the hills keep their shape at night.
                 float open=smoothstep(34,90,p.y)*saturate(.35+dot(n,normalize(float3(.34,.6,1)))*.8);
                 m.glow=m.albedo*float3(.16,.21,.29)*open*(.6+.7*noise(p.xz*.017+3));
+                sideStreets(p,n,dist,m);
             }
 
             half4 Frag(Varyings i) : SV_Target
@@ -208,11 +205,14 @@ Shader "Midnight/HarbourNight"
                     float spot=saturate(1-dot(i.road,i.road));
                     spot*=spot;
                     float power=spot*i.finish.a*lerp(1,.42,saturate(dist/5200));
+                    // Thicker air than on a clear night hides the lights of the far city.
+                    power*=min(1.25,exp(pow(dist/760,1.35)-pow(dist/_MidnightAir.x,1.35)));
                     clip(power-.012);
                     float3 behind=lerp(haze(-v),sky(-v),smoothstep(_ProjectionParams.z*.66,_ProjectionParams.z*.96,dist));
                     return half4(behind+i.finish.rgb*i.finish.rgb*power*2.6,1);
                 }
                 CutRails(i,dist);
+                [branch] if((_Kind==2 || _Kind==25) && _MidnightRain.z>.01) n=beaded(p,n,dist);
 
                 float3 c;
                 bool road=_Kind==5 || _Kind==20 || _Kind==21 || (_Kind>=10 && _Kind<=15);
@@ -233,7 +233,7 @@ Shader "Midnight/HarbourNight"
                         [branch] if(i.finish.a*255>31.5) cityMaterial(p,n,v,i.road,i.finish,dist,m);
                         else marketMaterial(p,n,v,i.road,i.finish,dist,m);
                     }
-                    else if(_Kind==1 || _Kind==19) tower(p,n,base,dist,_Kind==19,m);
+                    else if(_Kind==27) towerWall(p,n,v,i.road,i.finish,dist,m);
                     else if(_Kind==17) landscape(p,n,v,dist,m);
                     else if(_Kind==7) frontage(p,n,base,m);
                     else if(_Kind==18)
@@ -308,11 +308,34 @@ Shader "Midnight/HarbourNight"
                         retro=9;
                     }
 
+                    // Rain darkens the ground and leaves a thin shine on it. Sheltered places stay dry.
+                    float soak=car?0:soaking(), splash=0, puddle=0;
+                    [branch] if(soak>0)
+                    {
+                        // Roofs are only known near the camera, so walls farther away keep their dry look.
+                        float level=smoothstep(.45,.9,n.y), film=soak*(level+.30*saturate(1-2*abs(n.y))*(1-smoothstep(55,88,dist)));
+                        [branch] if(film>.01 && !covered(p))
+                        {
+                            puddle=noise(p.xz*.47+3)*.62+noise(p.xz*1.6)*.38;
+                            puddle=film*level*smoothstep(.50-.08*soak,.72-.08*soak,puddle)*(1-smoothstep(60,120,dist));
+                            m.albedo*=1-.52*film-.18*puddle;
+                            m.rough=lerp(lerp(m.rough,.26,film*.85),.15,puddle);
+                            m.mirror=max(m.mirror,lerp(.50*film,1,puddle));
+                            [branch] if(_MidnightDetail>.5 && level>.95 && dist<22)
+                            {
+                                float3 ring=ripples(p.xz)*(1-smoothstep(9,22,dist));
+                                n=normalize(n+float3(ring.x,0,ring.y)*.09);
+                                splash=ring.z;
+                            }
+                        }
+                    }
+
                     float ao=occlusion(i.clipPos);
                     float3 beams=_Kind==9?0:headlights(p,n);
                     Illumination lamps=cityLight(p,n,v,m.rough,m.f0,car);
                     c=m.albedo*(ambient(n)*ao+lamps.diffuse*lerp(1,ao,.55)+beams*(1+retro));
                     c+=lamps.gloss*lerp(1,ao,.5)*(1-.6*step(.9,m.rough));
+                    c+=(lamps.diffuse*.45+.012)*splash;
                     [branch] if(m.mirror>0)
                     {
                         float3 r=reflect(-v,n);
@@ -320,12 +343,16 @@ Shader "Midnight/HarbourNight"
                         // Nearby lamps light the street that polished surfaces see.
                         if(car) seen+=streetMirror(p,r)*(lamps.diffuse+.03);
                         else seen+=lamps.diffuse*.16*exp(-5*abs(r.y-.06));
+                        // Standing water shows a darker picture of the shops than the dry stone around it.
+                        [branch] if(puddle>.01) seen=lerp(seen,sky(r,0)+streetMirror(p,r)*min(lamps.diffuse*.22+.02,.16),puddle*.85);
                         float edge=pow(1-saturate(dot(n,v)),5);
                         c+=seen*(m.f0+(1-m.f0)*edge)*m.mirror*lerp(1,ao,.7);
                     }
                     c+=m.glow;
+                    // Lamps carry farther through the haze than the walls around them.
+                    if(_Kind==27) c+=m.glow*(1-exp(-pow(dist/_MidnightAir.x,1.35)))*1.3;
                 }
-                float fog=1-exp(-pow(dist/760,1.35));
+                float fog=1-airThrough(p,dist);
                 float3 air=haze(-v);
                 float fadeOut=smoothstep(_ProjectionParams.z*.66,_ProjectionParams.z*.96,dist);
                 if(fadeOut>0) air=lerp(air,sky(-v),fadeOut);

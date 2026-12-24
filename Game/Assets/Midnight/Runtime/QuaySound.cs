@@ -8,12 +8,12 @@ namespace Midnight
     {
         static readonly string[] Titles={"The Silence Is The Motor","Tachometer in the Red",
             "The Law of Acceleration","Highway Lights"};
-        readonly AudioSource motor, exhaust, tyre, spray, wind, traffic, ui, ambience, echo;
+        readonly AudioSource motor, exhaust, tyre, spray, wind, traffic, ui, ambience, echo, shower;
         readonly AudioSource[] radio=new AudioSource[2];
         readonly AudioClip[] songs=new AudioClip[4];
-        readonly AudioClip intake,pulse,rush,ping,shift,dock;
+        readonly AudioClip intake,pulse,rush,ping,shift,dock,rain;
         int track=-1,channel,lastGear;
-        float fade,duck,rev=1,limit,level;
+        float fade,duck,rev=1,limit,level,falling,film=1;
         bool played;
         public string Title=>track<0?"":Titles[track];
         public int Track=>track;
@@ -31,10 +31,11 @@ namespace Midnight
                 return src;
             }
             intake=Wave("Intake",0);pulse=Wave("Overrun",1);rush=Wave("Water",2);
-            ping=Wave("Timing",3);shift=Wave("Shift",4);dock=Wave("Ferry",5);
+            ping=Wave("Timing",3);shift=Wave("Shift",4);dock=Wave("Ferry",5);rain=Wave("Rain",6);
             motor=Source(intake);exhaust=Source(pulse);tyre=Source(rush);spray=Source(rush);
             traffic=Source(intake);wind=Source(rush);ambience=Source(dock);echo=Source(pulse);
             echo.time=.14f;
+            shower=Source(rain);
             ui=Source();
             radio[0]=Source();radio[1]=Source();
             for(int i=0;i<4;i++) songs[i]=Resources.Load<AudioClip>("NightRadio"+i);
@@ -44,7 +45,7 @@ namespace Midnight
         static AudioClip Wave(string id,int kind)
         {
             const int rate=22050;
-            int samples=kind==3?4410:kind==4?2756:rate*2;
+            int samples=kind==3?4410:kind==4?2756:rate*(kind==6?4:2);
             var a=new float[samples];
             var rng=new System.Random(191+kind);
             float filtered=0;
@@ -65,10 +66,32 @@ namespace Midnight
                     default: a[i]=(.45f*S(110)+.3f*S(165)+.06f*S(330))*(.35f+.26f*S(.5f))+.15f*filtered;break;
                 }
             }
+            if(kind==6) Drizzle(a,rng);
             var clip=AudioClip.Create(id,samples,1,rate,false);
             clip.SetData(a,0);
             return clip;
         }
+        // Rain is a soft hiss with thousands of small drops in it. Drops near the end run on
+        // into the beginning of the loop.
+        internal static void Drizzle(float[] a,System.Random rng)
+        {
+            float low=0,slow=0;
+            for(int i=0;i<a.Length;i++)
+            {
+                low+=.46f*((float)rng.NextDouble()*2-1-low);
+                slow+=.035f*(low-slow);
+                a[i]=(low-slow)*.34f;
+            }
+            for(int drop=0;drop<5200;drop++)
+            {
+                int at=rng.Next(a.Length),length=40+rng.Next(210);
+                float hard=(float)rng.NextDouble(),loud=.05f+.42f*hard*hard*hard*hard,pitch=.25f+.75f*(float)rng.NextDouble();
+                for(int k=0;k<length;k++)
+                    a[(at+k)%a.Length]+=loud*Mathf.Sin(k*pitch)*Mathf.Exp(-7f*k/length);
+            }
+        }
+        // How much rain reaches the driver's ears, and how much water lies on the road.
+        public void Weather(float rainfall,float wet) { falling=rainfall;film=wet/.72f; }
         public void Next()=>SetTrack((track+1)%4);
         public void SetTrack(int next)
         {
@@ -122,7 +145,9 @@ namespace Midnight
             wind.pitch=.31f+.49f*fast;
             Level(wind,menu?0:fx*.19f*fast*fast);
             spray.pitch=1.23f;
-            Level(spray,menu?0:fx*(.05f+fast*(zone==3 || zone==1?.16f:.068f)));
+            Level(spray,menu?0:fx*(.05f+fast*(zone==3 || zone==1?.16f:.068f))*film);
+            shower.pitch=.86f+.18f*falling;
+            Level(shower,fx*.62f*Mathf.Sqrt(falling)*(1+.25f*fast));
             float slip=car==null?0:Mathf.Abs(car.SlipAngle);
             tyre.pitch=2.12f+fast*.65f;
             Level(tyre,menu?0:fx*fast*Mathf.InverseLerp(5,26,slip)*.52f);
@@ -140,9 +165,9 @@ namespace Midnight
         }
         public void Dispose()
         {
-            foreach(var s in new[]{motor,exhaust,tyre,spray,traffic,wind,ambience,echo,ui,radio[0],radio[1]})
+            foreach(var s in new[]{motor,exhaust,tyre,spray,traffic,wind,ambience,echo,shower,ui,radio[0],radio[1]})
                 if(s) s.Stop();
-            foreach(var clip in new[]{intake,pulse,rush,ping,shift,dock}) Object.Destroy(clip);
+            foreach(var clip in new[]{intake,pulse,rush,ping,shift,dock,rain}) Object.Destroy(clip);
         }
     }
 }

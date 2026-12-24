@@ -16,7 +16,6 @@ namespace Midnight
         bool reset, toggle, finished;
         Vector3 brakePoint, previous;
         float best, lapTime;
-        GUIStyle hud;
 
         public static int TrialCap()
         {
@@ -138,13 +137,16 @@ namespace Midnight
             {
                 Debug.LogError($"MIDNIGHT TRIAL FAILED tick={ticks} xyz={car.Centre} kmh={car.ForwardSpeed*3.6f:F1} braking={brakeTick}");
                 finished = true;
-                Application.Quit(3);
+                Farewell.Leave(3);
                 return;
             }
             if (brakeTick == 0 && car.ForwardSpeed * 3.6f >= 100)
             {
                 brakeTick = ticks;
                 brakePoint = car.Centre;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                StartCoroutine(Photograph());
+#endif
             }
             car.Apply(new DriverCommand(0,1,0),brakeTick != 0);
             if (brakeTick == 0 || car.Speed > .14f) return;
@@ -154,8 +156,21 @@ namespace Midnight
             Debug.Log(string.Format(CultureInfo.InvariantCulture,
                 "MIDNIGHT TRIAL cap={0} seconds={1:F4} metres={2:F4} fps={3:F1}",cap,time,metres,actual));
             finished = true;
-            Application.Quit(0);
+            Farewell.Leave(0);
         }
+
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        System.Collections.IEnumerator Photograph()
+        {
+            yield return new WaitForEndOfFrame();
+            var image = new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
+            image.ReadPixels(new Rect(0,0,Screen.width,Screen.height),0,0);
+            image.Apply();
+            var folder = System.IO.Path.GetDirectoryName(Application.consoleLogPath);
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,$"Lab{cap}.png"),image.EncodeToPNG());
+            Destroy(image);
+        }
+#endif
 
         void LateUpdate()
         {
@@ -174,22 +189,26 @@ namespace Midnight
 
         void OnGUI()
         {
-            if (!car || cap != 0) return;
-            if (hud == null)
-            {
-                hud = new GUIStyle(GUI.skin.label) {fontSize=19,fontStyle=FontStyle.Bold};
-                hud.normal.textColor = new Color(.8f,.96f,1);
-            }
-            var matrix = GUI.matrix;
-            GUI.matrix = Matrix4x4.Scale(Vector3.one * Mathf.Min(Screen.width/1280f,Screen.height/720f));
-            GUI.Box(new Rect(22,20,480,113),"");
-            string gear = car.Gear < 0 ? "R" : car.Gear.ToString();
-            GUI.Label(new Rect(38,29,452,32),$"{(car.Slide ? "SLIDE" : "GRIP")}    {car.Speed*3.6f:000} km/h    {gear}    SLIP {car.SlipAngle:F0}°",hud);
-            GUI.Label(new Rect(38,61,452,32),$"LAPS {laps}   TIME {lapTime:F2}   BEST {best:F2}",hud);
-            GUI.Label(new Rect(38,92,452,32),$"CONTACT {car.ContactCount}/4    SECTOR {lapGate}/4",hud);
-            GUI.Box(new Rect(22,653,1220,46),"");
-            GUI.Label(new Rect(38,663,1190,34),$"ARROWS   DRIVE     {NightOptions.KeyName(4)}   HANDBRAKE     TAB   SETUP     {NightOptions.KeyName(6)}   RESET     ESC   MENU",hud);
-            GUI.matrix = matrix;
+            // Trials hide the display in a release. Development builds photograph it.
+            if (!car || (cap != 0 && !Debug.isDebugBuild)) return;
+            Sign.Begin();
+            Sign.Panel(26,26,330,176,14,.9f);
+            Sign.Text(48,58,Sign.Number(Mathf.RoundToInt(car.Speed*3.6f)),46,Sign.White,-1,5.8f);
+            Sign.Text(142,66,"km/h",18,Sign.Mist);
+            Sign.Text(332,60,"Gear "+(car.Gear < 0 ? "R" : Sign.Number(car.Gear)),22,Sign.Amber,1);
+            Sign.Text(48,102,car.Slide ? "Slide setup" : "Grip setup",19,Sign.White);
+            Sign.Text(332,102,$"Slip {car.SlipAngle:F0} deg",18,Sign.Mist,1);
+            Sign.Text(48,136,$"Lap {laps + 1}",19,Sign.White);
+            Sign.Text(332,136,best > 0 ? $"{lapTime:F2}   Best {best:F2}" : $"{lapTime:F2}",18,Sign.White,1);
+            Sign.Text(48,170,$"{car.ContactCount} wheels down",18,Sign.Mist);
+            Sign.Text(332,170,$"Sector {lapGate}",18,Sign.Mist,1);
+            Sign.Slab(26,652,690,40,10);
+            float x = Sign.Key(42,672,"Arrows","Drive",Sign.White,16);
+            x = Sign.Key(x,672,NightOptions.KeyName(4),"Handbrake",Sign.White,16);
+            x = Sign.Key(x,672,"Tab","Setup",Sign.White,16);
+            x = Sign.Key(x,672,NightOptions.KeyName(6),"Reset",Sign.White,16);
+            Sign.Key(x,672,"Esc","Title",Sign.White,16);
+            Sign.End();
         }
     }
 }

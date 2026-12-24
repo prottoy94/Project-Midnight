@@ -107,7 +107,10 @@ namespace Midnight
             if (!palette.TryGetValue(key, out var mat))
             {
                 ColorUtility.TryParseHtmlString("#" + hex, out var color);
-                mat = new Material(baseMaterial) { enableInstancing = true };
+                // The plain test material cannot show finishes, so cars in the lab borrow the city's.
+                var source = baseMaterial;
+                if (kind!=0 && !source.HasProperty("_Kind")) source = Resources.Load<Material>("HarbourNight");
+                mat = new Material(source) { enableInstancing = true };
                 mat.SetColor("_BaseColor", color);
                 if (mat.HasProperty("_Kind")) mat.SetFloat("_Kind",kind);
                 // Wet roads reflect the finished street, so they draw after it.

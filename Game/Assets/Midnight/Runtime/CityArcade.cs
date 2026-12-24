@@ -68,12 +68,9 @@ namespace Midnight
 
         void Cedar(Vector3 root,Vector3 f,float size)
         {
-            Solid("44303B",root+Up*2,f,.57f,4,.57f);
-            for(int j=0;j<3;j++)
-            {
-                float span=size*(.72f-.124f*j);
-                Tier(root+Up*(1.8f+j*size*.44f),f,span,.12f,size*1.09f,6,j==1?"143D43":"18505A");
-            }
+            var grove=new MarketBuilder(Lamps) {shell=Paint("FFFFFF",24)};
+            int k=Mathf.Abs((int)(root.x*3+root.z*5));
+            grove.Conifer(root,size*(1.95f+.07f*(k%6))+1.5f,size*(.44f+.02f*(k%5)),k,true);
         }
     }
 }

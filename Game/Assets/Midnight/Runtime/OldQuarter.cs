@@ -656,38 +656,17 @@ namespace Midnight
                 Rod(shell,At(0,4.8f,-.6f),At(0,5.9f,.7f),.06f,Iron);
             }
 
-            void Blob(Vector3 c,float r,float tall,int turn)
-            {
-                Vector3 P(float g,float e)
-                {
-                    float k=r*(.93f+.12f*Mathf.Sin(3*g+turn)+.08f*Mathf.Sin(5*e+2*g+turn*1.7f));
-                    return c+new Vector3(Mathf.Cos(e)*Mathf.Cos(g)*k,Mathf.Sin(e)*k*tall,Mathf.Cos(e)*Mathf.Sin(g)*k);
-                }
-                for(int i=0;i<7;i++)
-                {
-                    float a=i*Mathf.PI*2/7,b=(i+1)*Mathf.PI*2/7;
-                    for(int j=0;j<4;j++)
-                    {
-                        float u=j*Mathf.PI/4-Mathf.PI*.5f,v=u+Mathf.PI/4;
-                        shell.Quad(P(a,u),P(a,v),P(b,v),P(b,u));
-                        shell.Crown(0x4E7D3E,Leaves,new Vector2(a,u),new Vector2(b,v));
-                    }
-                }
-            }
+            void Blob(Vector3 c,float r,float tall,int turn)=>Bush(c,r,tall,turn+seed,0x4E7D3E);
 
-            // Three crowns on a leaning trunk.
+            // A street tree. Neighbours differ in kind, height and shape.
             public void Tree(Vector3 root,float size,int k)
             {
-                float a=k*2.4f;
-                Vector3 Out(float turn,float reach)=>new Vector3(Mathf.Cos(a+turn),0,Mathf.Sin(a+turn))*(reach*size);
-                var fork=root+Vector3.up*(2.3f*size)+Out(1,.14f);
-                Rod(shell,root,fork,.21f*size,0x4E4034,Timber);
-                Vector3 p=fork+Out(0,.62f)+Vector3.up*(1.25f*size),q=fork+Out(2.2f,.70f)+Vector3.up*(.92f*size);
-                Rod(shell,fork,p,.13f*size,0x4E4034,Timber);
-                Rod(shell,fork,q,.13f*size,0x4E4034,Timber);
-                Blob(p,1.42f*size,.82f,k);
-                Blob(q,1.18f*size,.84f,k+3);
-                Blob(fork+Out(4.1f,.55f)+Vector3.up*(1.75f*size),1.05f*size,.86f,k+5);
+                var dice=new Dice(k*53+9);
+                float roll=dice.Next();
+                size*=dice.Between(.82f,1.14f);
+                if(roll<.50f) Grow(root,Avenue,size,k);
+                else if(roll<.80f) Grow(root,Evergreen,size,k);
+                else Grow(root,Young,size*1.06f,k);
             }
 
             void PocketGarden()
@@ -697,12 +676,7 @@ namespace Midnight
                 Level(0,.74f,-d*.55f,w-1,d*.8f-.5f,0x4E7D3E,Leaves,true);
                 float tx=(seed%2==0?-1:1)*w*.2f;
                 // A banyan with roots over its stone wall.
-                Column(tx,-d*.5f,.6f,3.6f,.8f,0x5B4A3A,Timber);
-                for(int i=0;i<5;i++)
-                    Rod(shell,At(tx,3.2f,-d*.5f),At(tx+Mathf.Cos(i*1.26f)*2.4f,5.4f,-d*.5f+Mathf.Sin(i*1.26f)*2.4f),.3f,0x5B4A3A,Timber);
-                Blob(At(tx,6.3f,-d*.5f),3.3f,.72f,0);
-                Blob(At(tx+2,5.7f,-d*.5f+1.3f),2.2f,.7f,0);
-                Blob(At(tx-2.1f,5.6f,-d*.5f-.6f),2.4f,.7f,0);
+                Grow(At(tx,.6f,-d*.5f),Fig,dice.Between(.86f,1.02f),seed);
                 for(int i=0;i<5;i++) Rod(trim,At(tx-1.6f+i*.8f,4.9f,-d*.5f+1.2f),At(tx-1.5f+i*.8f,2.2f,-d*.5f+1.2f),.05f,0x5B4A3A,Timber);
                 float sx=-tx*1.2f;
                 if(seed%3==0)
