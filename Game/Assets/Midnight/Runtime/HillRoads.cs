@@ -90,35 +90,51 @@ namespace Midnight
         }
 
         // Nearby road points, for trees that must keep clear of every bend.
-        List<(Vector3 at,Street road,float m)> hillPins;
+        Dictionary<(int,int),List<(Vector3 at,Street road,float m)>> roadPins;
         float NearestRoad(Vector3 p,out Street road,out float m)
         {
-            if(hillPins==null)
+            const float cell=64;
+            if(roadPins==null)
             {
-                hillPins=new List<(Vector3,Street,float)>();
+                roadPins=new Dictionary<(int,int),List<(Vector3,Street,float)>>();
                 foreach(var e in CityRoads.Links)
                     for(float d=0;d<=e.Line.Length;d+=6)
                     {
                         var q=e.Line.At(d);
-                        if(q.x> -2900 && q.x<620 && q.z>250 && q.z<3400) hillPins.Add((q,e,d));
+                        var key=(Mathf.FloorToInt(q.x/cell),Mathf.FloorToInt(q.z/cell));
+                        if(!roadPins.TryGetValue(key,out var list)) roadPins[key]=list=new List<(Vector3,Street,float)>();
+                        list.Add((q,e,d));
                     }
             }
             float best=float.MaxValue;
             road=null;m=0;
-            foreach(var pin in hillPins)
+            int px=Mathf.FloorToInt(p.x/cell),pz=Mathf.FloorToInt(p.z/cell);
+            // Search squares outwards. Nothing in a ring is closer than the rings inside it are wide.
+            for(int ring=0;ring<160;ring++)
             {
-                float x=pin.at.x-p.x,z=pin.at.z-p.z,d=x*x+z*z;
-                if(d<best) { best=d;road=pin.road;m=pin.m; }
+                float inside=(ring-1)*cell;
+                if(ring>0 && best<=inside*inside) break;
+                for(int i=-ring;i<=ring;i++)
+                    for(int j=-ring;j<=ring;j+=i==-ring || i==ring || ring==0?1:2*ring)
+                    {
+                        if(!roadPins.TryGetValue((px+i,pz+j),out var list)) continue;
+                        foreach(var pin in list)
+                        {
+                            float x=pin.at.x-p.x,z=pin.at.z-p.z,d=x*x+z*z;
+                            if(d<best) { best=d;road=pin.road;m=pin.m; }
+                        }
+                    }
             }
             return Mathf.Sqrt(best);
         }
 
         // Parts of the climb, by distance from its lower end.
-        enum Scenery { Verge, Bamboo, Cedar, Tea, Village, Blossom, Ridge, Maple }
+        enum Scenery { Verge, Bamboo, Cedar, Tea, Village, Blossom, Ridge, Maple, Forest, Frame, Crest, Wood, Autumn }
         static Scenery Along(Street road,float m)
         {
             float t=m/road.Line.Length;
             if(road.Id=="25") return t<.052f?Scenery.Verge:t<.28f?Scenery.Bamboo:t<.60f?Scenery.Cedar:t<.835f?Scenery.Tea:Scenery.Village;
+            if(NightDistrict.Zone(road.Id)==NightDistrict.Pass) return PassScene(road.Id,t);
             if(road.Id=="5N") return t<.065f?Scenery.Verge:t<.37f?Scenery.Blossom:t<.60f?Scenery.Ridge:t<.92f?Scenery.Maple:Scenery.Verge;
             return Scenery.Verge;
         }
@@ -440,7 +456,7 @@ namespace Midnight
                         var p=land.Vertex(i,j)+new Vector3((k%2+dice.Next())*14,0,(k/2+dice.Next())*14);
                         p.y=land.Elevation(p);
                         float gap=NearestRoad(p,out var road,out float m);
-                        if(gap<38 || CityLandscape.Reserved(p,7)) continue;
+                        if(gap<38 || CityLandscape.Reserved(p,7) || NightDistrict.Zone(road.Id)==NightDistrict.Pass) continue;
                         if(NightDistrict.Zone(road.Id)!=NightDistrict.Hills && gap<72) continue;
                         bool clear=true;
                         foreach(char id in road.Id) clear&=(CityRoads.Node(id)-p).sqrMagnitude>132*132;
@@ -470,15 +486,26 @@ namespace Midnight
             child.GetComponent<MeshRenderer>().sharedMaterial=Kit.Tint("223049",17);
         }
 
-        // The summit junction is open towards the city.
-        static bool Overlook(char node,float degrees)=>node=='5' && degrees>94 && degrees<214;
+        // Four junctions are open towards the city or the sea.
+        internal static bool Overlook(char node,float degrees)
+        {
+            switch(node)
+            {
+                case '5':return degrees>94 && degrees<214;
+                case 'C':return degrees>88 && degrees<164;
+                case 'O':return degrees>176 && degrees<240;
+                case 'P':return degrees>134 && degrees<184;
+                default:return false;
+            }
+        }
 
         void ViewDeck(Vector3 centre,Vector3 a,Vector3 b,int i)
         {
             const float edge=113;
             Vector3 p=centre+a*99.9f-Up*.03f,q=centre+b*99.9f-Up*.03f,r=centre+b*edge-Up*.03f,s=centre+a*edge-Up*.03f;
             Paint("5A6470",18).Quad(p,s,r,q,true);
-            Paint("28334B",16).Quad(s,r,r-Up*14,s-Up*14,true);
+            float fall=centre.y<80?centre.y+30:38;
+            Paint("28334B",16).Quad(s,r,r-Up*fall,s-Up*fall,true);
             Paint("657384",Railing).Panel(s,r,1.1f);
             var f=(a+b).normalized;
             var side=Vector3.Cross(Up,f);

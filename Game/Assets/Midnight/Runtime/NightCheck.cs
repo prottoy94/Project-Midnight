@@ -18,8 +18,13 @@ namespace Midnight
             Debug.Log($"MIDNIGHT SETTING {label} {SystemInfo.graphicsDeviceName} {Screen.width}x{Screen.height}");
             Physics.SyncTransforms();
             if(!Survey()) yield break;
+            // -midnightRoutes "R12|R17" drives only the matching events, to repeat a single sample.
+            var said=System.Environment.GetCommandLineArgs();
+            int listed=System.Array.IndexOf(said,"-midnightRoutes");
+            string only=listed>=0 && listed+1<said.Length?said[listed+1]:"";
             for(int i=0;i<routes.Length;i++)
             {
+                if(only!="" && !System.Text.RegularExpressions.Regex.IsMatch(routes[i].Spec.id,only)) continue;
                 Garage();
                 Choose(3);
                 Grid(i,true);
@@ -51,6 +56,17 @@ namespace Midnight
                 // Lantern Street and the tea-house village, with every rival on the road.
                 if(!ended && route.Spec.id=="R24") yield return Sample("R24-Lantern",2950,true);
                 if(!ended && route.Spec.id=="R26") yield return Sample("R26-Village",5050,true);
+                // The hillside of Ridge Heights, then the forest and the maples of Akari Pass.
+                if(!ended && route.Spec.id=="R12") yield return Sample("R12-Ridge",route.Turns[1]+480,true);
+                if(!ended && route.Spec.id=="R17") yield return Sample("R17-Forest",820,true);
+                if(!ended && route.Spec.id=="R17") yield return Sample("R17-Maples",route.Turns[3]-330,true);
+                // The container port and the Skyway, the bay bridge and the estates, then the airport.
+                if(!ended && route.Spec.id=="R04") yield return Sample("R04-Docks",route.Turns[1]+300,true);
+                if(!ended && route.Spec.id=="R04") yield return Sample("R04-Skyway",route.Turns[3]+900,true);
+                if(!ended && route.Spec.id=="R18") yield return Sample("R18-Bridge",route.Turns[2]+700,true);
+                if(!ended && route.Spec.id=="R18") yield return Sample("R18-Estates",route.Turns[4]+600,true);
+                if(!ended && route.Spec.id=="R20") yield return Sample("R20-Terminal",route.Turns[1]+900,true);
+                if(!ended && route.Spec.id=="R21") yield return Sample("R21-Runway",route.Turns[2]+900,true);
                 yield return new WaitUntil(()=>ended || stage==Stage.Result);
                 if(ended) yield break;
                 Time.timeScale=1;

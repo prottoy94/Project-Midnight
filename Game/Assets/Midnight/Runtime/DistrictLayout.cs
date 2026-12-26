@@ -24,7 +24,16 @@ namespace Midnight
         Guild,      // an association hall with a loggia and gilded boards
         Shoprow,    // painted shops with iron balconies and crowded signs
         Stalls,     // an open market under striped canopies
-        MoonGarden  // a walled garden behind a round gate
+        MoonGarden, // a walled garden behind a round gate
+        Highrise,   // a very thin tower on a podium of parking decks
+        StoneWall,  // a masonry wall that holds the hill, with banyans
+        HillStairs, // covered steps and an escalator between two buildings
+        HarbourTerrace, // open paving with a rail towards the harbour
+        Godown,     // a warehouse with loading bays and floors of workshops
+        Depot,      // stacks of empty containers behind a fence
+        LorryPark,
+        Fuel,       // a filling station under a lit canopy
+        BoxYard     // the fence and gates of the container terminal
     }
 
     // Small repeatable random numbers. The same street always grows the same city.
@@ -110,8 +119,10 @@ namespace Midnight
     // data, so the tests can measure clearances without building a mesh.
     public static class DistrictLayout
     {
+        // Width of the plots at both ends of a bridge in Ridge Heights.
+        const float RidgeLanding=11.2f;
         public const float Setback=6.2f, RimRadius=121, Deck=1.3f;
-        public const string Rims="JKLMEF1234";
+        public const string Rims="JKLMEF1234ABC";
         static Dictionary<string,List<CityPlot>> rows;
         static Dictionary<string,List<CityTower>> towers;
         static readonly List<MarketLot> placed=new List<MarketLot>();
@@ -121,12 +132,19 @@ namespace Midnight
         public static bool Rebuilt(Street road)
         {
             int zone=NightDistrict.Zone(road.Id);
-            return zone==6 || zone==2 || zone==NightDistrict.Chinatown;
+            return zone==6 || zone==2 || zone==NightDistrict.Chinatown || zone==NightDistrict.Ridge || Docks(road.Id);
         }
+        public static bool Docks(string id)=>id=="GH" || id=="HI";
+        // The ferry tunnel runs so far below the docks that buildings stand above it.
+        public static bool Buried(Street road,Vector3 p)=>road.Level==Midnight.Deck.Tunnel &&
+            road.Line.At(road.Line.Nearest(p,out _)).y<p.y-13.4f;
         public static bool Tram(Street road)=>road.Id=="JK" || road.Id=="KL";
+        // The two streets along the hillside, open towards the harbour on their right.
+        static bool Contour(string id)=>id=="AB" || id=="BC";
+        static bool Heights(string id)=>id[0]=='@'?"ABC".IndexOf(id[1])>=0:NightDistrict.Zone(id)==NightDistrict.Ridge;
         // Tokyo's back lanes carry their power on poles.
         public static bool Poles(Street road)=>road.Id=="LM" || road.Id=="MK" || road.Id=="MJ" || road.Id=="GL";
-        static float SignOdds(string id)=>id=="13"?.62f:id=="12" || id=="14"?.46f:id=="M1" || id=="34"?.38f:id=="23"?.3f:id=="4L"?.34f:id=="KD"?.88f:id=="JK"?.64f:id=="KL"?.66f:0;
+        static float SignOdds(string id)=>id=="13"?.62f:id=="12" || id=="14"?.46f:id=="M1" || id=="34"?.38f:id=="23"?.3f:id=="4L"?.34f:id=="KD"?.88f:id=="JK"?.64f:id=="KL"?.66f:id=="AD" || id=="BE" || id=="CF"?.26f:0;
 
         public static IReadOnlyList<CityPlot> Row(Street road,int side) { Plan();return rows[road.Id+(side<0?"-":"+")]; }
         public static IReadOnlyList<CityPlot> Rim(char node) { Plan();return rows["@"+node]; }
@@ -153,14 +171,28 @@ namespace Midnight
             }
             foreach(var road in CityRoads.Links) if(Rebuilt(road)) tall[road.Id]=Behind(road);
             foreach(char node in Rims) tall["@"+node]=Behind(node);
+            tall["DF"]=Beside(CityRoads.Between('D','F'));
             towers=tall;
             rows=made;
         }
 
-        static (CityStyle,float)[] Mix(string id,float part)
+        static (CityStyle,float)[] Mix(string id,float part,int side=0)
         {
+            if(Contour(id)) return side<0?
+                new[]{(CityStyle.Highrise,3.4f),(CityStyle.StoneWall,3.6f),(CityStyle.HillStairs,1.1f),(CityStyle.Pencil,1.1f),(CityStyle.Flats,.9f),(CityStyle.Tenement,.7f)}:
+                new[]{(CityStyle.HarbourTerrace,12f),(CityStyle.Shophouse,1.6f),(CityStyle.Flats,.9f),(CityStyle.Townhouse,.8f)};
+            // Boxes and gates towards the water, workshops and lorries towards the city.
+            if(Docks(id)) return side>0?
+                new[]{(CityStyle.BoxYard,9f),(CityStyle.Shophouse,.4f),(CityStyle.LorryPark,.8f)}:
+                new[]{(CityStyle.Godown,6.4f),(CityStyle.Depot,1.7f),(CityStyle.LorryPark,1.3f),(CityStyle.Fuel,.8f),(CityStyle.Composite,.6f),(CityStyle.Shophouse,.7f),(CityStyle.Tenement,.3f)};
             switch(id)
             {
+                case "AD":case "BE":case "CF":return part<.6f?
+                    new[]{(CityStyle.Highrise,2.6f),(CityStyle.StoneWall,2.4f),(CityStyle.Tenement,1.8f),(CityStyle.Pencil,1.6f),(CityStyle.HillStairs,.9f),(CityStyle.Flats,1.2f),(CityStyle.Garden,.5f)}:
+                    new[]{(CityStyle.Tenement,3f),(CityStyle.Pencil,1.8f),(CityStyle.Composite,1.6f),(CityStyle.Highrise,1.4f),(CityStyle.Shophouse,1.2f),(CityStyle.StoneWall,.8f),(CityStyle.Mart,.3f)};
+                case "@A":return new[]{(CityStyle.Highrise,2.6f),(CityStyle.StoneWall,1.6f),(CityStyle.Tenement,1.8f),(CityStyle.Pencil,1.2f)};
+                case "@B":return new[]{(CityStyle.StoneWall,2.6f),(CityStyle.Highrise,1.8f),(CityStyle.Tenement,1.2f),(CityStyle.Garden,.8f)};
+                case "@C":return new[]{(CityStyle.Highrise,2.2f),(CityStyle.StoneWall,2.2f),(CityStyle.Flats,1.2f)};
                 case "KD":return new[]{(CityStyle.Composite,5f),(CityStyle.Tenement,3f),(CityStyle.Pencil,2.2f),(CityStyle.Shophouse,.8f)};
                 case "JK":return new[]{(CityStyle.Tenement,6f),(CityStyle.Composite,1.8f),(CityStyle.Pencil,1.9f),(CityStyle.Shophouse,1.4f),(CityStyle.Garden,.35f)};
                 case "KL":return new[]{(CityStyle.Tenement,4f),(CityStyle.Composite,3.4f),(CityStyle.Pencil,1.2f),(CityStyle.Shophouse,2f),(CityStyle.Garden,.25f)};
@@ -199,7 +231,8 @@ namespace Midnight
         }
 
         static bool Open(CityStyle s)=>s==CityStyle.Mart || s==CityStyle.Parking || s==CityStyle.Garden ||
-            s==CityStyle.TramStop || s==CityStyle.Screens || s==CityStyle.Stalls || s==CityStyle.MoonGarden;
+            s==CityStyle.TramStop || s==CityStyle.Screens || s==CityStyle.Stalls || s==CityStyle.MoonGarden ||
+            s==CityStyle.HarbourTerrace || s==CityStyle.HillStairs || s==CityStyle.Depot || s==CityStyle.LorryPark || s==CityStyle.Fuel;
 
         static CityStyle Choose((CityStyle,float)[] mix,CityStyle last,ref Dice dice)
         {
@@ -237,6 +270,15 @@ namespace Midnight
                 case CityStyle.Shoprow:return (d.Between(6.8f,10.6f),13,2+d.Pick(3));
                 case CityStyle.Stalls:return (d.Between(14,18),12,0);
                 case CityStyle.MoonGarden:return (d.Between(13,17),13,0);
+                case CityStyle.Highrise:return (d.Between(18.5f,24),20,34+d.Pick(17));
+                case CityStyle.StoneWall:return (d.Between(12,21),14,0);
+                case CityStyle.HillStairs:return (d.Between(8.6f,10),24,0);
+                case CityStyle.HarbourTerrace:return (d.Between(25,35),11,0);
+                case CityStyle.Godown:return (d.Between(23,35),24,4+d.Pick(5));
+                case CityStyle.Depot:return (d.Between(26,38),24,0);
+                case CityStyle.LorryPark:return (d.Between(24,33),20,0);
+                case CityStyle.Fuel:return (d.Between(22,26),17,0);
+                case CityStyle.BoxYard:return (d.Between(26,40),22,0);
                 default:return (d.Between(27,35),27,17+d.Pick(20));
             }
         }
@@ -257,23 +299,43 @@ namespace Midnight
             float at=begin;
             var bridges=Bridges(road);
             var gates=Gates(road);
+            bool contour=Contour(road.Id),port=Docks(road.Id) && side>0;
             while(at<end)
             {
                 bool gated=false;
                 foreach(var gate in gates)
                     if(at+7>gate.Distance-GateGap && at<gate.Distance+GateGap) { at=gate.Distance+GateGap+.05f;gated=true; }
                 if(gated) { last=CityStyle.Lane;continue; }
-                var style=Choose(Mix(road.Id,at/line.Length),last,ref dice);
-                if(run>=until && !hill && !Open(last)) { style=CityStyle.Lane;run=0;until=4+dice.Pick(4); }
+                var style=Choose(Mix(road.Id,at/line.Length,side),last,ref dice);
+                if(run>=until && !hill && !contour && !port && !Open(last)) { style=CityStyle.Lane;run=0;until=4+dice.Pick(4); }
                 if(!stopped && at>line.Length*.44f) { style=CityStyle.TramStop;stopped=true; }
                 // Both ends of a footbridge land in front of an office lobby.
-                foreach(var bridge in bridges)
-                    if(at<bridge.Distance+4 && at+27>bridge.Distance-4) style=CityStyle.Office;
+                float fixedWidth=0;
+                if(!contour)
+                {
+                    foreach(var bridge in bridges)
+                        if(at<bridge.Distance+4 && at+27>bridge.Distance-4) style=CityStyle.Office;
+                }
+                else foreach(var bridge in bridges)
+                {
+                    // Stairs on the uphill side and a terrace below meet the bridge exactly.
+                    float edge=bridge.Distance-RidgeLanding*.5f;
+                    if(at>=bridge.Distance || at+34<edge) continue;
+                    if(edge-at>.6f)
+                    {
+                        fixedWidth=Flat(Wall(edge)-Wall(at)).magnitude;
+                        style=side<0?CityStyle.StoneWall:CityStyle.HarbourTerrace;
+                    }
+                    else { fixedWidth=RidgeLanding;style=side<0?CityStyle.HillStairs:CityStyle.HarbourTerrace; }
+                }
                 bool done=false;
                 for(int attempt=0;attempt<3 && !done;attempt++)
                 {
                     var (width,depth,floors)=Size(style,ref dice);
-                    if(attempt==2 && width>12) { style=Tight(style);(width,depth,floors)=Size(style,ref dice); }
+                    if(fixedWidth>0) { width=fixedWidth;if(style==CityStyle.HillStairs) floors=1; }
+                    // On the inside of a bend only a shorter terrace fits.
+                    else if(style==CityStyle.HarbourTerrace || style==CityStyle.BoxYard) width*=attempt==0?1:attempt==1?.60f:.42f;
+                    else if(attempt==2 && width>12) { style=Tight(style);(width,depth,floors)=Size(style,ref dice); }
                     var from=Wall(at);
                     float to=at+width;
                     for(int i=0;i<4;i++) to+=width-Flat(Wall(to)-from).magnitude;
@@ -337,6 +399,8 @@ namespace Midnight
 
         static CityStyle Tight(CityStyle style)=>style==CityStyle.Office || style==CityStyle.Screens?CityStyle.Tenants:
             style==CityStyle.Flats || style==CityStyle.Mart || style==CityStyle.Parking?CityStyle.Townhouse:
+            style==CityStyle.Godown?CityStyle.Composite:style>CityStyle.Godown?CityStyle.Shophouse:
+            style==CityStyle.Highrise || style==CityStyle.StoneWall?CityStyle.Pencil:style==CityStyle.HarbourTerrace?CityStyle.Shophouse:
             style>=CityStyle.TeaRooms?CityStyle.Shoprow:CityStyle.Tenement;
 
         // Clear space on both sides of a gate, measured along the road.
@@ -411,7 +475,7 @@ namespace Midnight
                         if(attempt==2) style=Tight(style);
                         var (width,depth,floors)=Size(style,ref dice);
                         float sweep=2*Mathf.Asin(width*.5f/RimRadius)*Mathf.Rad2Deg;
-                        if(a+sweep>b) continue;
+                        if(a+sweep>b || QuayStreets.Overlook(node,a) || QuayStreets.Overlook(node,a+sweep)) continue;
                         var outwards=Quaternion.Euler(0,a+sweep*.5f,0)*Vector3.forward;
                         float radius=RimRadius*Mathf.Cos(sweep*.5f*Mathf.Deg2Rad);
                         var lot=new MarketLot(centre+outwards*radius+Vector3.up*Deck,-outwards,width,depth,floors,
@@ -456,7 +520,7 @@ namespace Midnight
                 for(int j=0;j<3;j++)
                 {
                     var p=lot.Point(i*.25f*lot.Width,0,j==0?CityPlot.Reach:-lot.Depth*.5f*j);
-                    if(PlanDistance(road.Line,p)<need && !(low && Above(road,p))) return false;
+                    if(PlanDistance(road.Line,p)<need && !(low && Above(road,p)) && !Buried(road,p)) return false;
                 }
             }
             // A wide plot inside a bend would push its pavement through the rail.
@@ -503,6 +567,13 @@ namespace Midnight
             return false;
         }
 
+        // True where no building has its place, for trees between them.
+        public static bool Vacant(Vector3 p,float r)
+        {
+            Plan();
+            return !Touches(new MarketLot(p+Vector3.forward*r,Vector3.forward,r*2,r*2,0,0,"",0),-1);
+        }
+
         public static bool Overlap(MarketLot a,MarketLot b,float gap)
         {
             var between=a.Point(0,0,-a.Depth*.5f)-b.Point(0,0,-b.Depth*.5f);
@@ -518,6 +589,11 @@ namespace Midnight
         {
             switch(id)
             {
+                case "AB":case "BC":case "@A":case "@B":case "@C":return d.Between(74,148);
+                case "AD":case "BE":case "CF":return d.Between(42,112);
+                case "GH":case "HI":return d.Between(26,62);
+                // Measured from the deck, which is 16 m above the ground.
+                case "DF":return d.Between(12,104);
                 case "KD":case "JK":case "KL":case "@K":return d.Between(46,98);
                 case "JA":case "@J":return d.Between(48,104);
                 case "GL":case "@L":return d.Between(26,64);
@@ -532,11 +608,17 @@ namespace Midnight
         {
             float height=TowerHeight(id,ref d);
             float width=office?d.Between(24,33):d.Between(13,24),depth=office?d.Between(22,29):d.Between(13,18);
+            // Land on the hill is dear, so its towers are thin.
+            if(Heights(id)) { width=Mathf.Min(width,17.5f);depth=Mathf.Min(depth,16); }
             var lot=new MarketLot(at,face,width,depth,0,(int)(d.Next()*32000),id,0);
             var middle=lot.Point(0,0,-depth*.5f);
             float reach=.5f*Mathf.Sqrt(width*width+depth*depth);
             foreach(var road in CityRoads.Links)
-                if(Near(road.Line.Extent,middle,reach+24) && PlanDistance(road.Line,middle)<reach+24) return;
+            {
+                // Nothing stands between the Skyway and its towers, so they may come close.
+                float need=reach+(id=="DF" && road.Id==id?19.5f:24);
+                if(Near(road.Line.Extent,middle,need) && PlanDistance(road.Line,middle)<need) return;
+            }
             foreach(var node in CityRoads.Nodes) if(Flat(node-middle).magnitude<reach+137) return;
             if(CityLandscape.Reserved(middle,reach+3)) return;
             foreach(var stall in market) if(Overlap(stall,lot,3)) return;
@@ -551,12 +633,44 @@ namespace Midnight
             var line=road.Line;
             var dice=new Dice(road.Id[0]*53+road.Id[1]*7);
             bool office=NightDistrict.Zone(road.Id)==2;
+            bool contour=Contour(road.Id),docks=Docks(road.Id);
             for(int side=-1;side<=1;side+=2)
-                for(float m=138+dice.Next()*14;m<line.Length-134;m+=dice.Between(24,41))
+            {
+                // Nothing tall stands between the hillside streets or the docks and the harbour.
+                if((contour || docks) && side>0) continue;
+                for(float m=138+dice.Next()*14;m<line.Length-134;m+=contour?dice.Between(19,30):dice.Between(24,41))
                 {
                     var outwards=line.Side(m)*side;outwards.y=0;outwards.Normalize();
-                    var at=line.At(m)+outwards*(Front(road,m)+dice.Between(office?31:19,office?50:37));
+                    var at=line.At(m)+outwards*(Front(road,m)+dice.Between(office?31:docks?27:contour?24:19,office?50:docks?46:contour?33:37));
                     Raise(list,road.Id,at,-outwards,office,ref dice);
+                    if(!contour || dice.Chance(.35f)) continue;
+                    // More towers farther up the slope, each on its own terrace.
+                    float up=dice.Between(66,112);
+                    at=line.At(m)+outwards*(Front(road,m)+up)+Vector3.up*((up-40)*.42f);
+                    Raise(list,road.Id,at,-outwards,false,ref dice);
+                }
+            }
+            return list;
+        }
+
+        // Two rows of towers along the Skyway. The first stands so close that its
+        // windows are level with the deck.
+        const float SkyRow=36;
+        public static bool Close(Street road,MarketLot lot)=>PlanDistance(road.Line,lot.Front)<SkyRow;
+        static List<CityTower> Beside(Street road)
+        {
+            var list=new List<CityTower>();
+            var line=road.Line;
+            var dice=new Dice(9127);
+            for(int row=0;row<2;row++)
+            for(int side=-1;side<=1;side+=2)
+                for(float m=150+dice.Next()*16;m<line.Length-146;)
+                {
+                    var outwards=Flat(line.Side(m)*side).normalized;
+                    float off=row==0?dice.Between(24,31):dice.Between(62,86);
+                    int before=list.Count;
+                    Raise(list,road.Id,line.At(m)+outwards*off,-outwards,dice.Chance(.68f),ref dice);
+                    m+=list.Count>before?list[before].Lot.Width+dice.Between(4,15):7;
                 }
             return list;
         }
@@ -569,6 +683,7 @@ namespace Midnight
             for(float a=dice.Next()*8;a<360;a+=dice.Between(8,14))
             {
                 var outwards=Quaternion.Euler(0,a,0)*Vector3.forward;
+                if("ABC".IndexOf(node)>=0 && outwards.z<.1f) continue;
                 Raise(list,"@"+node,CityRoads.Node(node)+outwards*dice.Between(office?152:142,office?176:164),-outwards,office,ref dice);
             }
             return list;
@@ -641,7 +756,7 @@ namespace Midnight
         public static List<CityBridge> Bridges(Street road)
         {
             var list=new List<CityBridge>();
-            foreach(float part in road.Id=="EF"?new[]{.47f,.72f}:road.Id=="FI"?new[]{.36f,.62f}:new float[0])
+            foreach(float part in road.Id=="EF"?new[]{.47f,.72f}:road.Id=="FI"?new[]{.36f,.62f}:road.Id=="AB"?new[]{.50f}:road.Id=="BC"?new[]{.45f}:new float[0])
                 for(int shift=0;shift<9;shift++)
                 {
                     // Move along the street until both landings are clear of other roads.

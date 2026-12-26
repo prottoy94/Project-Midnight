@@ -22,22 +22,26 @@ namespace Midnight
         int row,restore;
         bool listening,pad;
         string error="";
-        static readonly string[] Options={"Graphics","Weather","Weather effects","HUD scale","Minimap","Steady camera","Reduce flashes",
+        static readonly string[] Options={"Graphics","Weather","Weather effects","Traffic","Motion blur","Frame pace","HUD scale","Minimap","Steady camera","Reduce flashes",
             "Turn symbols","High contrast","Steering assist","Brake assist","Pad buttons","Music","Engines","Effects","Interface","Buttons and keys","Back"};
-        const int SoundRow=12,KeysRow=16,BackRow=17;
+        const int SoundRow=15,KeysRow=19,BackRow=20;
         static readonly string[] PadActions={"RT","LT","Stick","Stick","A","RB","Y","X","Start","Select","Up","Right","Left"};
         static NightOptions O=>NightOptions.Current;
         static int routes;
         static int Events=>routes>0?routes:routes=CityBook.Load().events.Length;
-        public NightMenu(Camera camera,Action<bool,bool> launch,bool testing=false)
+        // Reads the settings, so that the loading picture already follows them.
+        public static void Begin(bool testing)
+        {
+            Sign.Instant=testing;
+            NightOptions.StartSession(testing);
+        }
+        public NightMenu(Camera camera,Action<bool,bool> launch,QuayStreets city,bool testing)
         {
             view=camera;
             start=launch;
-            Sign.Instant=testing;
-            NightOptions.StartSession(testing);
+            streets=city;
             string dir=testing?Path.Combine(Path.GetDirectoryName(Application.consoleLogPath),"FrontProfile"):NightOptions.Folder;
             garage=new LocalGarage(Path.Combine(dir,"garage.pm"));
-            streets=new QuayStreets(Resources.Load<Material>("HarbourNight"),true);
             view.nearClipPlane=.1f;
             O.Apply(streets,view);
             var link=CityRoads.Between('D','E').Line;
@@ -146,6 +150,7 @@ namespace Midnight
             }
             else Back();
         }
+        static readonly int[] Amounts={3,2,0,1};
         void Adjust(int d)
         {
             switch(row)
@@ -153,19 +158,23 @@ namespace Midnight
                 case 0: O.high=!O.high;break;
                 case 1: O.weather=(O.weather+NightOptions.Weathers.Length+d)%NightOptions.Weathers.Length;break;
                 case 2: O.mild=!O.mild;break;
-                case 3: O.hud=(O.hud+3+d)%3;break;
-                case 4: O.north=!O.north;break;
-                case 5: O.steady=!O.steady;break;
-                case 6: O.still=!O.still;break;
-                case 7: O.shapes=!O.shapes;break;
-                case 8: O.contrast=!O.contrast;break;
-                case 9: O.steerHelp=!O.steerHelp;break;
-                case 10: O.brakeHelp=!O.brakeHelp;break;
-                case 11: O.swapPad=!O.swapPad;break;
-                case 12: O.music=(O.music+11+d)%11;break;
-                case 13: O.engines=(O.engines+11+d)%11;break;
-                case 14: O.effects=(O.effects+11+d)%11;break;
-                case 15: O.ui=(O.ui+11+d)%11;break;
+                // From off through light and normal to busy.
+                case 3: O.traffic=Amounts[(System.Array.IndexOf(Amounts,O.traffic)+4+d)%4];break;
+                case 4: O.sharp=(O.sharp+3+d)%3;break;
+                case 5: O.loose=!O.loose;break;
+                case 6: O.hud=(O.hud+3+d)%3;break;
+                case 7: O.north=!O.north;break;
+                case 8: O.steady=!O.steady;break;
+                case 9: O.still=!O.still;break;
+                case 10: O.shapes=!O.shapes;break;
+                case 11: O.contrast=!O.contrast;break;
+                case 12: O.steerHelp=!O.steerHelp;break;
+                case 13: O.brakeHelp=!O.brakeHelp;break;
+                case 14: O.swapPad=!O.swapPad;break;
+                case 15: O.music=(O.music+11+d)%11;break;
+                case 16: O.engines=(O.engines+11+d)%11;break;
+                case 17: O.effects=(O.effects+11+d)%11;break;
+                case 18: O.ui=(O.ui+11+d)%11;break;
             }
             O.Apply(streets,view);
             NightOptions.Save();
@@ -258,7 +267,7 @@ namespace Midnight
             for(int i=0;i<stops.Length;i++) Sign.Disc(74+i*87.5f,214,8,Sign.White,Sign.Ink,1.6f);
             float ride=O.still || O.steady || Sign.Instant?.75f:Mathf.PingPong(Time.unscaledTime*.045f,1);
             Sign.Disc(74+350*ride,214,5,Sign.Alert);
-            Sign.Text(446,214,"Plum Rain",20,Sign.White);
+            Sign.Text(446,214,"Keep Left",20,Sign.White);
             string[] items={garage.Data.PaidFinishes>0?"Continue":"Start","Quick race","Settings","How to play","Handling lab","Credits","New career","Exit"};
             string[] notes={"Garage",$"{Events} routes","","","Open ground","","",""};
             for(int i=0;i<items.Length;i++)
@@ -292,9 +301,12 @@ namespace Midnight
         static readonly string[] Help={"High adds road reflections and roadside detail. Low is faster.",
             "Changing lets the sky turn while you explore, and every race brings its own weather. Or keep one kind everywhere. The grip never changes.",
             "Reduced thins the rain, the mist and the spray for a clearer view.",
+            "How many cars, taxis and buses share the streets in a free drive. Races close the roads to them.",
+            "Streaks the street at speed, as a film camera would. Your car stays sharp. High graphics only.",
+            "Even shows every picture for the same time, which looks calmest on fast screens. Fastest shows as many as it can. High graphics only.",
             "Makes the driving display smaller or larger.",
             "Turn the small map with the car, or keep north at the top.",
-            "Keeps the camera at one distance and turns it more slowly. The garage turntable stops too.",
+            "Keeps the camera level and at one distance, and turns it more slowly. The garage turntable stops too.",
             "Steadies the water, softens lighting changes and stops signs from flickering on.",
             "Shows the arrow on direction signs beside the words.",
             "Makes every sign solid with a stronger outline.",
@@ -305,18 +317,19 @@ namespace Midnight
 
         void Settings()
         {
-            const int pitch=42;
+            const int pitch=36;
             Sign.Text(86,122,"Picture and driving",18,Sign.Mist);
             Sign.Text(666,122,"Sound",18,Sign.Mist);
-            string[] choices={O.high?"High":"Low",NightOptions.Weathers[O.weather],O.mild?"Reduced":"Full",
+            string[] choices={O.high?"High":"Low",NightOptions.Weathers[O.weather],O.mild?"Reduced":"Full",CityTraffic.Levels[O.traffic],
+                !O.high?"High only":O.sharp==0?"Full":O.sharp==1?"Soft":"Off",!O.high?"High only":O.loose?"Fastest":"Even",
                 O.hud==0?"Small":O.hud==1?"Standard":"Large",O.north?"North up":"Turns with car"};
             for(int i=0;i<Options.Length;i++)
             {
                 bool first=i<SoundRow;
                 float x=first?80:660,y=140+(first?i:i-SoundRow)*pitch,w=first?540:532;
                 if(i>=KeysRow) y+=22;
-                bool hit=Row(x,y,w,37,Options[i],i,out var value,20),on=row==i;
-                float right=x+w-20,mid=y+18.5f;
+                bool hit=Row(x,y,w,32,Options[i],i,out var value,20),on=row==i;
+                float right=x+w-20,mid=y+16;
                 if(i<choices.Length || i==SoundRow-1)
                 {
                     string text=i==SoundRow-1?(O.swapPad?"RB slides, A boosts":"A slides, RB boosts"):choices[i];
@@ -328,8 +341,8 @@ namespace Midnight
                     }
                     Sign.Text(right-18,mid,text,18,value,1);
                 }
-                else if(first) Switch(right,mid,i==5?O.steady:i==6?O.still:i==7?O.shapes:i==8?O.contrast:i==9?O.steerHelp:O.brakeHelp,on);
-                else if(i<KeysRow) Bars(right,mid,i==12?O.music:i==13?O.engines:i==14?O.effects:O.ui,on?Sign.Ink:Sign.Amber);
+                else if(first) Switch(right,mid,i==8?O.steady:i==9?O.still:i==10?O.shapes:i==11?O.contrast:i==12?O.steerHelp:O.brakeHelp,on);
+                else if(i<KeysRow) Bars(right,mid,i==15?O.music:i==16?O.engines:i==17?O.effects:O.ui,on?Sign.Ink:Sign.Amber);
                 if(hit) { Select();return; }
             }
             Sign.Slab(660,440,532,162,12,.5f);
@@ -392,7 +405,7 @@ namespace Midnight
                 pad?"Use the triggers and the left stick. The sign at the top shows the next turn and how far away it is.":
                     "Drive with the arrow keys or your own keys. The sign at the top shows the next turn and how far away it is.",
                 "Finish in the top three, or earn a medal, on two routes. Then win the crew race to open the next chapter. Career races pay credits for cars and parts.",
-                $"In a free drive, press {(pad?"LB":"Tab")} for the city map and pick a stop. The signs will lead you there."};
+                $"In a free drive, press {(pad?"LB":"Tab")} for the city map and pick a stop. The signs will lead you there. Everyone keeps left, and races close the roads to other traffic."};
             // Four stops on one line, because each step leads to the next.
             Sign.Line(108,160,108,160+3*112,7,Sign.Lines[1]);
             for(int i=0;i<4;i++)

@@ -20,6 +20,11 @@ namespace Midnight
         Stage stage;
         QuayStreets streets;
         QuaySound sound;
+        CityTraffic traffic;
+        // The checks drive on empty streets, except the one that looks at the traffic.
+        int crowded=3;
+        bool quiet;
+        int Crowd=>Check?3:Journey?crowded:Preferences.traffic;
         LocalGarage save;
         TrainingCar player;
         CityProgress human;
@@ -44,7 +49,8 @@ namespace Midnight
         int[] order;
         float peakSpeed,firstLap;
 
-        void Start()
+        // The city goes up behind the loading picture. Until then there is no car, and nothing else runs.
+        System.Collections.IEnumerator Start()
         {
             oldStep=Time.fixedDeltaTime;
             Time.fixedDeltaTime=1f/60;
@@ -54,9 +60,25 @@ namespace Midnight
             book=CityBook.Load();
             routes=System.Array.ConvertAll(book.events,QuayRoute.Validate);
             route=routes[0];
+            lens=GetComponent<Camera>();
+            SpeedBlur.Rest();
+            baseView=lens.fieldOfView;
             streets=new QuayStreets(original);
+            if(!Check) { TrafficRoads.Prepare();TrafficShapes.Prepare(); }
+            int seen=lens.cullingMask;
+            if(!Check)
+            {
+                if(!Journey) lens.cullingMask=0;
+                Curtain.Prepare(Preferences.high);
+            }
+            while(!streets.Step(Check || Journey?100000:26)) { Curtain.Progress=streets.Progress;if(!Check) TrafficShapes.Upload();yield return null; }
+            Curtain.Progress=1;
+            while(!Check && !TrafficShapes.Upload()) yield return null;
+            while(!Curtain.Prepared) yield return null;
+            lens.cullingMask=seen;
             PrepareMaps();
             sound=new QuaySound(gameObject);
+            if(!Check) traffic=new CityTraffic(sound,Journey?10:System.Environment.TickCount);
             player=NewCar(false);
             for(int i=0;i<3;i++)
             {
@@ -64,7 +86,7 @@ namespace Midnight
                 bots[i].Car.Style(streets.Kit,new[]{"3AABEB","B78AF4","E4DA74"}[i],false);
             }
             crowd=new[]{player,bots[0].Car,bots[1].Car,bots[2].Car};
-            var cameraView=lens=GetComponent<Camera>();
+            var cameraView=lens;
             cameraView.nearClipPlane=.09f;
             if(Journey || Check) NightOptions.StartSession(true);
             Preferences.Apply(streets,cameraView);
@@ -83,7 +105,7 @@ namespace Midnight
                 Application.targetFrameRate=-1;
                 QualitySettings.vSyncCount=0;
                 Physics.SyncTransforms();
-                if(!Survey()) return;
+                if(!Survey()) yield break;
                 var sequence=new System.Collections.Generic.List<int>{5,9};
                 for(int i=0;i<routes.Length;i++) if(i!=5 && i!=9) sequence.Add(i);
                 order=sequence.ToArray();
@@ -94,6 +116,9 @@ namespace Midnight
             if(Journey) StartCoroutine(CheckCareer());
             if(Check) Time.timeScale=32;
 #endif
+            // The first pictures of the garage are drawn while the curtain still hangs.
+            for(int i=0;i<3 && Curtain.Up;i++) yield return null;
+            Curtain.Lower();
         }
 
         TrainingCar NewCar(bool ai)
@@ -113,6 +138,7 @@ namespace Midnight
             bool inside=stage==Stage.Garage || stage==Stage.Workshop || stage==Stage.Atlas;
             Free();
             stage=Stage.Garage;
+            traffic?.Close();
             if(sound.Track!=0) sound.SetTrack(0);
             RestoreCar();
             if(Sign.Instant || Preferences.still || Preferences.steady) table=Welcome;
@@ -126,6 +152,7 @@ namespace Midnight
         {
             if(!practice && Data.Lock(index)!="") return;
             RestoreCar();
+            traffic?.Close();
             selected=index;
             route=routes[index];
             streets.Weather.Cut();
@@ -200,7 +227,7 @@ namespace Midnight
 
         void Update()
         {
-            if(Check || ended || !player) return;
+            if(Check || ended || !player || Curtain.Up) return;
             AudioStep();
             if(Journey) return;
             ReadControls(Keyboard.current,Gamepad.current);
@@ -284,7 +311,7 @@ namespace Midnight
         // Escape or B steps back one screen. False leaves for the title.
         internal bool Back()
         {
-            if(BackFromChart()) return true;
+            if(!player || Curtain.Up || BackFromChart()) return true;
             if(stage==Stage.Garage) return false;
             if(stage==Stage.Workshop || stage==Stage.Atlas) Garage();
             else if(stage==Stage.Result) LeaveResult();
@@ -353,9 +380,18 @@ namespace Midnight
                     var e=CityRoads.Closest(player.Centre,out float m);
                     var f=e.Line.Forward(m);
                     if(Vector3.Dot(f,player.transform.forward)<0) f=-f;
-                    Place(player,e.Line.At(m),f);
+                    var spot=e.Line.At(m);
+                    // With other cars about, the middle of the road is no place to stand.
+                    if(traffic!=null && traffic.Open)
+                    {
+                        if(traffic.Lane(e,m,f,out var lane,out var ahead)) { spot=lane;f=ahead; }
+                        traffic.Clear(spot);
+                    }
+                    Place(player,spot,f);
                     reset=false;yaw=Quaternion.LookRotation(f).eulerAngles.y;
                 }
+                traffic?.Step(dt,Crowd,Preferences.high,new TrafficView{Here=true,Car=player.Centre,Facing=player.transform.forward,
+                    Velocity=player.Velocity,Eye=transform.position,Look=transform.forward});
                 player.Apply(input,false);
                 return;
             }
@@ -518,6 +554,10 @@ namespace Midnight
                         { Fail($"market edge at {pos} side={j} width={hit.distance}");return false; }
                     }
             }
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if(QuayStreets.Obstacle!=null) { Fail("scenery on "+QuayStreets.Obstacle);return false; }
+            Debug.Log($"SCENERY SURVEY PASS samples={QuayStreets.Guarded}");
+#endif
             Debug.Log($"MARKET SURVEY PASS turns={turns} probes={probes-start} rails=40");
             Debug.Log($"CITY SURVEY PASS probes={probes} uniqueKm={km:F3}");
             return true;
@@ -535,7 +575,42 @@ namespace Midnight
             if(!player || paused) return;
             ShadowStep();
             Follow();
+            if(!quiet) traffic?.Draw(lens,Time.deltaTime,Preferences.high,Preferences.still);
+            BlurStep();
             WeatherStep();
+        }
+
+        // The garage, the pictures of the checks and still cameras keep every edge sharp.
+        void BlurStep()
+        {
+            bool stop=InBay;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            stop|=study;
+#endif
+            if(stop) SpeedBlur.Rest();
+            else SpeedBlur.Follow(transform,Time.deltaTime,Preferences.Shutter,crowd,traffic?.Nearest);
+        }
+
+        // The camera has weight. It falls back when the car pulls away, closes in under braking,
+        // leans into a bend and sees a little wider at speed. Steady camera turns all of it off.
+        float baseView=55,wide;
+        Vector3 trail,stood;
+        void Weigh(float dt,out Vector3 drag,out float lean)
+        {
+            var pace=player.Velocity;
+            var now=player.Centre;
+            // A car that was put somewhere else starts with a camera at rest.
+            if((now-stood).sqrMagnitude>64) { trail=pace;wide=0; }
+            stood=now;
+            trail=Vector3.Lerp(trail,pace,1-Mathf.Exp(-3.2f*dt));
+            bool calm=Preferences.steady;
+            float speed=calm?0:Mathf.SmoothStep(0,1,(player.Speed-16)/40)*7.5f+(player.Boosting?2:0);
+            wide=calm?0:Mathf.Lerp(wide,speed,1-Mathf.Exp(-2.6f*dt));
+            drag=calm?Vector3.zero:pace-trail;
+            lean=0;
+            if(calm) return;
+            var side=Quaternion.Euler(0,yaw,0)*Vector3.right;
+            lean=-Mathf.Clamp(Vector3.Dot(drag,side)*.34f,-1.3f,1.3f);
         }
 
         // Races have their own weather. Everywhere else the sky takes its time.
@@ -545,7 +620,7 @@ namespace Midnight
             float dt=Time.deltaTime;
             if(!Racing) CityWeather.Pass(dt);
             var sky=CityWeather.Choose(Preferences.weather,Racing?route.Spec.Weather:(Sky?)null);
-            streets.Weather.Step(lens,sky,dt,InBay,crowd);
+            streets.Weather.Step(lens,sky,dt,InBay,crowd,1,traffic?.Nearest);
             streets.Bleed(Preferences.still);
         }
 
@@ -556,12 +631,14 @@ namespace Midnight
             {
                 transform.position=studyEye;
                 transform.LookAt(studyTarget);
+                lens.fieldOfView=baseView;
                 return;
             }
 #endif
             var t=player.transform;
             if(InBay)
             {
+                lens.fieldOfView=baseView;
                 StageCamera();
                 return;
             }
@@ -569,11 +646,15 @@ namespace Midnight
             var forward=Quaternion.Euler(0,yaw,0)*Vector3.forward;
             var focus=player.CameraAnchor.position;
             var arm=Vector3.up*1.85f-forward*(5.16f+GarageBook.Current.cars[player.Model].length*.5f+(Preferences.steady?.66f:Mathf.Min(1.4f,player.Speed*.04f)));
+            Weigh(Time.deltaTime,out var drag,out float lean);
+            arm-=forward*Mathf.Clamp(Vector3.Dot(drag,forward)*.17f,-.55f,.42f)+Vector3.up*Mathf.Clamp(drag.y*.10f,-.16f,.16f);
             if(Physics.SphereCast(focus,.22f,arm.normalized,out var hit,arm.magnitude,
-                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                Physics.DefaultRaycastLayers & ~(1<<TrafficCar.Driving),QueryTriggerInteraction.Ignore))
                 arm=arm.normalized*Mathf.Max(.2f,hit.distance-.15f);
             transform.position=focus+arm;
             transform.LookAt(focus+forward*4.2f+Vector3.up*(stage==Stage.Roam?.19f:-.45f));
+            transform.Rotate(0,0,lean,Space.Self);
+            lens.fieldOfView=baseView+wide;
         }
 
         void OnDestroy()
@@ -584,6 +665,8 @@ namespace Midnight
             Shader.SetGlobalVector("_PaceA",Vector4.zero);
             Shader.SetGlobalVector("_PaceB",Vector4.zero);
             Shader.SetGlobalVector("_PaceC",Vector4.zero);
+            SpeedBlur.Rest();
+            traffic?.Dispose();
             sound?.Dispose();
             streets?.Dispose();
             ReleaseMaps();

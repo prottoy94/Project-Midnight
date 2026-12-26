@@ -103,17 +103,31 @@ namespace Midnight.Editor
             Setting("NormalSamples").intValue = 1; // Medium
             Setting("Samples").intValue = 1;       // Eight
             Setting("AfterOpaque").boolValue = false;
-            Setting("Downsample").boolValue = false;
+            Setting("Downsample").boolValue = true; // Half size. The shading is soft, so it looks the same and costs less.
             Setting("Intensity").floatValue = 1.9f;
             Setting("Radius").floatValue = .55f;
             Setting("Falloff").floatValue = 140;
             settings.ApplyModifiedPropertiesWithoutUndo();
+            // Motion blur follows the depth image, which Low does not keep.
+            var blur = high.rendererFeatures.OfType<SpeedBlur>().FirstOrDefault();
+            if (!blur)
+            {
+                blur = ScriptableObject.CreateInstance<SpeedBlur>();
+                blur.name = "Speed blur";
+                AssetDatabase.AddObjectToAsset(blur, high);
+                high.rendererFeatures.Add(blur);
+                EditorUtility.SetDirty(high);
+                AssetDatabase.SaveAssets();
+            }
             var list = new SerializedObject(high);
             var map = list.FindProperty("m_RendererFeatureMap");
             if (!AssetDatabase.TryGetGUIDAndLocalFileIdentifier(contact, out _, out long id))
                 throw new InvalidDataException("Contact shading was not saved");
-            map.arraySize = 1;
+            if (!AssetDatabase.TryGetGUIDAndLocalFileIdentifier(blur, out _, out long second))
+                throw new InvalidDataException("Speed blur was not saved");
+            map.arraySize = 2;
             map.GetArrayElementAtIndex(0).longValue = id;
+            map.GetArrayElementAtIndex(1).longValue = second;
             list.ApplyModifiedPropertiesWithoutUndo();
             var urp = new SerializedObject(pipeline);
             var renderers = urp.FindProperty("m_RendererDataList");

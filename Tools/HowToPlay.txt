@@ -1,10 +1,11 @@
-PROJECT MIDNIGHT    /    PLUM RAIN
-Windows x64    |    Phase 9.5 preview    |    Single player
+PROJECT MIDNIGHT    /    KEEP LEFT
+Windows x64    |    Phase 10 preview    |    Single player
 
 Extract the whole ZIP to a writable folder. Keep Midnight.exe with its
 neighbouring files. Open Midnight.exe. No Unity installation is needed.
-The first start on a PC takes longer, because the graphics card prepares
-the city once. Later starts are quicker.
+A picture of the tram line shows how far the city is built. The first
+start on a PC takes longer, because the graphics card prepares the city
+once. Later starts are quicker.
 
 YOUR FIRST NIGHT
 Press Enter to visit Garage Quay, Enter for Career and Enter to start
@@ -47,6 +48,18 @@ rain, spray and glow and keeps the air clearer. It is there for comfort
 and saves no time. If rain slows the game down, choose Low. Weather
 changes what you see and hear. Grip, braking and medal times stay the
 same.
+
+Traffic sets how many other vehicles share the streets in free drive:
+Off, Light, Normal or Busy. Low graphics shows fewer of them. Races
+always close the roads to traffic.
+
+Motion blur streaks the street at speed, as a film camera would. Your
+car stays sharp. Choose Full, Soft or Off. It belongs to High graphics,
+and turning it off also saves a little time. Frame pace belongs to High
+too. Even waits for every second refresh on a fast screen, which gives a
+144 Hz screen a steady 72 pictures a second. Fastest shows more pictures,
+but unevenly. Steady camera keeps the
+view level, at one distance and at one width.
 
 Choose Buttons and keys, then Enter to change an action. Press a new key
 or Esc to cancel. An assigned key swaps with the one you are changing.
@@ -91,6 +104,23 @@ Silk Circuit in the Old Quarter or R18 Eastbound along the coast. R03,
 R06, R09, R16, R19, R22 and R25 are solo time trials. The twelve career
 events and their unlock requirements are unchanged.
 
+KEEP LEFT    /    TRAFFIC
+The streets of free drive have traffic now: red, green and amber taxis,
+saloons, small cars, people carriers, vans, minibuses, lorries and
+double-deckers. Everyone keeps left, so stay in the left half of the road.
+Each district has its own mix. Look for taxis in Neon Cross, lorries in
+South Docks and buses on the way to the market.
+
+Drivers slow down for bends, give way at junctions, use their
+indicators and change lanes to pass you when you stop. If you block the
+only way through, they sound the horn and look for a gap. If you hit a
+car it slides away with its hazard lights on, and its driver carries on
+after a moment. Nothing breaks, and it costs no credits. Recover puts you
+into a free lane. The small dots on the round map are other vehicles.
+
+When you start a race the roads are closed and all traffic leaves. It
+returns when you drive freely again.
+
 CITY MAP
 Choose Free drive in the garage. Press Tab or LB on the road to pause
 and open the city map. Use the arrows, D-pad or mouse to select a
@@ -125,6 +155,39 @@ routes starts with your first finish on this layout. Your garage and
 career progression carry over when you copy your PlayerData folder
 to this preview with the game closed.
 
+SOUTH DOCKS    /    SKYWAY
+South Docks lies between G, H and I. Container stacks, yard cranes and
+godowns stand beside the road. Behind them ship cranes reach over two
+container ships. The ferries leave from the hall with the clock at H.
+
+The Skyway is the high road from D to F. In Free drive go to D and take
+the signed ramp to F. Noise walls line the deck, towers stand close on
+both sides and large green signs hang over the lanes.
+
+EAST HARBOUR    /    AIRPORT
+East Harbour runs from Q to U along the bay. Estates in painted colours
+stand above the road from F to R and from I to S. A promenade follows the
+water to the observation wheel at S. Drive on to T over the lit bridge
+for the breakwater and its lighthouse, then climb to U.
+
+The airport is an island between V, W, X and Y. Terminal One faces the
+road from W to V. Go from X to W past the cargo sheds, or from X to Y
+beside the runway. Look for the old airliner on show at Y. The ships,
+aircraft and buildings are scenery behind the rail and do not move.
+
+RIDGE HEIGHTS    /    AKARI PASS
+Ridge Heights lies on the hillside at A, B and C. Slim towers stand
+above stone walls with fig roots, covered stairs climb between them and
+open terraces look over the lower city. The footbridges cross the road
+from the stairs to the terraces.
+
+Akari Pass runs through the mountains at N, O, P and Z. Choose Free
+drive and set O as the destination to pass under the red gate and see
+the shrine among the cedars. Turn there for the view over the city, then
+go down to Z for the tea house and its maples. Lay-bys with drinks
+machines line the way. They, the shrine and the car park are scenery
+behind the rail.
+
 CHINATOWN    /    NINE BENDS
 Chinatown lies in the west of the map. Its junctions are 1, 2, 3 and 4.
 In Free drive choose 1 and arrive from M to pass under Azure Dragon
@@ -156,6 +219,12 @@ rails and crossing are painted on the road and do not affect grip.
 Shop signs use fonts installed with Windows. A missing font changes how
 some signs look and nothing else.
 
+SLIPSTREAM
+The camera has weight now. It falls back when you pull away, closes in
+when you brake, leans a little into a bend and sees wider at speed. Try
+R18 Eastbound for a long fast road. A ring of lamps hangs over the
+middle of Garage Quay, where free drive begins.
+
 PLUM RAIN
 The title screen and garage follow the weather outside. The event list
 names the weather of each race, and so does the panel at the start.
@@ -182,7 +251,7 @@ Park. Turn toward V for Terminal One to see the airport.
 Look for these district landmarks on the way into each junction.
    A to B    Ridge Heights      Five-storey shrine at Shrine Bend
    E to D    Night Market       Moon Market entrance
-   E to F    Glass Mile         Prism towers and skybridge
+   E to F    Glass Mile         Prism towers and glass lobby
    G to H    South Docks        Ferry Pier clock
    M to K    Old Quarter        Vista cinema on Tin Street
    Z to O    Akari Pass         Broadcast tower above the ridge
@@ -231,6 +300,6 @@ garage.pm.bak. If saving fails, check folder permissions and free space.
 Retry from the results screen before leaving.
 
 New career asks before replacing your progress. Back up PlayerData first.
-This preview includes three cars, 27 events, free drive, a test track
-and four songs. Decorative scenery is non-solid. There is no traffic
-or online mode.
+This preview includes three cars, 27 events, free drive with traffic, a
+test track and four songs. Decorative scenery is non-solid. There is no
+online mode.

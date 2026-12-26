@@ -38,7 +38,18 @@ namespace Midnight
             "DENTAL","PHOTO","BOOKS","KARAOKE","GYM","CURRY","SUSHI","STUDIO","LOUNGE","BILLIARDS"};
         // Office names and a few single-purpose boards.
         public static readonly string[] Towers={"KAIYO","NORTH PIER","HALCYON","ORIEL","MERIDIAN","SORANO","TIDEMARK","EASTLIGHT"};
-        public static readonly string[] Boards={"駐車場","営業中","電車","TRAM","P","YORUMI","OPEN","FERRY","夜市","小吃","GLASS MILE","1234567890"};
+        public static readonly string[] Boards={"駐車場","営業中","電車","TRAM","TAXI","P","YORUMI","OPEN","FERRY","夜市","小吃","GLASS MILE","1234567890"};
+
+        // Ridge Heights: hill path, stone steps, harbour view, footbridge.
+        public static readonly string[] Heights={"山道","石階","觀海台","行人天橋"};
+        // Akari Pass: the pass, tea house, rest stop, shrine, mountain vegetables.
+        public static readonly string[] Pass={"あかり峠","茶屋","休憩所","神社","山菜そば"};
+
+        // The harbour and the airport: warehouse, pier, containers, cold store, waterfront,
+        // departures, arrivals, airport, terminal building and bus.
+        public static readonly string[] Port={"貨倉","碼頭","貨櫃","冷藏","海濱","出發","到達","航空","機場","巴士"};
+        // Expressway boards: bay shore, loop, exit and airport.
+        public static readonly string[] Expressway={"湾岸","環状","出口","空港"};
 
         static readonly Dictionary<char,int> slots=new Dictionary<char,int>();
         static readonly float[] advance=new float[Cells*Cells];
@@ -47,7 +58,7 @@ namespace Midnight
 
         static CitySigns()
         {
-            foreach(var list in new[]{Harbour,Lane,Latin,Towers,Boards,China,Guardians,Bends})
+            foreach(var list in new[]{Harbour,Lane,Latin,Towers,Boards,China,Guardians,Bends,Heights,Pass,Port,Expressway})
                 foreach(string word in list)
                     foreach(char c in word)
                     {
@@ -86,10 +97,14 @@ namespace Midnight
             var kana=new HashSet<char>();
             foreach(string word in Lane) foreach(char c in word) kana.Add(c);
             foreach(string word in new[]{Boards[0],Boards[1]}) foreach(char c in word) kana.Add(c);
+            foreach(string word in Pass) foreach(char c in word) kana.Add(c);
+            foreach(string word in Expressway) foreach(char c in word) kana.Add(c);
             foreach(string word in Harbour) foreach(char c in word) kana.Remove(c);
             foreach(string word in China) foreach(char c in word) kana.Remove(c);
             foreach(string word in Guardians) foreach(char c in word) kana.Remove(c);
             foreach(string word in Bends) foreach(char c in word) kana.Remove(c);
+            foreach(string word in Heights) foreach(char c in word) kana.Remove(c);
+            foreach(string word in Port) foreach(char c in word) kana.Remove(c);
 
             var target=RenderTexture.GetTemporary(size,size,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Linear);
             var before=RenderTexture.active;

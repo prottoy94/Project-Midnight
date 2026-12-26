@@ -15,16 +15,18 @@ float2 screenPoint(float4 clip)
 #endif
     return uv;
 }
-float3 smear(float2 uv,float blur,float jitter)
+float3 smear(float2 uv,float blur,float jitter,bool faint)
 {
     // Rough asphalt stretches a reflection vertically much more than sideways.
     float3 sum=0;
     float total=0;
-    for(int i=-4;i<=4;i++)
+    // A faint reflection needs only every second sample.
+    int stride=faint?2:1;
+    [loop] for(int i=-4;i<=4;i+=stride)
     {
-        float t=(i+jitter-.5)/4;
+        float t=(i+(jitter-.5)*stride)/4;
         float w=exp(-1.7*t*t);
-        float2 at=uv+float2(t*blur*.045*(i&1?1:-1),t*blur);
+        float2 at=uv+float2(t*blur*.045*((i/stride)&1?1:-1),t*blur);
         at=clamp(at,.002,.998);
         // Weight by brightness so a single lamp pixel cannot sparkle.
         float3 tap=min(SAMPLE_TEXTURE2D_X_LOD(_CameraOpaqueTexture,sampler_LinearClamp,at,0).rgb,6);
@@ -34,7 +36,7 @@ float3 smear(float2 uv,float blur,float jitter)
     }
     return sum/total;
 }
-float3 reflection(float3 p,float3 r,float rough,float2 pixel)
+float3 reflection(float3 p,float3 r,float rough,float2 pixel,bool faint)
 {
     float3 distant=sky(r);
     if(_MidnightDetail<.5) return distant;
@@ -45,7 +47,7 @@ float3 reflection(float3 p,float3 r,float rough,float2 pixel)
     float2 uv=0, edge=0;
     bool hit=false, hidden=false;
     t*=1+.27*jitter;
-    [loop] for(int i=0;i<30;i++)
+    [loop] for(int i=0;i<25;i++)
     {
         float4 clip=origin+step4*t;
         if(clip.w<=.05) break;
@@ -78,7 +80,7 @@ float3 reflection(float3 p,float3 r,float rough,float2 pixel)
         }
         hidden=behind>0;
         last=t;
-        t*=1.29;
+        t*=1.36;
     }
     if(!hit)
     {
@@ -92,7 +94,7 @@ float3 reflection(float3 p,float3 r,float rough,float2 pixel)
     }
     float2 border=smoothstep(0,.09,uv)*smoothstep(0,.09,1-uv);
     float blur=rough*(.05+.24*saturate(t*.035));
-    return lerp(distant,smear(uv,blur,jitter),border.x*border.y);
+    return lerp(distant,smear(uv,blur,jitter,faint),border.x*border.y);
 }
 
 float marking(float delta,float halfSize,float footprint)
@@ -257,7 +259,7 @@ float3 wetRoad(float3 p,float3 n,float3 v,float2 uv,float dist,float4 pixel)
     // The image already contains most lamps, so keep the direct glint modest.
     c+=lamps.gloss*lerp(.10,1,film)*(_MidnightDetail>.5?.42:.85);
     c+=(lamps.diffuse*.26+beams*.10+.008)*splash;
-    [branch] if(mirror>.004) c=c*(1-mirror)+reflection(p,r,rough,pixel.xy)*mirror*s.shade;
+    [branch] if(mirror>.004) c=c*(1-mirror)+reflection(p,r,rough,pixel.xy,mirror<.09)*mirror*s.shade;
 
     if(_MidnightFootprint.w>0)
     {
@@ -281,14 +283,17 @@ float3 wetRoad(float3 p,float3 n,float3 v,float2 uv,float dist,float4 pixel)
         for(int j=0;j<3;j++)
         {
             float3 rel=p-cars[j].xyz;
-            if(dot(cars[j],cars[j])==0 || abs(rel.y)>1.4 || dot(rel.xz,rel.xz)>30) continue;
+            float4 span=_PaceSpan[j];
+            bool racer=span.z==0;
+            if(racer) span=float4(.87,0,2.12,1);
+            if(dot(cars[j],cars[j])==0 || abs(rel.y)>1.4 || dot(rel.xz,rel.xz)>(span.z+3.36)*(span.z+3.36)) continue;
             float2 f=float2(sin(cars[j].w),cos(cars[j].w));
             float along=dot(rel.xz,f);
             float2 q=abs(float2(dot(rel.xz,float2(f.y,-f.x)),along));
-            float2 edge=q-float2(.76,1.72);
+            float2 edge=q-span.xz+float2(.11,.40);
             float d=length(max(edge,0))+min(0,max(edge.x,edge.y));
-            c*=1-.94*(1-smoothstep(-.42,.36,d));
-            c+=float3(.115,.0035,.004)*tailGlow(q.x,-along-2.14)*(1-.78*soak);
+            c*=1-.94*span.w*(1-smoothstep(-.42,.36,d));
+            c+=float3(.115,.0035,.004)*span.w*tailGlow(q.x,-along-span.z-.02)*(1-.78*soak);
         }
     }
     return c;

@@ -15,6 +15,7 @@ namespace Midnight
         public bool Slide { get; private set; }
         public float ForwardSpeed => Vector3.Dot(body.linearVelocity, transform.forward);
         public float Speed => body.linearVelocity.magnitude;
+        public Vector3 Velocity => body.linearVelocity;
         public float SlipAngle => Mathf.Atan2(Vector3.Dot(body.linearVelocity, transform.right),
             Mathf.Max(1, Mathf.Abs(ForwardSpeed))) * Mathf.Rad2Deg;
         public int Gear => drive.Gear;

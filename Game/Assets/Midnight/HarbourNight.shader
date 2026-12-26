@@ -4,6 +4,9 @@ Shader "Midnight/HarbourNight"
     {
         _BaseColor ("Tint", Color) = (1,1,1,1)
         _Kind ("Surface", Float) = 0
+        // Traffic only: a second colour with a random number, then wheel turn, steering, brake and indicators.
+        _Second ("Second colour", Vector) = (0,0,0,0)
+        _State ("State", Vector) = (0,0,0,0)
     }
     SubShader
     {
@@ -13,6 +16,8 @@ Shader "Midnight/HarbourNight"
         #include "CityNoise.hlsl"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseColor;
+            float4 _Second;
+            float4 _State;
             float _Kind;
         CBUFFER_END
         struct Varyings
@@ -26,6 +31,23 @@ Shader "Midnight/HarbourNight"
         Varyings Vert(float3 pos : POSITION, float3 normal : NORMAL, float2 uv : TEXCOORD0, float4 colour : COLOR)
         {
             Varyings o;
+            [branch] if(_Kind==28 && uv.x>-50)
+            {
+                // A wheel turns around its hub. The front pair also steers.
+                float2 turn;
+                sincos(_State.x,turn.x,turn.y);
+                float3 arm=float3(pos.x,pos.y-uv.y,pos.z-uv.x);
+                arm.yz=float2(arm.y*turn.y-arm.z*turn.x,arm.y*turn.x+arm.z*turn.y);
+                normal.yz=float2(normal.y*turn.y-normal.z*turn.x,normal.y*turn.x+normal.z*turn.y);
+                if(uv.x>0)
+                {
+                    sincos(_State.y,turn.x,turn.y);
+                    float hub=colour.r*1.275*(pos.x<0?-1:1);
+                    arm.xz=float2(hub+(arm.x-hub)*turn.y+arm.z*turn.x,arm.z*turn.y-(arm.x-hub)*turn.x);
+                    normal.xz=float2(normal.x*turn.y+normal.z*turn.x,normal.z*turn.y-normal.x*turn.x);
+                }
+                pos=arm+float3(0,uv.y,uv.x);
+            }
             o.world = TransformObjectToWorld(pos);
             o.clipPos = TransformWorldToHClip(o.world);
             o.normal = TransformObjectToWorldNormal(normal);
@@ -212,11 +234,11 @@ Shader "Midnight/HarbourNight"
                     return half4(behind+i.finish.rgb*i.finish.rgb*power*2.6,1);
                 }
                 CutRails(i,dist);
-                [branch] if((_Kind==2 || _Kind==25) && _MidnightRain.z>.01) n=beaded(p,n,dist);
+                [branch] if((_Kind==2 || _Kind==25 || _Kind==28) && _MidnightRain.z>.01) n=beaded(p,n,dist);
 
                 float3 c;
                 bool road=_Kind==5 || _Kind==20 || _Kind==21 || (_Kind>=10 && _Kind<=15);
-                bool car=_Kind==2 || _Kind==25;
+                bool car=_Kind==2 || _Kind==25 || _Kind==28;
                 [branch] if(road) c=wetRoad(p,n,v,i.road,dist,i.clipPos);
                 else
                 {
@@ -268,7 +290,8 @@ Shader "Midnight/HarbourNight"
                         m.f0=.055;
                         m.mirror=2.1;
                     }
-                    else if(_Kind==25) carMaterial(p,v,i.finish,m,retro);
+                    else if(_Kind==25) carMaterial(p,v,i.finish,base,m,retro);
+                    else if(_Kind==28) trafficMaterial(p,n,v,i.finish,m,retro);
                     else if(_Kind==22)
                     {
                         float wear=noise(p.xz*7.4)*.55+gravel(p.xz,dist)*.45;

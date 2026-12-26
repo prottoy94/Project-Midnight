@@ -8,7 +8,8 @@
 float4 _MidnightFootprint;  // player centre, half length
 float4 _MidnightDirection;  // player heading, half track
 float4 _MidnightLight;      // underglow
-float4 _PaceA,_PaceB,_PaceC; // rival centre, yaw
+float4 _PaceA,_PaceB,_PaceC; // centre and yaw of the rivals, or of the nearest traffic
+float4 _PaceSpan[3];         // traffic: half width, half height and half length, then how far it has faded in
 float _MidnightDetail;      // 1 on High
 float4 _LampMap;            // origin x and z, squares per metre, lamps are present
 float4 _LampSize;           // columns, rows, one texel of _LampRest
@@ -121,7 +122,11 @@ Illumination cityLight(float3 p,float3 n,float3 v,float rough,float f0,bool onCa
     if(any(cell<0) || cell.x>=(int)_LampSize.x || cell.y>=(int)_LampSize.y) return o;
     // Lamps that found no room in this square arrive together as one soft light.
     float2 tiles=LOAD_TEXTURE2D_LOD(_LampCells,int2(cell.x*6+5,cell.y),0).xy;
-    int tile=(int)(_MidnightDetail>.5?tiles.x:tiles.y);
+    // From 42 m the long list is not worth its time. The short one with its own soft light
+    // adds up to the same brightness. Whole squares change over, so both always match.
+    float2 off=(cell+.5)/_LampMap.z+_LampMap.xy-GetCameraPositionWS().xz;
+    bool fine=_MidnightDetail>.5 && dot(off,off)<42*42;
+    int tile=(int)(fine?tiles.x:tiles.y);
     [branch] if(tile>=0)
     {
         float2 spot=float2(tile&127,tile>>7)*5+.5+(place-cell)*4;
@@ -147,7 +152,8 @@ Illumination cityLight(float3 p,float3 n,float3 v,float rough,float f0,bool onCa
             for(int j=1;j<4;j++)
             {
                 g=p-cars[j].xyz;
-                if(dot(cars[j],cars[j])>0 && dot(g,g)<150) shades|=1<<j;
+                float span=_PaceSpan[j-1].z;
+                if(dot(cars[j],cars[j])>0 && dot(g,g)<150+6*span*span) shades|=1<<j;
             }
     }
 
@@ -157,7 +163,7 @@ Illumination cityLight(float3 p,float3 n,float3 v,float rough,float f0,bool onCa
     // Flat car windows show each lamp at about its real size, with no wide glow.
     float trim=onCar && rough<.09?5000:0;
     float nv=max(.06,dot(n,v));
-    int rows=_MidnightDetail>.5?3:2;
+    int rows=fine?3:2;
     [loop] for(int r=0;r<rows;r++)
     {
         float4 set=LOAD_TEXTURE2D_LOD(_LampCells,int2(cell.x*6+(rows>2?r:3+r),cell.y),0);
@@ -168,11 +174,12 @@ Illumination cityLight(float3 p,float3 n,float3 v,float rough,float f0,bool onCa
             id&=32767;
             int2 at=int2((id&1023)*2,id>>10);
             float4 pos=LOAD_TEXTURE2D_LOD(_LampList,at,0);
-            float4 tone=LOAD_TEXTURE2D_LOD(_LampList,at+int2(1,0),0);
             float3 l=pos.xyz-p;
             float d2=dot(l,l);
             float fade=saturate(1-d2*d2/(pos.w*pos.w*pos.w*pos.w));
             if(fade<=0) continue;
+            // Many lamps of a square do not reach this pixel, so their colour is only read now.
+            float4 tone=LOAD_TEXTURE2D_LOD(_LampList,at+int2(1,0),0);
             l*=rsqrt(max(d2,.0001));
             fade*=fade;
             float e=fade/(d2+.6);
@@ -197,9 +204,11 @@ Illumination cityLight(float3 p,float3 n,float3 v,float rough,float f0,bool onCa
                 {
                     if((shades&(1<<c))==0) continue;
                     float2 f=c==0?normalize(_MidnightDirection.xz+float2(0,.00001)):float2(sin(cars[c].w),cos(cars[c].w));
-                    float3 size=c==0?player:float3(.87,.42,1.98);
-                    float3 rel=p-cars[c].xyz-float3(0,.36,0);
-                    open*=1-.93*carShadow(rel,f,size,l);
+                    float4 span=_PaceSpan[max(c,1)-1];
+                    bool racer=span.z==0;
+                    float3 size=c==0?player:racer?float3(.87,.42,1.98):span.xyz;
+                    float3 rel=p-cars[c].xyz-float3(0,size.y-.06,0);
+                    open*=1-.93*(racer?1:span.w)*carShadow(rel,f,size,l);
                 }
                 e*=open;
             }
@@ -255,7 +264,8 @@ float3 headlights(float3 p,float3 n)
             float3 g=p-cars[j].xyz;
             if(dot(cars[j],cars[j])==0 || dot(g,g)>3600) continue;
             float3 f=float3(sin(cars[j].w),0,cos(cars[j].w));
-            light+=headlight(p,n,cars[j].xyz+f*2.12+float3(0,.27,0),f,5);
+            float4 span=_PaceSpan[j];
+            light+=headlight(p,n,cars[j].xyz+f*(span.z>0?span.z:2.12)+float3(0,.27,0),f,span.z>0?4*span.w:5);
         }
     }
     return light;

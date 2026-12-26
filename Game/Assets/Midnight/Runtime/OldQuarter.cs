@@ -104,6 +104,8 @@ namespace Midnight
             {
                 bool corner=lot.Name[0]=='@';
                 float kerb=corner?7:6,deep=lot.Front.y+30;
+                // The ferry tunnel lies below the docks, so nothing there may go deep.
+                if(DistrictLayout.Docks(lot.Name)) deep=.7f;
                 Box(0x565C63,Ground,0,-.53f,(kerb-lot.Depth)*.5f,lot.Width,1.3f,lot.Depth+kerb);
                 Box(0x4A4C50,Cement,0,-.6f-deep*.5f,-lot.Depth*.5f,lot.Width-.06f,deep,lot.Depth-.06f);
             }
@@ -211,19 +213,30 @@ namespace Midnight
                     case CityStyle.Shoprow:Shoprow();break;
                     case CityStyle.Stalls:MarketStalls();break;
                     case CityStyle.MoonGarden:MoonGarden();break;
+                    case CityStyle.Highrise:HighPodium();break;
+                    case CityStyle.StoneWall:StoneWall();break;
+                    case CityStyle.HillStairs:HillStairs();break;
+                    case CityStyle.HarbourTerrace:HarbourTerrace();break;
+                    case CityStyle.Godown:Godown();break;
+                    case CityStyle.Depot:BoxDepot();break;
+                    case CityStyle.LorryPark:LorryPark();break;
+                    case CityStyle.Fuel:FuelStation();break;
+                    case CityStyle.BoxYard:BoxYard();break;
                     default:OfficeTower();break;
                 }
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
                 var over=Vector3.Max(shell.Overhang(first,lot,CityPlot.Reach),trim.Overhang(small,lot,CityPlot.Reach));
                 // Tree crowns may lean over the boundary. Nothing else does.
-                bool leafy=plot.Style==CityStyle.Garden || plot.Style==CityStyle.MoonGarden || plot.Style==CityStyle.TramStop || plot.Style==CityStyle.Office;
+                bool leafy=plot.Style==CityStyle.Garden || plot.Style==CityStyle.MoonGarden || plot.Style==CityStyle.TramStop || plot.Style==CityStyle.Office ||
+                    plot.Style>=CityStyle.Highrise;
                 if(Mathf.Max(over.x,over.y,over.z)>(leafy?2.5f:.14f))
                 {
                     var last=Misfits.TryGetValue(plot.Style,out var old)?old:Vector3.one*-100;
                     Misfits[plot.Style]=Vector3.Max(last,over);
                 }
 #endif
-                if(plot.Style!=CityStyle.Lane && plot.Style!=CityStyle.TramStop && plot.Style!=CityStyle.Parking && plot.Style!=CityStyle.Stalls) Kerbside(plot.Style);
+                if(plot.Style!=CityStyle.Lane && plot.Style!=CityStyle.TramStop && plot.Style!=CityStyle.Parking && plot.Style!=CityStyle.Stalls && plot.Style!=CityStyle.HillStairs &&
+                    plot.Style<CityStyle.Godown) Kerbside(plot.Style);
             }
 
             // Upper floors stand over the pavement on a row of columns.
@@ -750,15 +763,65 @@ namespace Midnight
             }
 
             // Vehicles face along the street, or out of a parking bay.
-            void Vehicle(float x,float z,int type,int paint,bool street)
+            // The lower body of a parked car, drawn as slices from nose to tail.
+            static readonly float[,] Slices={{2.20f,.66f,.40f,.56f,.62f},{2.04f,.80f,.26f,.64f,.74f},{1.24f,.87f,.23f,.75f,.89f},{-.10f,.89f,.23f,.78f,.92f},
+                {-1.44f,.88f,.24f,.79f,.93f},{-2.02f,.81f,.29f,.76f,.91f},{-2.20f,.70f,.44f,.68f,.84f}};
+            void CarBody(int paint)
+            {
+                // Width, height and distance of point k on the right half of slice i.
+                Vector3 P(int i,int k,int side)
+                {
+                    float w=Slices[i,1],y=k==0?Slices[i,2]:k==1?Mathf.Lerp(Slices[i,2],Slices[i,3],.55f):k==2?Slices[i,3]:Slices[i,4];
+                    return At(side*w*(k==0?.93f:k==1?1:k==2?.97f:.82f),y,Slices[i,0]);
+                }
+                var middle=At(0,.55f,0);
+                void Skin(Vector3 a,Vector3 b,Vector3 c,Vector3 d)
+                {
+                    // The outside of the car faces away from its middle.
+                    var out0=(a+b+c+d)*.25f-middle;
+                    if(Vector3.Dot(Vector3.Cross(b-a,c-a),out0)<0) shell.Quad(a,d,c,b); else shell.Quad(a,b,c,d);
+                    shell.Coat(paint,Alloy);
+                }
+                int last=Slices.GetLength(0)-1;
+                for(int i=0;i<last;i++)
+                {
+                    for(int side=-1;side<=1;side+=2)
+                        for(int k=0;k<3;k++) Skin(P(i,k,side),P(i,k+1,side),P(i+1,k+1,side),P(i+1,k,side));
+                    Skin(P(i,3,-1),P(i,3,1),P(i+1,3,1),P(i+1,3,-1));
+                }
+                foreach(int i in new[]{0,last})
+                    for(int k=0;k<3;k++) Skin(P(i,k,-1),P(i,k+1,-1),P(i,k+1,1),P(i,k,1));
+            }
+
+            void Vehicle(float x,float z,int type,int paint,bool street,float ground=.14f)
             {
                 var home=lot;
                 int spin=(seed+(int)(x*3))%2==0?1:-1;
-                lot=new MarketLot(home.Point(x,.14f,z),street?home.Across*spin:home.Face,0,0,0,seed,"",0);
+                lot=new MarketLot(home.Point(x,ground,z),street?home.Across*spin:home.Face,0,0,0,seed,"",0);
                 void Wheels(float half,float axle)
                 {
                     for(int s=-1;s<=1;s+=2)
-                        for(int t=-1;t<=1;t+=2) Box(0x15171A,Timber,s*half,.32f,t*axle,.2f,.62f,.64f);
+                        for(int t=-1;t<=1;t+=2)
+                        {
+                            // A round tyre in a dark arch, with a lighter wheel in it.
+                            const int cuts=8;
+                            Vector3 Rim(int i,float r,float x0)=>At(s*x0,.32f+r*Mathf.Sin((i+.5f)*2*Mathf.PI/cuts),t*axle+r*Mathf.Cos((i+.5f)*2*Mathf.PI/cuts));
+                            var hub=At(0,.32f,t*axle);
+                            void Side(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 out0,int rgb,int finish)
+                            {
+                                if(Vector3.Dot(Vector3.Cross(b-a,c-a),out0)<0) shell.Quad(a,d,c,b); else shell.Quad(a,b,c,d);
+                                shell.Coat(rgb,finish);
+                            }
+                            float face=half+.11f;
+                            // The body hides the top of the tread.
+                            for(int i=3;i<8;i++) Side(Rim(i,.33f,face),Rim(i+1,.33f,face),Rim(i+1,.33f,half-.12f),Rim(i,.33f,half-.12f),Rim(i,.33f,half)-At(s*half,.32f,t*axle),0x15171A,Timber);
+                            void Disc(float r,float x0,int rgb,int finish)
+                            {
+                                for(int i=0;i<6;i+=2) Side(Rim(0,r,x0),Rim(i+1,r,x0),Rim(i+2,r,x0),Rim(i+3,r,x0),Rim(0,r,x0)+Rim(4,r,x0)-hub*2,rgb,finish);
+                            }
+                            Disc(.33f,face,0x15171A,Timber);
+                            Disc(.21f,face+.012f,0x8D9498,Alloy);
+                        }
                 }
                 void Ends(float half,float y,float length)
                 {
@@ -797,24 +860,29 @@ namespace Midnight
                 else
                 {
                     bool taxi=type==3;
-                    Wheels(.8f,1.36f);
-                    Box(paint,Alloy,0,.66f,0,1.76f,.56f,4.4f);
-                    Box(paint,Alloy,0,.92f,.1f,1.66f,.16f,4);
-                    // Cabin glass leans in towards the roof.
-                    float a=.80f,b=.60f,y0=.98f,y1=1.44f;
+                    Wheels(.80f,1.36f);
+                    CarBody(paint);
+                    // Cabin glass leans in towards the roof, between painted pillars.
+                    float a=.76f,b=.58f,y0=.90f,y1=1.40f;
                     Vector3 P(float px,float y,float pz)=>At(px,y,pz);
-                    Vector3 fl=P(-a,y0,1.12f),fr=P(a,y0,1.12f),rl=P(-a,y0,-1.62f),rr=P(a,y0,-1.62f);
-                    Vector3 Fl=P(-b,y1,.42f),Fr=P(b,y1,.42f),Rl=P(-b,y1,-1.02f),Rr=P(b,y1,-1.02f);
+                    Vector3 fl=P(-a,y0,1.16f),fr=P(a,y0,1.16f),rl=P(-a,y0,-1.66f),rr=P(a,y0,-1.66f);
+                    Vector3 Fl=P(-b,y1,.36f),Fr=P(b,y1,.36f),Rl=P(-b,y1,-.98f),Rr=P(b,y1,-.98f);
                     shell.Quad(fl,Fl,Fr,fr,true);shell.Quad(rl,Rl,Rr,rr,true);
                     shell.Quad(fl,Fl,Rl,rl,true);shell.Quad(fr,Fr,Rr,rr,true);
                     shell.Coat(0x39464E,Tinted);
-                    Box(taxi?0xE9E2CC:paint,Alloy,0,y1+.01f,-.3f,1.26f,.05f,1.5f);
+                    foreach(var (foot,top) in new[]{(fl,Fl),(fr,Fr),(rl,Rl),(rr,Rr)}) shell.Limb(foot,top,.05f,.045f,4,paint,Alloy,0);
+                    for(int s=-1;s<=1;s+=2) shell.Limb(P(s*(a+.01f),y0,-.32f),P(s*(b+.01f),y1,-.32f),.035f,.03f,4,0x1B1F22,Alloy,0);
+                    int roof=taxi?0xD5D8D6:paint;
+                    Box(roof,Alloy,0,y1+.015f,-.31f,1.20f,.05f,1.40f);
                     if(taxi)
                     {
                         Box(0xFFE9B8,Light,0,y1+.13f,-.1f,.62f,.17f,.2f);
                         lamps.Glow(At(0,1.9f,0),0xFFDDA0,1.4f,6);
                     }
-                    Ends(.62f,.74f,2.21f);
+                    Ends(.60f,.64f,2.16f);
+                    Box(0x1B1F22,Alloy,0,.45f,2.17f,1.05f,.13f,.05f);
+                    Box(0xE9E6DA,Tile,0,.45f,2.20f,.42f,.10f,.02f);
+                    Box(0xE6C34C,Tile,0,.52f,-2.17f,.42f,.10f,.04f);
                 }
                 lot=home;
             }

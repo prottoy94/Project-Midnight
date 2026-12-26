@@ -66,6 +66,7 @@ namespace Midnight
                     pan=Vector3.Dot(delta,player.transform.right);
                 }
             }
+            if(stage==Stage.Roam) traffic?.Hear(player.Centre,player.transform.right,ref gap,ref pan);
             // The canopy of the garage takes the edge off the rain.
             sound.Weather(streets.Weather.Heard*(InBay?.6f:1),streets.Weather.Now.Wet);
             sound.Mix(player,Data.Volume,InBay || stage==Stage.Result,input.Forward,zone,gap,pan,paused);
@@ -86,7 +87,8 @@ namespace Midnight
             for(int i=0;i<3;i++)
             {
                 var rival=bots[i].Car;
-                Vector3 p=rival.Centre;
+                // Where the car is drawn. The physics body can be half a metre ahead of it.
+                Vector3 p=rival.transform.position;
                 Shader.SetGlobalVector(i==0?"_PaceA":i==1?"_PaceB":"_PaceC",
                     rival.gameObject.activeSelf?new Vector4(p.x,p.y,p.z,rival.transform.eulerAngles.y*Mathf.Deg2Rad):Vector4.zero);
             }

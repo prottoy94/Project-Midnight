@@ -98,6 +98,13 @@ namespace Midnight
             }
             if(stage==Stage.Roam)
             {
+                if(traffic!=null && traffic.Open)
+                    foreach(var car in traffic.Cars)
+                    {
+                        if(!car.Shown || (car.Centre-here).sqrMagnitude*zoom*zoom>(r-6)*(r-6)) continue;
+                        var p=Spot(car.Centre,r);
+                        Sign.Disc(p.x,p.y,3,Sign.Mist,Sign.Night,1);
+                    }
                 var goal=Spot(destination=='G'?QuayStreets.Bay:CityRoads.Node(destination),r-9);
                 Sign.Disc(goal.x,goal.y,11,Sign.Amber,Sign.Night,1.6f);
                 Sign.Text(goal.x,goal.y,destination.ToString(),15,Sign.Ink,0,6.4f);
@@ -489,9 +496,10 @@ namespace Midnight
 
         void OnGUI()
         {
+            if(Curtain.Up && !Check) { Curtain.Draw();return; }
             if(Check || !player) return;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
-            if(study) return;
+            if(study || bare) return;
 #endif
             Sign.Begin();
             try { Screens(); }

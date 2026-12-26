@@ -1,6 +1,6 @@
 # Project Midnight | Game and production plan
 
-**Phase 9.5 · Plum Rain** | 23 December 2026 | Working title | [Development instructions](CODEX.md)
+**Phase 9.6c · Salt and Steel** | 25 December 2026 | Working title | [Development instructions](CODEX.md)
 
 [City sketch](#city-sketch) · [Race routes](#measured-event-book) · [Gameplay](#3-how-the-game-plays) · [Technical design](#4-technical-design) · [Phases](#5-phased-production) · [Tests](#repeatable-verification-matrix) · [Progress](#7-phase-ledger)
 
@@ -405,12 +405,12 @@ The user asked for a more realistic look. The city, routes, handling and saves s
 | --- | --- | --- | --- |
 | 1 · preview ready | P9.4 · Real night light | One shared light model. Every street lamp, shop front and large sign lights the road, walls and cars around it. Cars cast shadows from each lamp. Wet asphalt reflects the actual scene. Corner shading, film-style exposure, neutral night sky and headlights that light what is ahead. | Lamp pools, shadows and reflections line up with their sources on High. Low keeps the same lamps without screen effects. Signs, lanes and all five approaches to D stay readable. All 22 routes still finish. 1080p High stays within 16.7 ms. |
 | 2 · preview ready | P12a · Car bodies | Redraw all three cars in the language of current production cars. Continuous curved panels, real wheel arches, slim lamps, light bars, flush handles, large wheels with visible brakes and a cabin behind the glass. Keep collision sizes, part indices and handling. | All three cars and every fitted part look right in the garage and at speed. |
-| 3 · first of three stages ready | P9.6 · Two cities | Give every district its own character drawn from Hong Kong and Tokyo. Built in three stages, listed below. | Each district is recognisable from a still picture without its name. Each stage passes the same street survey, driving captures and frame-time target. |
+| 3 · preview ready | P9.6 · Two cities | Give every district its own character drawn from Hong Kong and Tokyo. Built in three stages, listed below. | Each district is recognisable from a still picture without its name. Each stage passes the same street survey, driving captures and frame-time target. |
 | 4 · first of two stages ready | P9.8 · Chinatown and the hill roads | A new district west of Paper Mill that shows Chinatown and its culture, and scenic mountain roads that climb out of its north gate. Built in two stages, listed below. | Chinatown and each scenic section are recognisable from a still picture without their names. New roads meet the road design rules, connect at both ends and carry at least one event each. Existing roads, routes and saves do not change. High stays within 16.7 ms. |
 | 5 · preview ready | P15a · Interface | Redesign the title, garage, car and parts screens, city map and racing display as one set. | Every screen works with keyboard and controller. Speed, position and turn cues read at a glance at 180 km/h. HUD size, reduced flashes and high-contrast options still apply. |
 | 6 · preview ready | P9.9 · Towers, skyline and trees | Added on 23 December 2026 after the user found the city too repetitive. Windows light up by company and by flat, towers differ in shape and facade, the far skyline has real depth and every tree grows branches and leaves. | Neighbouring towers rarely share a finish. Trees differ along one street. Frame times stay inside the target on both presets. |
 | 7 · preview ready | P9.5 · Weather and air | Rain, puddles, tyre spray, mist and light shafts, with a dry option and a reduced-effects setting. | Turn cues stay visible in the heaviest setting. |
-| 8 | P9.7 · Speed and polish | Motion blur and camera weight. Light for the dark middle of Garage Quay, a loading picture for the pause at the very first start, and room on R01, which is close to its limit on High. Then a final memory and frame-time pass. | Both presets meet their targets on every sampled route. |
+| 8 · preview ready | P9.7 · Speed and polish | Motion blur and camera weight. Light for the dark middle of Garage Quay, a loading picture for the pause at the very first start, and room on R01, which is close to its limit on High. Then a final memory and frame-time pass. | Both presets meet their targets on every sampled route. |
 
 #### Direction added after Lamplight · 22 December 2026
 
@@ -424,11 +424,11 @@ Real places and cars are references for proportion, density and mood. Do not rep
 | --- | --- | --- | --- |
 | P9.6a · preview ready | Old Quarter, J–M | Hong Kong tenement streets, Tokyo back lanes | Shop-houses with deep balconies, stacked signs reaching over the road, bamboo scaffolding, air conditioners, a tram line with overhead wires, utility poles |
 | P9.6a · preview ready | Glass Mile, E–F | Tokyo entertainment and office blocks, Hong Kong's business district | Narrow buildings with a sign for every floor, wall-sized screens, a crossing painted in every direction, covered footbridges between towers |
-| P9.6b | Ridge Heights, A–B–C | Hong Kong's hillside housing | Very tall, thin apartment towers on slopes, stone walls with tree roots, covered stairways, a view down to the harbour |
-| P9.6b | Akari Pass, N–O–P–Z | Mountain roads west of Tokyo | Cedar forest, shrine gates, lit vending machines at lay-bys, guard-rail markers, a tea house car park |
-| P9.6c | South Docks, G–H–I | Hong Kong's container port | Coloured container stacks, gantry cranes, floodlit yards, ferry piers |
-| P9.6c | Skyway, D–F | Tokyo's elevated expressways | Noise walls, large overhead signs, office windows level with the deck, curves between towers |
-| P9.6c | East Harbour and Airport, Q–Y | Hong Kong's waterfront estates, Tokyo Bay | Repeating housing blocks in painted colours, a promenade, a floodlit bridge, terminals and aprons |
+| P9.6b · preview ready | Ridge Heights, A–B–C | Hong Kong's hillside housing | Very tall, thin apartment towers on slopes, stone walls with tree roots, covered stairways, a view down to the harbour |
+| P9.6b · preview ready | Akari Pass, N–O–P–Z | Mountain roads west of Tokyo | Cedar forest, shrine gates, lit vending machines at lay-bys, guard-rail markers, a tea house car park |
+| P9.6c · preview ready | South Docks, G–H–I | Hong Kong's container port | Coloured container stacks, gantry cranes, floodlit yards, ferry piers |
+| P9.6c · preview ready | Skyway, D–F | Tokyo's elevated expressways | Noise walls, large overhead signs, office windows level with the deck, curves between towers |
+| P9.6c · preview ready | East Harbour and Airport, Q–Y | Hong Kong's waterfront estates, Tokyo Bay | Repeating housing blocks in painted colours, a promenade, a floodlit bridge, terminals and aprons |
 
 Night Market keeps its P9.3 design and gains lantern alleys and signs over the road in P9.6a. Parked taxis, minibuses, vending machines and convenience stores can appear in any stage. Moving traffic remains P10.
 
@@ -555,7 +555,9 @@ Do not trade away offline play, a coherent city, enjoyable driving, reliable sav
 | P15a · Night Line | Windows preview | One interface for the title, garage, workshop, events, city map, driving display, pause and results. Fifth phase of the realism programme. |
 | P9.9 · Living Skyline | Windows preview | Varied towers and lit windows, a deep far skyline, and trees with branches and leaves. Sixth phase of the realism programme. |
 | P9.5 · Plum Rain | Windows preview | Dry, wet, rainy, stormy and misty nights with puddles, spray, halos and beams, plus a fix for the crash on closing. Seventh phase of the realism programme. |
-| P9.6b, P9.6c and P9.7 · Environment | Proposed | Rebuild the remaining districts and profile the city. |
+| P9.7 · Slipstream | Windows preview | Motion blur, camera weight, lamps over Garage Quay, a loading picture, no freeze at the first start and evenly paced frames. Eighth phase of the realism programme. |
+| P9.6b · Stone and Cedar | Windows preview | Ridge Heights as a Hong Kong hillside and Akari Pass as a cedar forest road with a shrine and a tea house. Ninth phase of the realism programme. |
+| P9.6c · Salt and Steel | Windows preview | South Docks as a container port, the Skyway between towers, East Harbour with estates, promenade and bay bridge, and the Airport as an island. Tenth phase of the realism programme. |
 | P10 · Traffic and activity | Proposed | Test ambient drivers and interactions with races. |
 | P11–P17 · Further development and release | Proposed | See the sequence in section 5. Clean disconnected verification remains open. |
 
@@ -567,6 +569,195 @@ At the user's request, 12.53 GiB was freed on D:, which left 84.6 GiB free. The 
 - Two development players remain, `P1-20261222-144015-602` for Night Line and `P1-20261222-125923-974` for Dragon Gate. Older entries name players that no longer exist. Use one of these two with `-Player`.
 - Setup-Phase1.cmd needs a fresh download of the installers only if Unity has to be installed again.
 - Test evidence in `LocalOnly/QA`, the Unity installation and the `Library` cache were kept. All 90 Edit Mode tests passed afterwards in `20261222-210752-680`.
+
+### P9.6c · Salt and Steel · 25 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightSaltAndSteel-20261225-151450-568/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. Choose Free drive and open the city map with Tab. Set H for the port, F for the Skyway, S then T for the bay, and V then Y for the airport. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder.
+
+**Review** — Open `LocalOnly/QA/20261225-203843-311/SaltAndSteel.html`. Pick a place and drag across the picture to compare before and now. A small demo explains the check that keeps roads clear. The page contains its own pictures.
+
+**Request** — On 25 December the user asked to start P9.6c, the last of the district rebuilds.
+
+**South Docks, G–H–I** — Drawn from Hong Kong's container port. Godowns, box depots, a lorry park and a fuel station stand beside the road. Behind them lie container stacks under rubber-tyred gantries, ship cranes, two container ships and floodlight masts. The ferry hall at H has a clock tower and piers with ferries.
+
+**Skyway, D–F** — Drawn from Tokyo's elevated expressways. Towers now stand close on both sides, with office windows level with the deck. Noise walls, sign gates in green, arrow boards on the bends and emergency phone boxes line the road.
+
+**East Harbour, Q–U** — Drawn from Hong Kong's waterfront estates and Tokyo Bay. Estates in painted colours repeat along R–F, I–S and part of R–S, each with shops, a ball court or a bus station at its foot. More blocks stand on cut slopes above the hill roads. A promenade with palms, a marina, a cable bridge with two pylons, a breakwater, a lighthouse and a new observation wheel follow the water.
+
+**Airport, V–W–X–Y** — The roads now cross an island instead of open water. It has a runway with lights, two aprons with parked aircraft, a glass terminal nearly 1.5 km long beside W–V, car parks, nine cargo sheds, hangars, a fuel farm, a control tower and an old airliner on show at Y. The six airline names are invented. Halcyon and Meridian turned out to be the names of real airlines, so aircraft and ships no longer carry them.
+
+**Check for clear roads** — RoadChecks now tests the new scenery point by point against the space above every road and junction, 13.6 m to each side and up to 5.4 m high. It names the road and the place and fails if anything reaches in. The final build passed with 7.8 million points.
+
+**Unchanged** — Road lines, widths, collision walls, routes, medal times and saves. The new scenery has no collision and stands behind the existing rails.
+
+**Implementation** — Shoreline.cs runs the four builders in steps and holds shared parts such as fences, lamps, masts, palms and shelters. SouthDocks.cs, Skyway.cs, EastHarbour.cs and Airport.cs build one district each. ShoreCheck.cs holds the check for clear roads and exists only in development builds. DistrictLayout plans the towers beside the Skyway and more godowns at the docks. The old towers and airport blocks in OuterDistrict.cs are gone. No shader changed, so the recorded surface lists still apply. No asset was downloaded. PresetChecks measures six new places: R04-Docks, R04-Skyway, R18-Bridge, R18-Estates, R20-Terminal and R21-Runway.
+
+**Corrected during the phase** — The new check found a runway floodlight standing in the road from X to Y, tree crowns hanging into R–F and I–S, and a quay wall inside the ferry tunnel. Its first version stopped after 40 lines and so hid the floodlight. It now prints one line for each place. Aircraft and terminal glass first came out flat and grey, the airport fences shimmered in the distance and a taxi sign had no X, because that letter was missing from the sign sheet. Hill blocks showed bare black bases.
+
+**Reproduce** — Close the editor and run these from the project root.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Outlook -Views 'Docks|Sky|East|Air' -Player 'LocalOnly\Builds\P1-20261225-092807-185\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -OnlyPreset High -Player 'LocalOnly\Builds\P1-20261225-092807-185\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -OnlyPreset High -HeavyRain -Player 'LocalOnly\Builds\P1-20261225-092807-185\Midnight.exe'
+.\Tools\Phase1.ps1 RoadChecks -Player 'LocalOnly\Builds\P1-20261225-092807-185\Midnight.exe'
+~~~
+
+**Evidence** — All paths are under `LocalOnly/QA`.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Edit Mode tests | 124 of 124 on the finished code | `20261225-152707-846` |
+| Pictures of the four districts | 77 on High and 17 on Low | `20261225-203843-311` |
+| All 27 events, High, own weather | Passed, no recoveries. 20 samples, p99 at most 14.28 ms | `20261225-204122-260` |
+| All 27 events, High, heavy rain | Passed, no recoveries. 20 samples, p99 at most 13.95 ms | `20261225-204609-333` |
+| All 27 events, Low, own weather | Passed, no recoveries. 20 samples, p99 at most 6.97 ms | `20261225-205057-559` |
+| All 27 events, Low, heavy rain | Passed, no recoveries. 20 samples, p99 at most 6.96 ms | `20261225-205513-115` |
+| Interface screens at 720p and 1080p | Passed | `20261225-205929-403` |
+| Career journey and reload | Passed | `20261225-210218-914` |
+| Road survey, clear roads and 27 races in free play | Passed, no recoveries. 7.8 million points of scenery checked | `20261225-210529-928` |
+| Interface and road pictures | Passed | `20261225-211152-710` |
+| First start into the garage and a first race in heavy rain, High | Passed. 2 of 1,440 frames took longer than 25 ms, the slowest 35 ms | `20261225-210935-trial` |
+| Release package, start-up test | Passed | `20261225-211440-720` |
+| 0–100 km/h and braking | 12.4667 s and 67.09 m, unchanged at 30, 60 and 120 frames per second | `20261225-210935-trial` |
+
+All of these except the tests, the interface pictures and the package ran on `P1-20261225-092807-185`, built from the finished code.
+
+
+**Races** — The target is a p99 under 16.6 ms. All 80 samples met it on the first run, so nothing had to be repeated. The highest p99 was 14.28 ms on High, at 72 frames per second, and 6.97 ms on Low, at 144. The six new places are part of these numbers. Peak memory was 944 MiB on High and 892 MiB on Low, against 922 and 865 MiB in P9.6b.
+
+**Interrupted run** — The desktop app closed during the first picture run of the final build. No project file was lost. The pictures were taken again from the start and every later check ran once, on the same build.
+
+**Frame times** — Standing still on High with the frame cap off, before and now, in milliseconds. The two sets were not taken in turns, so a difference of a few tenths may be heat.
+
+| View | Before | Now | Now, p95 |
+| --- | --- | --- | --- |
+| South Docks, average of 14 views | 5.52 | 5.97 | |
+| Slowest there, Ferry Pier looking north | 7.27 | 7.51 | 7.64 |
+| Skyway, average of 10 views | 6.53 | 6.95 | |
+| Slowest there, Glass Mile below the deck | 8.81 | 8.59 | 8.82 |
+| East Harbour, average of 27 views | 5.57 | 5.81 | |
+| Slowest there, R to F | 6.83 | 7.84 | 8.05 |
+| Airport, average of 22 views | 5.13 | 5.34 | |
+| Slowest there, V to W at the terminal | 5.82 | 6.39 | 6.58 |
+
+**Size** — The harbour, the airport and the towers beside the Skyway add about 3.5 million corner points and 1.1 seconds of building time behind the loading picture. Most of them are estates and hill planting. Started in turns, twice each, the game was ready after 17.9 seconds on average, against 16.4 for the P9.6b build and one reading of 14.2 in P9.7. Keep an eye on this in the next phases.
+
+**Packaging** — The ZIP holds 190 files in 50.1 MiB and matches its folder. It has no player data, logs or debug files. SHA-256 `7FAFFA3B6287A037372971C6F2E46A743B7396FB9821DFCC69726174F1B1FB5B`.
+
+**Limits and next step** — D: had 49.3 GiB free at the last check, against 54 GiB at the start of this phase. No downloads, spending, new dependencies or publication. Nothing is committed. The Stone and Cedar package is the recovery build. Every district now has its own character. Next is P9.8b North Crest after a drive on Nine Bends, or P10 with moving traffic.
+
+**Names to review** — Halcyon and Meridian still stand on some office towers, where an earlier phase put them, and on the Skyway sign gates. Meridian is also on one board in East Harbour. There they name a building or a direction and not an airline. They are common words that several real companies use, so they should be replaced before any public release.
+
+**Pending a person** — Whether the drive through the four districts feels right at speed, plus controller, sound, other PCs and screen shapes, and play without a network.
+
+### P9.6b · Stone and Cedar · 25 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightStoneAndCedar-20261225-070959-173/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. Choose Free drive, open the city map with Tab and set A, B or C for Ridge Heights or O for Akari Pass. From O, turn back for the view over the city, then go down to Z for the tea house. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder.
+
+**Review** — Open `LocalOnly/QA/20261225-121813-056/StoneAndCedar.html`. Pick a place and drag across the picture to compare before and now. A small demo shows how far trees become simpler. The page contains its own pictures.
+
+**Request** — On 25 December the user chose Ridge Heights as the next phase.
+
+**Ridge Heights** — Drawn from Hong Kong's hillside housing. Slim towers of 34 to 50 floors stand on shop floors and parking decks above A–B and B–C. Old stone walls hold the slope between them, with buttresses, drain holes and fig trees whose roots hang down the blocks. Covered stairs with an escalator climb the hill. On the other side of the road, terraces with benches look over the lower city. A covered footbridge on each road joins a stairway to a terrace. Far towers in front of the terraces stay low, so the view is open.
+
+**Akari Pass** — Drawn from the mountain roads west of Tokyo. Nine roads, J–N, N–O, O–P, P–Q, N–A, B–Z, Z–O, Z–P and P–C, now run through cedar forest, maples, broadleaf woods and a windy crest with pines and tall grass. A mossy wall holds the uphill side. A steel guard rail with coloured markers follows the drop. Concrete beams hold the steepest cuttings. There are lay-bys with lit drinks machines, orange mirrors on the bends, two red gates over the road, a shrine at O and a tea house with a car park at Z.
+
+**Mountains** — The land beside each pass rises on one side and falls on the other. Forest covers the hills up to 820 m from the roads, and only Ridge Heights climbs them. The hills in front of the lookouts at O and P are lower, so the city is in view, and a test keeps it that way.
+
+**Parked cars** — Every parked car and taxi in the city has a shaped body, round wheels, window pillars and number plates in place of boxes.
+
+**Unchanged** — Road lines, widths, collision walls, routes, medal times and saves. The guard rail stands in front of the same invisible wall that stopped the car before.
+
+**Implementation** — RidgeHeights.cs builds the towers, walls, stairs, terraces and bridges. AkariPass.cs builds the roads, forest, lay-bys, shrine and tea house. DistrictLayout plans the plots of A–B–C with four new styles. CityLandscape shapes the slopes in Passes, Harbour and Lookouts. NearestRoad now covers every road through a grid of 64 m squares. No shader changed, so the recorded surface lists still apply. No asset was downloaded. PresetChecks has a new `-Routes` option that drives only the events whose IDs match, and three new samples: R12-Ridge, R17-Forest and R17-Maples.
+
+**Corrected during the phase** — Fir trees stood on the Lookout junction, because the tree planter knew only the western roads. The first mountains behind the passes were bare and carried city towers on their tops, and one of them hid the city from the lookout at O. Cedar trunks were too thick and too red. A few lone blocks seemed to float on the slope below C, which is now a wood with a lamp-lit path. The first round wheels cost too many corner points and were made simpler. The test for the harbour side failed twice until the terraces were wide enough. The title screen still carried the last phase name, found in the final picture check.
+
+**Reproduce** — Close the editor and run these from the project root.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Outlook -Views 'HighRidge|HighAkari' -Player 'LocalOnly\Builds\P1-20261225-063123-928\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -OnlyPreset High -Player 'LocalOnly\Builds\P1-20261225-063123-928\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -OnlyPreset High -HeavyRain -Player 'LocalOnly\Builds\P1-20261225-063123-928\Midnight.exe'
+.\Tools\Phase1.ps1 RoadChecks -Player 'LocalOnly\Builds\P1-20261225-063123-928\Midnight.exe'
+~~~
+
+**Evidence** — All paths are under `LocalOnly/QA`.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Edit Mode tests | 122 of 122 on the finished code | `20261225-131153-724` |
+| Pictures of both districts | 58 on High and 15 on Low. Those that changed most were reviewed in sheets | `20261225-121813-056`, `20261225-121326-785` |
+| All 27 events, High, own weather | Passed, no recoveries. One slow sample, see below | `20261225-122612-351` |
+| All 27 events, High, heavy rain | Passed, no recoveries | `20261225-123649-935` |
+| All 27 events, Low, own weather | Passed, no recoveries | `20261225-124114-702` |
+| All 27 events, Low, heavy rain | Passed, no recoveries. Two slow samples, see below | `20261225-124518-351` |
+| Interface screens at 720p and 1080p | Passed | `20261225-124934-516` |
+| Career journey and reload | Passed | `20261225-125228-486` |
+| Road survey and 27 races in free play | Passed, no recoveries | `20261225-125548-603` |
+| Interface and road pictures | Passed | `20261225-130711-298` |
+| 0–100 km/h and braking | 12.4667 s and 67.09 m, unchanged at 30, 60 and 120 frames per second | `20261225-131153-724` |
+
+The races ran on `P1-20261225-062553-053` (High, own weather) and `P1-20261225-063123-928` (the rest). The only later change to the game is the phase name on the title screen.
+
+**Races** — The target is a p99 under 16.6 ms. On High every other sample was 14.28 ms or less, at 72 frames per second. On Low every other sample was 13.90 ms or less, and most were near 7 ms. Peak memory was 922 MiB on High and 865 MiB on Low, against 914 and 850 MiB before.
+
+**Slow samples** — Three samples missed the target once and passed when repeated.
+
+| Sample | First run, p99 | Repeats, p99 | Reading |
+| --- | --- | --- | --- |
+| R12 in Ridge Heights, High | 69.50 ms | 13.90 ms in 5 repeats, 13.92 ms in heavy rain | Windows reset the display clock of the game window in the same sample. The cause is not proven |
+| R17 at the maples, Low, heavy rain | 18.69 ms | 7.17, 7.22 and 10.00 ms | A large desktop app started at that second |
+| R18 on the coast, Low, heavy rain | 44.81 ms | 7.17, 7.22 and 8.05 ms | The same app start. R18 does not pass through either district |
+
+**Frame times** — Standing still on High with the frame cap off, before and now, in milliseconds. The two sets were not taken in turns, so a difference of a few tenths may be heat.
+
+| View | Before | Now | Now, p95 |
+| --- | --- | --- | --- |
+| Ridge Heights, average of 19 views | 5.44 | 6.64 | |
+| Slowest in Ridge Heights, E to B | 6.45 | 8.08 | 8.23 |
+| Akari Pass, average of 22 views | 5.21 | 6.26 | |
+| Slowest in Akari Pass, O to Z | 5.97 | 7.65 | 8.10 |
+
+**Packaging** — The ZIP holds 190 files in 50.1 MiB and matches its folder. It has no player data, logs or debug files. SHA-256 `9276a8b0d0c276677e1d77636d230ea694522cd3bae50e6d18f624d5b493c45a`.
+
+**Limits and next step** — D: had 53.5 GiB free at the last check, against 56 GiB at the start of this phase. No downloads, spending, new dependencies or publication. Nothing is committed. The Slipstream package is the recovery build. Next is P9.8b North Crest after a drive on Nine Bends, or P9.6c with South Docks, Skyway, East Harbour and the Airport.
+
+**Pending a person** — Whether the drive through both districts feels right at speed, plus controller, sound, other PCs and screen shapes, and play without a network.
+
+### P9.7 · Slipstream · 25 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightSlipstream-20261224-232729-316/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. Choose Quick race and R18 Eastbound for speed, then Free drive for Garage Quay. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder.
+
+**Review** — Open `LocalOnly/QA/20261225-035510-689/Slipstream.html`. Drag across each picture to compare motion blur on and off, and Garage Quay before and after. Two small demos explain the streaks and the first start.
+
+**Speed** — On High the street streaks with the real movement of the camera while all four cars stay sharp. Settings has Motion blur with Full, Soft and Off. The camera falls back under power, closes in under braking, leans slightly into bends and sees up to 7.5 degrees wider at speed. Steady camera turns all of that off.
+
+**Light and loading** — Nine lamps hang over the middle of Garage Quay, eight in a ring and one in the centre. The city is now built in small steps behind a loading picture that shows a tram line filling up. Meanwhile the graphics card prepares every surface from a recorded list. In the first-start check the longest frame fell from 13.4 s without the list to 0.03 s with it.
+
+**Room on R01** — Half-size contact shading, fewer samples for faint reflections and the long lamp list only within 42 m save 0.76 ms on average (8.15 against 8.91 ms, six views, three alternating rounds against the P9.5 build). Motion blur costs 0.3 to 0.7 ms at speed.
+
+**Frame pace** — A High picture takes 7 to 10 ms, which falls between two refreshes of a 144 Hz screen. Frames then arrived 7 to 17 ms apart, and p99 passed 16.6 ms on several routes with this build and with the P9.5 build on the same day. High now waits for every second refresh on a fast screen, a steady 72 pictures a second at 144 Hz. The setting Frame pace offers Fastest for the old behaviour. Low and 60 Hz screens do not change.
+
+| Check | Result |
+| --- | --- |
+| Edit Mode tests | 120 of 120, `20261225-052434-089` |
+| All 27 races on High | No recoveries. p99 at most 13.94 ms on all 11 samples, `20261225-045621-332` |
+| All 27 races on High, heavy rain | No recoveries. 10 of 11 samples at most 13.93 ms, one at 20.78 ms, `20261225-050056-148` |
+| All 27 races on Low, own weather and heavy rain | No recoveries. p99 at most 6.98 ms, `20261225-050512-773` and `20261225-050910-847` |
+| Peak memory in those races | 889 MiB High, 850 MiB Low |
+| 0–100 km/h and braking | 12.4667 s and 67.09 m, unchanged, `20261225-052434-089` |
+| Screens, career, roads, Look, packaged start | Passed |
+
+**Known** — Five repeats of R01 in heavy rain on High gave p99 13.90, 13.90, 20.84, 13.95 and 20.83 ms in the first sample. Each run drops one or two frames about ten frames into that first sample, on Low as well, shortly after the check saves its first picture. The Market sample stayed at 13.95 ms in all five. The cause was not proven.
+
+**Tried and dropped** — Working out the car headings before the lamp loop was 0.3 ms slower. Queuing only one frame raised p99 to 24 ms and more.
+
+**Limits and next step** — D: had 55 GiB free at the last check, against about 59 GiB at the first build of this phase. No downloads, spending, new dependencies or publication. Nothing is committed. The Plum Rain package is the recovery build. Next is P9.8b North Crest after a drive on Nine Bends, or P9.6b Ridge Heights and Akari Pass.
+
+**Pending a person** — How the motion blur, camera weight and 72 pictures a second feel in the hand, plus controller, sound, other PCs and screen shapes, and play without a network.
 
 ### P9.5 · Plum Rain · 23 December 2026
 

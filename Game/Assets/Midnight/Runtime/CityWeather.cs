@@ -354,7 +354,7 @@ namespace Midnight
         public static void Pass(float dt)=>hours=(hours+dt)%(Spell*Round.Length);
 
         // Called once a frame, after the camera has moved. A parked car makes no spray or beams.
-        public void Step(Camera view,Sky wanted,float dt,bool parked,IReadOnlyList<TrainingCar> cars,float hurry=1)
+        public void Step(Camera view,Sky wanted,float dt,bool parked,IReadOnlyList<TrainingCar> cars,float hurry=1,Passing[] others=null)
         {
             var o=NightOptions.Current;
             var goal=Air.Of(wanted);
@@ -405,7 +405,7 @@ namespace Midnight
                 shown=count;
                 drops.SetSubMesh(0,new SubMeshDescriptor(0,count*6){bounds=Everywhere,vertexCount=Drops*4},MeshUpdateFlags.DontRecalculateBounds);
             }
-            Billow(eye,dt,parked,cars,o,ready);
+            Billow(eye,dt,parked,cars,others,o,ready);
         }
 
         // Hands the roofs around the camera to the shaders.
@@ -428,7 +428,7 @@ namespace Midnight
         }
 
         // Water thrown up by the rear tyres, and the headlight beams that the wet air shows.
-        void Billow(Vector3 eye,float dt,bool parked,IReadOnlyList<TrainingCar> cars,NightOptions o,bool ready)
+        void Billow(Vector3 eye,float dt,bool parked,IReadOnlyList<TrainingCar> cars,Passing[] others,NightOptions o,bool ready)
         {
             int used=0;
             void Add(Vector3 at,float size,float thick,Vector4 tone,float ground)
@@ -441,14 +441,22 @@ namespace Midnight
                 var car=cars!=null && i<cars.Count?cars[i]:null;
                 bool here=car && car.gameObject.activeSelf && !parked;
                 bool own=i==0;
+                var it=default(Passing);
+                bool rolling=true;
                 if(here)
                 {
                     var shape=GarageBook.Current.cars[car.Model];
-                    var t=car.transform;
-                    Vector3 f=t.forward,side=t.right,centre=car.Centre;
-                    float speed=car.Speed;
-                    float force=film*Mathf.InverseLerp(6,46,speed)*(o.mild?.45f:1);
-                    if(force>.01f && car.ContactCount>=2 && !Under(roofs,centre,true))
+                    it=new Passing{On=true,Centre=car.Centre,Forward=car.transform.forward,Side=car.transform.right,Speed=car.Speed,
+                        Ahead=car.ForwardSpeed,Track=shape.track,Axle=shape.axle,Length=shape.length,Strength=1};
+                    rolling=car.ContactCount>=2;
+                }
+                else if(!own && !parked && others!=null) it=others[i-1];
+                if(it.On)
+                {
+                    Vector3 f=it.Forward,side=it.Side,centre=it.Centre;
+                    float speed=it.Speed;
+                    float force=film*Mathf.InverseLerp(6,46,speed)*(o.mild?.45f:1)*it.Strength;
+                    if(force>.01f && rolling && !Under(roofs,centre,true))
                     {
                         // The camera is close behind the player's car, so that spray is finer and gone sooner.
                         owed[i]=Mathf.Min(8,owed[i]+dt*(own?50+130*force:24+66*force));
@@ -457,12 +465,12 @@ namespace Midnight
                             owed[i]--;
                             int slot=i*Each+next[i];
                             next[i]=(next[i]+1)%Each;
-                            float wheel=(next[i]%2==0?-1:1)*shape.track*.5f;
-                            var from=centre+side*(wheel+Roll(-.15f,.15f))-f*(shape.axle*.5f+Roll(.25f,.7f))-Vector3.up*.26f;
+                            float wheel=(next[i]%2==0?-1:1)*it.Track*.5f;
+                            var from=centre+side*(wheel+Roll(-.15f,.15f))-f*(it.Axle*.5f+Roll(.25f,.7f))-Vector3.up*.26f;
                             puffs[slot]=new Puff
                             {
                                 At=from,Ground=from.y-.16f,
-                                Way=t.forward*(car.ForwardSpeed*Roll(.34f,.5f))+side*Roll(-.8f,.8f)+
+                                Way=f*(it.Ahead*Roll(.34f,.5f))+side*Roll(-.8f,.8f)+
                                     Vector3.up*(speed*(own?.034f:.052f)*Roll(.5f,1.4f)),
                                 Life=own?Roll(.22f,.36f):Roll(.5f,.9f),Size=Roll(.10f,.20f),
                                 Thick=force*(own?.13f:.24f)*Roll(.6f,1.3f),Seed=Roll(0,.45f)
@@ -471,7 +479,7 @@ namespace Midnight
                     }
                     // One quad for the light of both headlights. The shader works out the rest.
                     if(air>.02f)
-                        Add(centre+f*(shape.length*.5f)+Vector3.up*.27f,(own?6.8f:5)*air*Sheet,0,new Vector4(f.x,f.y,f.z,1),0);
+                        Add(centre+f*(it.Length*.5f)+Vector3.up*.27f,(own?6.8f:5)*it.Strength*air*Sheet,0,new Vector4(f.x,f.y,f.z,1),0);
                 }
                 for(int k=i*Each;k<(i+1)*Each;k++)
                 {

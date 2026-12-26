@@ -7,9 +7,43 @@ namespace Midnight
     {
         readonly List<Vector3> crowns=new List<Vector3>();
         readonly List<(Vector3 at,Vector3 face,bool summit)> hedges=new List<(Vector3,Vector3,bool)>();
+        // A ring of lamps hangs on wires over Garage Quay, where the street lamps at the rim
+        // do not reach. The whole width below stays open to drive.
+        void LightRing(Vector3 centre)
+        {
+            const float radius=33,high=13.2f,mast=17;
+            const int count=8;
+            string lamp=CityLamps.Neutral;
+            Vector3 Around(float turn,float r,float h)=>centre+Quaternion.Euler(0,turn,0)*Vector3.forward*r+Up*h;
+            for(int i=0;i<count;i++)
+            {
+                float turn=i*360f/count+22.5f;
+                Vector3 at=Around(turn,radius,high),next=Around(turn+360f/count,radius,high),mid=(at+next)*.5f-Up*.5f;
+                Beam(at+Up*.45f,mid+Up*.45f,.022f,Steel);
+                Beam(mid+Up*.45f,next+Up*.45f,.022f,Steel);
+                var f=(centre+Up*high-at).normalized;
+                Solid("21293D",at+Up*.16f,f,1.5f,.22f,.62f);
+                Solid(lamp,at+Up*.02f,f,1.24f,.07f,.46f,LampHead);
+                Lamps.Street(at-Up*.1f,centre.y,lamp,250,60);
+                // Every other lamp hangs from a mast behind the rail.
+                if(i%2==1) continue;
+                var foot=Around(turn,104,1.2f);
+                Solid(Steel,foot+Up*mast*.5f,f,.36f,mast,.36f);
+                var top=foot+Up*(mast-.3f);
+                Vector3 low=Vector3.Lerp(top,at+Up*.45f,.55f)-Up*.7f;
+                Beam(top,low,.026f,Steel);
+                Beam(low,at+Up*.45f,.026f,Steel);
+                // Across the ring to a single lamp over the middle.
+                Beam(at+Up*.45f,centre+Up*(high+.05f),.022f,Steel);
+            }
+            Solid("21293D",centre+Up*(high-.24f),Vector3.forward,.9f,.24f,.9f);
+            Solid(lamp,centre+Up*(high-.38f),Vector3.forward,.74f,.07f,.74f,LampHead);
+            Lamps.Street(centre+Up*(high-.5f),centre.y,lamp,270,60);
+        }
+
         void Streetside(char node,Vector3 centre,List<Vector3> exits)
         {
-            bool ridge="ABCJNOPZ5".Contains(node);
+            bool ridge="ABCJNOPZ5".Contains(node),pass=PassNodes.IndexOf(node)>=0;
             bool harbour="GHILQRSTUVXYW".Contains(node);
             var accent=ridge?Honey:harbour?Mint:Pink;
             var concrete=Paint("364359",18);
@@ -17,7 +51,8 @@ namespace Midnight
             var trim=Paint(accent,Reflector);
             // Raised pavement beyond the rails. Leave the full width of every
             // opening and its sight triangle clear in both directions.
-            for(int i=0;i<72;i++)
+            if(pass) PassRim(node,centre,exits);
+            for(int i=0;i<72 && !pass;i++)
             {
                 Vector3 a=Quaternion.Euler(0,i*5,0)*Vector3.forward;
                 Vector3 b=Quaternion.Euler(0,i*5+5,0)*Vector3.forward;
@@ -31,45 +66,42 @@ namespace Midnight
                 trim.Quad(p-a*.06f,q-b*.06f,q-b*.06f-Up*.18f,p-a*.06f-Up*.18f,true);
                 var pivot=centre+f*106;
                 var side=Vector3.Cross(Up,f);
+                // Ridge Heights has no light boxes or huts on its pavements.
+                bool quiet="ABC".Contains(node) || harbour;
                 if(i%3==1)
                 {
                     Solid(Steel,pivot+Up*5,f,.28f,8,.28f);
                     Solid(Steel,pivot+Up*9.1f-f*.7f,f,.16f,.14f,1.9f);
                     Solid(NodeLamp(node),pivot+Up*9-f*1.7f,f,1.5f,.12f,.62f,LampHead);
                     Lamps.Street(pivot+Up*8.8f-f*1.9f,centre.y,NodeLamp(node),330,96);
-                    Solid(Wall,pivot+Up*6.7f+side,f,1.44f,3.5f,.35f);
-                    Solid(accent,pivot+Up*7.9f+side-f*.2f,f,1.21f,.45f,.12f,6);
-                    Solid(accent,pivot+Up*6.3f+side-f*.2f,f,.39f,2.1f,.12f,6);
+                    if(!quiet)
+                    {
+                        Solid(Wall,pivot+Up*6.7f+side,f,1.44f,3.5f,.35f);
+                        Solid(accent,pivot+Up*7.9f+side-f*.2f,f,1.21f,.45f,.12f,6);
+                        Solid(accent,pivot+Up*6.3f+side-f*.2f,f,.39f,2.1f,.12f,6);
+                    }
                 }
                 if(i%3==2)
                 {
                     Solid("263043",pivot+Up*1.94f,f,6.9f,1.35f,4);
                     bool rebuilt=DistrictLayout.Rims.IndexOf(node)>=0 || node=='5';
-                    if(rebuilt) hedges.Add((pivot+Up*2.55f,-f,node=='5'));
+                    if(rebuilt || harbour) hedges.Add((pivot+Up*2.55f,-f,node=='5'));
                     else Solid("20504F",pivot+Up*3,f,6.5f,1.16f,3.5f);
-                    if(!harbour && node!='5')
+                    if(harbour) palms.Add(pivot+Up*2.4f);
+                    else if(node!='5')
                     {
                         // The rebuilt districts grow street trees here instead.
-                        if(DistrictLayout.Rims.IndexOf(node)<0) Cedar(pivot+Up*2.4f,f,ridge?5.6f:3.2f);
+                        if(DistrictLayout.Rims.IndexOf(node)<0) Cedar(pivot+Up*2.4f,f,3.2f);
                         else crowns.Add(pivot+Up*3.4f);
                     }
                 }
-                if(i%6!=3 || node=='5' || CityLandscape.Reserved(pivot,24)) continue;
-                if(harbour)
-                {
-                    Solid(Steel,pivot+Up*3.5f,f,6,.33f,3.7f);
-                    for(int end=-1;end<=1;end+=2)
-                        Solid(Steel,pivot+side*end*2.7f+Up*2.4f,f,.33f,2.3f,.33f);
-                    Solid(Ice,pivot+Up*3.3f,f,5,.10f,3.1f,6);
-                }
-                else
-                {
-                    Solid(Wall,pivot+Up*3.8f,f,8,5.2f,7);
-                    Solid("D88162",pivot+Up*3.47f-f*3.6f,f,7.3f,3.4f,.34f,7);
-                    Solid(accent,pivot+Up*5.3f-f*3.8f,f,8.1f,.3f,1.5f,6);
-                    Lamps.Glow(pivot+Up*3.2f-f*5.6f,"FFC48A",13,18);
-                    Tier(pivot+Up*6.2f,f,6.6f,3.8f,2.2f,4,"3A3F48");
-                }
+                if(i%6==3 && harbour && !CityLandscape.Reserved(pivot,8)) shelters.Add((pivot+Up*1.3f,-f,node));
+                if(i%6!=3 || quiet || node=='5' || CityLandscape.Reserved(pivot,24)) continue;
+                Solid(Wall,pivot+Up*3.8f,f,8,5.2f,7);
+                Solid("D88162",pivot+Up*3.47f-f*3.6f,f,7.3f,3.4f,.34f,7);
+                Solid(accent,pivot+Up*5.3f-f*3.8f,f,8.1f,.3f,1.5f,6);
+                Lamps.Glow(pivot+Up*3.2f-f*5.6f,"FFC48A",13,18);
+                Tier(pivot+Up*6.2f,f,6.6f,3.8f,2.2f,4,"3A3F48");
             }
 
             // Broken approach lines and exit arrows are paint only. They do

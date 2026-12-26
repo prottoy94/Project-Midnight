@@ -10,13 +10,13 @@ namespace Midnight
     {
         public readonly TrainingGround Kit;
         internal readonly CityLamps Lamps=new CityLamps();
-        internal readonly CityWeather Weather;
+        internal CityWeather Weather { get; private set; }
         readonly CityLandscape land=new CityLandscape();
         readonly Transform streets=new GameObject("Midnight city").transform;
         public readonly GameObject Event=new GameObject("Race overlay");
         readonly GameObject guide=new GameObject("Racing line");
         readonly List<Mesh> world=new List<Mesh>(), overlay=new List<Mesh>();
-        readonly Transform beacon;
+        Transform beacon;
         public static Vector3 Bay=>CityRoads.Node('G')+Vector3.left*44;
         const string Mint="38ECD9", Coral="FF5169", Gold="FFBF49", Ice="DBECFF";
 
@@ -190,6 +190,24 @@ namespace Midnight
                 Quad(a,b,b+y,a+y); Quad(c,d,d+y,c+y);
                 Quad(b,c,c+y,b+y); Quad(d,a,a+y,d+y);
             }
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            // Corners, middles of edges and the middle of every quad.
+            public IEnumerable<Vector3> Samples()
+            {
+                for(int i=0;i+3<vertices.Count;i+=4)
+                {
+                    Vector3 sum=Vector3.zero;
+                    for(int k=0;k<4;k++)
+                    {
+                        Vector3 a=vertices[i+k],b=vertices[i+(k+1)%4];
+                        sum+=a;
+                        yield return a;
+                        yield return (a+b)*.5f;
+                    }
+                    yield return sum*.25f;
+                }
+            }
+#endif
             public void Build(Transform parent,Material mat,List<Mesh> owned,bool solid=false,int layer=0)
             {
                 if(vertices.Count==0) return;
@@ -216,6 +234,17 @@ namespace Midnight
                 child.GetComponent<MeshRenderer>().sharedMaterial=mat;
                 if(solid) child.AddComponent<MeshCollider>().sharedMesh=mesh;
             }
+            // Stops a car but is not drawn. Something visible must stand at the same place.
+            public void Barrier(Transform parent,List<Mesh> owned)
+            {
+                if(vertices.Count==0) return;
+                var mesh=new Mesh {name=parent.name+" barrier",indexFormat=IndexFormat.UInt32};
+                mesh.SetVertices(vertices);mesh.SetTriangles(indices,0);
+                owned.Add(mesh);
+                var child=new GameObject("Barrier",typeof(MeshCollider));
+                child.transform.SetParent(parent,false);
+                child.GetComponent<MeshCollider>().sharedMesh=mesh;
+            }
         }
 
         readonly Dictionary<Material,Surface> groups=new Dictionary<Material,Surface>();
@@ -231,25 +260,89 @@ namespace Midnight
             groups.Clear();
         }
 
+        // The city goes up in small steps, so that the loading picture can move meanwhile.
+        // Call Step until it returns true. Nothing else may use the streets before that.
+        readonly IEnumerator<float> work;
+        public float Progress { get; private set; }
+        public bool Step(float milliseconds)
+        {
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            while(Progress<1 && clock.ElapsedMilliseconds<milliseconds)
+                Progress=work.MoveNext()?Mathf.Min(work.Current,.999f):1;
+            return Progress>=1;
+        }
+
         public QuayStreets(Material original,bool titleOnly=false)
         {
             var night=Resources.Load<Material>("HarbourNight");
             Kit=new TrainingGround(night?night:original,false);
+            work=Raise(titleOnly);
+        }
+
+        IEnumerator<float> Raise(bool titleOnly)
+        {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            var spent=new System.Text.StringBuilder("CITY STEPS");
+            void Mark(string name) { spent.Append($" {name}={clock.ElapsedMilliseconds}");clock.Restart(); }
+#endif
             CitySigns.Prepare();
             LeafSheet.Prepare();
             vertexTotal=0;
+            int n=0,all=0;
+            foreach(var road in CityRoads.Links) if(!titleOnly || NightDistrict.Zone(road.Id)<6) all++;
             foreach(var road in CityRoads.Links)
-                if(!titleOnly || NightDistrict.Zone(road.Id)<6) BuildLink(road);
-            foreach(char id in titleOnly?"ABCDEFGHI":CityRoads.Ids) Intersection(id);
+            {
+                if(titleOnly && NightDistrict.Zone(road.Id)>=6) continue;
+                BuildLink(road);
+                yield return .44f*++n/all;
+            }
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            Mark("roads");
+#endif
+            foreach(char id in titleOnly?"ABCDEFGHI":CityRoads.Ids)
+            {
+                Intersection(id);
+                yield return .455f;
+            }
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            Mark("junctions");
+#endif
             MarketBuildings();
-            DistrictStreets(titleOnly);
-            Surroundings(titleOnly);
-            Horizon(titleOnly);
+            yield return .48f;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            Mark("market");
+#endif
+            n=0;all=crowns.Count/64+DistrictLayout.Rims.Length;
+            foreach(var road in CityRoads.Links)
+                if(DistrictLayout.Rebuilt(road) && (!titleOnly || NightDistrict.Zone(road.Id)<6)) all++;
+            foreach(var _ in DistrictStreets(titleOnly)) yield return .48f+.35f*Mathf.Min(1,++n/(float)all);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            Mark("districts");
+#endif
+            foreach(var _ in Surroundings(titleOnly)) yield return Mathf.Min(.90f,Progress+.0008f);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            Mark("hills");
+#endif
+            foreach(var _ in Horizon(titleOnly)) yield return Mathf.Min(.93f,Progress+.0008f);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            Mark("horizon");
+#endif
+            foreach(var _ in Shores(titleOnly)) yield return Mathf.Min(.935f,Progress+.0004f);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            Mark("shores");
+#endif
             Garage();
             Flush(streets,world);
             Panorama();
+            yield return .94f;
             Lamps.Bake();
+            yield return .97f;
             Weather=new CityWeather(streets,Lamps.All);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            Mark("lamps");
+            Debug.Log(spent.ToString());
+#endif
             beacon=Kit.Part(streets,"Next gate",Vector3.zero,new Vector3(25,.025f,.19f),Gold);
             beacon.GetComponent<Renderer>().sharedMaterial=Kit.Tint(Gold,Lit);
             Show(false);
@@ -285,9 +378,12 @@ namespace Midnight
             parent.SetParent(streets,false);
             int zone=NightDistrict.Zone(e.Id);
             if(zone==NightDistrict.Hills) { HillRoad(e,parent);return; }
+            if(zone==NightDistrict.Pass) { PassRoad(e,parent);return; }
             var l=e.Line;
             var road=new Surface(); var walls=new Surface();
-            var market=new Surface(); var rail=new Surface(); var town=new Surface();
+            var market=new Surface(); var rail=new Surface(); var town=new Surface(); var view=new Surface();
+            // Ridge Heights has stone barriers uphill and an open rail towards the harbour.
+            bool stone=zone==NightDistrict.Ridge,harbourSide=e.Id=="AB" || e.Id=="BC";
             bool tunnel=e.Level==Deck.Tunnel;
             bool bypass=e.Level==Deck.Bypass;
             bool quay=e.Id=="DG";
@@ -316,7 +412,15 @@ namespace Midnight
                 {
                     var p=l.Lane(a,14*j); var q=l.Lane(b,14*j);
                     var top=Vector3.up*height;
-                    walls.Quad(p,q,q+top,p+top,true);
+                    if(harbourSide && j>0) view.Panel(p,q,height); else walls.Quad(p,q,q+top,p+top,true);
+                    if(stone && !(harbourSide && j>0))
+                    {
+                        walls.Coat(0x8E887C,Rubble);
+                        walls.Course(p,q,a,b);
+                        var out1=l.Side(a)*(j*.34f);var out2=l.Side(b)*(j*.34f);
+                        town.Quad(p+top-l.Side(a)*(j*.03f),q+top-l.Side(b)*(j*.03f),q+out2+top,p+out1+top,true);
+                        town.Coat(0xA39D90,MarketBuilder.Cement);
+                    }
                     if(zone==NightDistrict.Chinatown)
                     {
                         // A painted band and a red cap along the top of the barrier.
@@ -336,6 +440,7 @@ namespace Midnight
                         var edge=i==0?p:q;
                         var end=edge+l.Side(i==0?a:b)*(j*6);
                         walls.Quad(edge,end,end+top,edge+top,true);
+                        if(stone) walls.Coat(0x8E887C,Rubble);
                     }
                     Stripe(Paint(RoadWhite,Lining),l,a,b,12.95f*j,.15f,.034f);
                     var f=l.Forward(a);
@@ -369,15 +474,14 @@ namespace Midnight
 
             }
             road.Build(parent,Kit.Tint(quay?"232E48":RoadColour(e),10+RoadFinish(e)),world,true);
-            walls.Build(parent,Kit.Tint(tunnel?"343656":"384668",16),world,true);
+            walls.Build(parent,stone?Kit.Tint("FFFFFF",24):Kit.Tint(tunnel?"343656":"384668",16),world,true);
+            view.Build(parent,Kit.Tint("657384",Railing),world,true);
             market.Build(parent,Kit.Tint("263045",20),world,true);
             rail.Build(parent,Kit.Tint("657384",Railing),world,true);
             town.Build(parent,Kit.Tint("FFFFFF",24),world);
             Foundations(e);
             DirectionSigns(e);
             // DistrictStreets builds the Old Quarter, Glass Mile and Chinatown after all the roads.
-            if(zone>6 && zone<NightDistrict.Chinatown) OuterDistrict(e,zone);
-            else if(!bypass && !tunnel && (zone==0 || zone==3)) Skyline(e);
             Flush(parent,world);
             Extras(e,parent);
         }
@@ -396,6 +500,8 @@ namespace Midnight
             Plaza(centre,id);
             var disc=new Surface();var ring=new Surface();var view=new Surface();
             var open=new List<Vector3>();
+            // Stone walls ring the junctions on the hill and in the mountains.
+            bool stone="ABC".IndexOf(id)>=0 || PassNodes.IndexOf(id)>=0;
             foreach(var e in CityRoads.Links)
                 if(e.Id.Contains(id)) open.Add((e.From(id,100)-centre).normalized);
             for(int i=0;i<180;i++)
@@ -405,8 +511,14 @@ namespace Midnight
                 var p=centre+a*100;var q=centre+b*100;
                 disc.Quad(centre+a*.02f,p,q,centre+b*.02f);
                 if(open.Exists(v=>Vector3.Dot((a+b).normalized,v)>.987f)) continue;
-                if(Overlook(id,2*i+1)) { view.Panel(p,q,1.1f);continue; }
+                if(SeeThrough(id,2*i+1)) { view.Panel(p,q,1.1f);continue; }
                 ring.Quad(p,q,q+Vector3.up*1.35f,p+Vector3.up*1.35f,true);
+                if(stone)
+                {
+                    ring.Coat(PassNodes.IndexOf(id)>=0?0x767A64:0x8E887C,Rubble);
+                    ring.Quad(p+Up*1.35f,q+Up*1.35f,q+b*.4f+Up*1.35f,p+a*.4f+Up*1.35f,true);
+                    ring.Coat(0xA39D90,MarketBuilder.Cement);
+                }
                 Paint("DA9651",Lining).Quad(p-a*1.2f+Vector3.up*.04f,p-a*.7f+Vector3.up*.04f,
                     q-b*.7f+Vector3.up*.04f,q-b*1.2f+Vector3.up*.04f);
             }
@@ -425,9 +537,10 @@ namespace Midnight
                 }
             }
             Streetside(id,centre,open);
+            if(id=='G') LightRing(centre);
             disc.JunctionUV(centre);
             disc.Build(streets,Kit.Tint("222E47",5),world,true);
-            ring.Build(streets,Kit.Tint("3D4E65"),world,true);
+            ring.Build(streets,stone?Kit.Tint("FFFFFF",24):Kit.Tint("3D4E65"),world,true);
             view.Build(streets,Kit.Tint("657384",Railing),world,true);
             Flush(streets,world);
         }
@@ -536,14 +649,14 @@ namespace Midnight
         {
             foreach(var m in world) Object.Destroy(m);
             foreach(var m in overlay) Object.Destroy(m);
-            Weather.Dispose();
+            Weather?.Dispose();
             Lamps.Dispose();
             if(profile)
             {
                 foreach(var effect in profile.components) Object.Destroy(effect);
                 Object.Destroy(profile);
             }
-            Kit.Dispose();
+            Kit?.Dispose();
         }
     }
 }

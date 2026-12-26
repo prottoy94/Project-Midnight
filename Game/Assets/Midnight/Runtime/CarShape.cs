@@ -4,7 +4,9 @@ using UnityEngine;
 
 namespace Midnight
 {
-    internal enum Coat { Paint,Glass,Gloss,Matte,Metal,White,Lens,Red,Brake,Amber,Reflector,Plate,Rubber,Alloy,Disc,Caliper }
+    internal enum Coat { Paint,Glass,Gloss,Matte,Metal,White,Lens,Red,Brake,Amber,Reflector,Plate,Rubber,Alloy,Disc,Caliper,
+        // Only on the city's own traffic.
+        Second,Blinker,Saloon,Sign,Panel }
 
     // Natural cubic spline through (position, value) pairs in ascending order.
     internal sealed class Curve
@@ -56,6 +58,8 @@ namespace Midnight
         public float Crown=.05f,Fender=.03f,BowFront=.24f,BowRear=.16f,Tumble=.32f,RoofCrown=.05f,ScreenBow=.16f;
         public float Shoulder=.07f,FrontEdge=.11f,RearEdge=.09f,Join=.05f,RoofEdge=.10f,RoofMid=-.4f;
         public const float WheelY=-.012f,Arch=.383f;
+        // Taller and longer vehicles move these. Race cars keep the defaults.
+        public float HubY=WheelY,Opening=Arch,Wide=1.3f,High=1.3f,Core=.72f;
 
         // Rounds the edge where two surfaces meet. Both curves and slopes stay continuous.
         static float Outer(float a,float b,float k)
@@ -77,9 +81,9 @@ namespace Midnight
         {
             float x=Mathf.Abs(p.x),y=p.y,z=p.z;
             float plan=Plan[z],line=Line[z];
-            float ahead=Mathf.Sqrt((z-Axle)*(z-Axle)+(y-WheelY)*(y-WheelY));
-            float behind=Mathf.Sqrt((z+Axle)*(z+Axle)+(y-WheelY)*(y-WheelY));
-            float arch=1-Fade(Arch-.02f,Arch+FlareReach,Mathf.Min(ahead,behind));
+            float ahead=Mathf.Sqrt((z-Axle)*(z-Axle)+(y-HubY)*(y-HubY));
+            float behind=Mathf.Sqrt((z+Axle)*(z+Axle)+(y-HubY)*(y-HubY));
+            float arch=1-Fade(Opening-.02f,Opening+FlareReach,Mathf.Min(ahead,behind));
             float door=1-Fade(Axle-.62f,Axle-.28f,Mathf.Abs(z));
             float side=x-plan+Above*Soft(y-line,Crease)+Below*Soft(line-y,Crease*1.5f)
                 -Flare*arch+Scallop*door*Bell((y-ScallopAt)/.12f);
@@ -108,6 +112,7 @@ namespace Midnight
         {
             public readonly List<Vector3> At=new List<Vector3>(),Normal=new List<Vector3>();
             public readonly List<int> Index=new List<int>();
+            public Dictionary<int,Color32> Tone; // what a sign shows at a point
             public int Add(Vector3 p,Vector3 n) { At.Add(p);Normal.Add(n);return At.Count-1; }
             public void Face(int a,int b,int c)
             {
@@ -127,6 +132,8 @@ namespace Midnight
             for(int i=0;i<Parts.Length;i++) Parts[i]=new Part();
         }
         public Part this[Coat c]=>Parts[(int)c];
+        // Coarse bodies need their details a little farther from the skin.
+        public float Rise=1;
 
         public Vector3 Normal(Vector3 p)
         {
@@ -154,7 +161,7 @@ namespace Midnight
             s==Side.Top?new Vector2(p.x,p.z):new Vector2(p.x,p.y);
         public Vector3 Hit(Side s,Vector2 q)
         {
-            float far=s==Side.Front || s==Side.Rear?L.End+.15f:1.3f;
+            float far=s==Side.Front || s==Side.Rear?L.End+.15f:s==Side.Top?L.High:L.Wide;
             var outer=Lay(s,q,far);
             for(float d=far-.03f;d>-.2f;d-=.03f)
             {
@@ -165,13 +172,13 @@ namespace Midnight
             return Lay(s,q,0);
         }
 
-        const int Around=80,Cap=42;
-        public void Skin()
+        // The city's own traffic uses fewer and larger faces than the race cars.
+        public void Skin(int Around=80,int Cap=42,float gap=.042f)
         {
-            float cap=L.End-.72f;
+            float cap=L.End-L.Core;
             var row=new List<Vector2>();
             for(int i=Cap;i>0;i--) row.Add(new Vector2(-cap,-i*Mathf.PI/(2*Cap)));
-            int steps=Mathf.CeilToInt(cap*2/.042f);
+            int steps=Mathf.CeilToInt(cap*2/gap);
             for(int i=0;i<=steps;i++) row.Add(new Vector2(-cap+2*cap*i/steps,0));
             for(int i=1;i<=Cap;i++) row.Add(new Vector2(cap,i*Mathf.PI/(2*Cap)));
             var part=this[Coat.Paint];
@@ -183,7 +190,7 @@ namespace Midnight
                     if(j==0 || j==Around) dir.x=0;
                     var from=new Vector3(0,L.Spine,r.x);
                     float t=.12f;
-                    while(t<1.6f && L.Field(from+dir*t)<0) t+=.06f;
+                    while(t<L.High+L.Core && L.Field(from+dir*t)<0) t+=.06f;
                     var p=Solve(from+dir*(t-.06f),from+dir*t);
                     var n=Normal(p);
                     if(dir.x==0) { p.x=0;n.x=0;n.Normalize(); }
@@ -200,9 +207,10 @@ namespace Midnight
         }
 
         // Removes the skin wherever the test is negative and leaves a clean edge.
-        void Cut(Func<Vector3,Vector3,float> test)
+        public void Trim(Func<Vector3,float> test)=>Cut((p,n)=>test(p));
+        void Cut(Func<Vector3,Vector3,float> test,Coat coat=Coat.Paint)
         {
-            var part=this[Coat.Paint];
+            var part=this[coat];
             var old=part.Index.ToArray();
             var value=new float[part.At.Count];
             for(int i=0;i<value.Length;i++) value[i]=test(part.At[i],part.Normal[i]);
@@ -251,7 +259,7 @@ namespace Midnight
                 {
                     var p=Hit(side,Vector2.Lerp(a,b,j/(float)up));
                     var n=Normal(p);
-                    part.Add(p+n*lift-Axis(side)*sink,n);
+                    part.Add(p+n*(lift*Rise)-Axis(side)*sink,n);
                 }
             }
             for(int i=0;i<across;i++)
@@ -286,7 +294,7 @@ namespace Midnight
                 {
                     var p=Hit(side,points[i]+r*s);
                     var n=Normal(p);
-                    part.Add(p+n*lift,n);
+                    part.Add(p+n*(lift*Rise),n);
                 }
             }
             for(int i=0;i<points.Count-1;i++)
@@ -349,15 +357,16 @@ namespace Midnight
         }
 
         // Opens the wings over both wheels and lines them.
-        public void Arches(Coat lip,float lipWidth)
+        public void Arches(Coat lip,float lipWidth,int n0=40)
         {
-            float r=CarLines.Arch,y0=CarLines.WheelY;
+            float r=L.Opening,y0=L.HubY;
             foreach(int s in new[]{1,-1})
             {
                 float z0=L.Axle*s;
-                Cut((p,n)=>p.x<.42f?1:new Vector2(p.z-z0,p.y-y0).magnitude-r);
+                float Open(Vector3 p,Vector3 n)=>p.x<.42f?1:new Vector2(p.z-z0,p.y-y0).magnitude-r;
+                Cut(Open);
+                if(this[Coat.Second].Index.Count>0) Cut(Open,Coat.Second);
                 float low=Mathf.Asin(Mathf.Clamp((L.Sill[z0]+.012f-y0)/r,-1,0));
-                const int n0=40;
                 var liner=this[Coat.Matte];
                 var edge=this[lip];
                 int a=liner.At.Count,b=edge.At.Count;

@@ -10,7 +10,7 @@ namespace Midnight
 
         // Everything planned by DistrictLayout. All of it is decoration without
         // colliders, and it stands behind the existing rails or above the road.
-        void DistrictStreets(bool titleOnly)
+        System.Collections.Generic.IEnumerable<int> DistrictStreets(bool titleOnly)
         {
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             var clock=System.Diagnostics.Stopwatch.StartNew();
@@ -41,7 +41,7 @@ namespace Midnight
                     if(b.shell.Count>0 && (b.shell.Count>16000 || (plot.Lot.Front-first).sqrMagnitude>75*75)) Finish();
                     if(b.shell.Count==0) first=plot.Lot.Front;
                     b.Raise(plot);
-                    HomeLights(plot);
+                    if(plot.Style==CityStyle.Highrise) RidgeTower(plot); else HomeLights(plot);
                     plots++;
                 }
                 Finish();
@@ -70,17 +70,24 @@ namespace Midnight
                 foreach(var tower in DistrictLayout.Backdrop(road)) Backdrop(tower);
                 Flush(parent,world);
                 int id=road.Id[0];
-                foreach(var bridge in DistrictLayout.Bridges(road)) { b.Footbridge(bridge,id++);Finish(); }
+                foreach(var bridge in DistrictLayout.Bridges(road))
+                {
+                    if(NightDistrict.Zone(road.Id)==NightDistrict.Ridge) b.RidgeBridge(bridge,id++); else b.Footbridge(bridge,id++);
+                    Finish();
+                }
                 if(DistrictLayout.Tram(road)) Overline(road,b,Finish);
                 if(DistrictLayout.Poles(road)) PowerLine(road,b,Finish);
                 Finish();
+                yield return 0;
             }
             foreach(char node in DistrictLayout.Rims)
             {
                 if(titleOnly && CityRoads.Index(node)>8) continue;
                 Row(DistrictLayout.Rim(node));
+                Flush(parent,world);
                 foreach(var tower in DistrictLayout.Backdrop(node)) Backdrop(tower);
                 Flush(parent,world);
+                yield return 0;
             }
             if(!titleOnly) Row(DistrictLayout.Village());
             int number=0;
@@ -88,6 +95,7 @@ namespace Midnight
             {
                 b.Tree(crowns[i],1.15f+.1f*(i%3),i);
                 if(i%8==7) Finish();
+                if(i%64==63) yield return 0;
             }
             Finish();
             foreach(var (at,face,summit) in hedges)
@@ -96,7 +104,7 @@ namespace Midnight
                 if(++number%10==0) Finish();
             }
             Finish();
-            foreach(char node in DistrictLayout.Rims+(titleOnly?"":"5"))
+            foreach(char node in DistrictLayout.Rims+"HI"+(titleOnly?"":"5QRSTUVWXY"))
                 if(!titleOnly || CityRoads.Index(node)<=8) HangingLamps(node,b);
             Finish();
             Scramble('E');

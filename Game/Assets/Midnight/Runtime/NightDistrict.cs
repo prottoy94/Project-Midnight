@@ -78,97 +78,6 @@ namespace Midnight
             s.Quad(from-across,to-across,to+across,from+across,true);
         }
 
-        void Skyline(Street e)
-        {
-            var l=e.Line;
-            int zone=NightDistrict.Zone(e.Id);
-            bool hill=zone==0,port=zone==3;
-            string[] signs=hill?new[]{"RIDGE","INN","SUMMIT"}:new[]{"FERRY","PIER","DOCK"};
-            for(int k=0;148+39*k<l.Length-130;k++)
-            {
-                float d=148+39*k;
-                Vector3 f=l.Forward(d);f.y=0;f.Normalize();
-                for(int side=-1;side<=1;side+=2)
-                {
-                    var outwards=l.Side(d)*side;
-                    var p=l.Lane(d,side*(35+(k%3)*2));
-                    if(port && side==1 && (e.Id=="GH" || e.Id=="HI")) continue;
-                    bool clear=true;
-                    foreach(var other in CityRoads.Links)
-                    {
-                        if(e==other || other.Level==Deck.Tunnel || other.Line.Extent.SqrDistance(p)>38*38) continue;
-                        other.Line.Nearest(p,out float sq);
-                        if(sq<38*38) { clear=false;break; }
-                    }
-                    if(!clear || CityLandscape.Reserved(p,26)) continue;
-                    int index=k+(side>0?1:0);
-                    var dice=new Dice(index*61+k*17+e.Id[0]*7+e.Id[1]);
-                    float h=hill?dice.Between(8.5f,16):dice.Between(13,37);
-                    string accent=hill || index%2==0?Honey:Blue;
-                    if(hill && index%3!=0)
-                    {
-                        Solid("16263A",p-Up*((p.y+21)*.5f),f,27,p.y+31,40,16);
-                        for(int j=-1;j<=1;j++)
-                        {
-                            var foot=p+f*j*10-outwards*8;
-                            Cedar(foot+Up*5,f,4.5f+(k+j+3)%4);
-                            Solid(Honey,foot-outwards*5+Up*3,f,.7f,1.5f,.7f,6);
-                        }
-                        continue;
-                    }
-                    float foundation=p.y+28;
-                    if(hill) Tower(p,f,26,h,34,foundation,false,index*31+k);
-                    else
-                    {
-                        // Shops and stores below, a narrower building above.
-                        Tower(p,f,26,dice.Between(6,8),34,foundation,false,index*31+k);
-                        Tower(p+outwards*dice.Between(1,2.5f)+f*dice.Between(-2.5f,2.5f),-outwards,dice.Between(22,28),h,dice.Between(15,20),foundation,index%4==0,index*47+k);
-                    }
-                    var front=p-outwards*13.2f;
-                    if(hill)
-                    {
-                        for(int j=0;j<3;j++)
-                        {
-                            Solid("492C45",p+Up*(h+j*3),f,29-6*j,1,37-7*j);
-                            Solid(j==1?Honey:Coral,p+Up*(h+j*3+.62f),f,29-6*j,.22f,37-7*j,6);
-                        }
-                    }
-                    Solid(Wall,front+Up*2,f,2,5.4f,34);
-                    for(int j=-1;j<=1;j+=2)
-                        Lamps.Glow(front+f*j*8+Up*3-outwards*3,index%3==0?"FFE2BC":"FFBF85",14,21);
-                    for(int j=-2;j<=2;j++)
-                    {
-                        var door=front+f*j*6.2f-outwards*1.13f;
-                        Solid("315678",door+Up*2.2f,f,.2f,3.9f,5.4f,7);
-                        Solid(accent,door+Up*4.38f,f,3.8f,.36f,5.95f);
-                    }
-                    Sign(signs[index%signs.Length],front+Up*6.7f-outwards*.74f,-outwards,.32f,accent);
-                    if(hill && index%2==0)
-                        StreetBlade(front+Up*10-outwards*3,f,outwards,2,Honey);
-                    else if(port)
-                    {
-                        for(int j=-1;j<=1;j++)
-                        {
-                            var crate=front+f*j*9-outwards*2.35f+Up*1.52f;
-                            Solid((j+index)%2==0?"813849":"305274",crate,f,3.8f,3,8.7f,16);
-                            for(int k2=-4;k2<=4;k2++)
-                                Solid(Steel,crate-outwards*1.93f+f*k2,f,.085f,2.97f,.14f);
-                        }
-                    }
-                }
-                if(hill && k%6==2)
-                {
-                    for(int j=-1;j<=1;j+=2)
-                        Solid("A93139",l.Lane(d,15*j)+Up*6,f,1,15,1);
-                    Solid("DE4237",l.At(d)+Up*11,f,36,1,.75f);
-                    Solid(Wall,l.At(d)+Up*12,f,38,.66f,2);
-                    Solid("DE4237",l.At(d)+Up*9,f,32,.4f,.6f);
-                    Sign("RIDGE",l.At(d)+Up*10+f,f,.28f,Honey);
-                    Sign("RIDGE",l.At(d)+Up*10-f,-f,.28f,Honey);
-                }
-            }
-        }
-
         void Extras(Street e,Transform parent)
         {
             if(e.Level==Deck.Bypass || NightDistrict.Zone(e.Id)==NightDistrict.Hills) return;
@@ -221,7 +130,7 @@ namespace Midnight
             {2690,700,300,250,.85f},{2010,730,250,165,.40f},{820,-60,270,225,.70f},{1010,760,260,130,.10f},{3560,190,240,190,.55f},
             {1800,1010,260,150,.15f},{2620,1530,360,135,.05f},{1960,1720,260,120,.05f},{-190,-160,280,110,.20f},{-820,820,300,150,.12f},
             {-1650,-120,320,105,.15f},{-1050,-300,240,130,.35f},{3480,900,240,125,.10f}};
-        void FarCity(bool titleOnly)
+        System.Collections.Generic.IEnumerable<int> FarCity(bool titleOnly)
         {
             const float west=-3000,east=3900,south=-424,north=2050,block=690,step=56;
             var placed=new System.Collections.Generic.Dictionary<(int,int),System.Collections.Generic.List<Vector3>>();
@@ -258,10 +167,18 @@ namespace Midnight
                             float least=float.MaxValue,most=float.MinValue;
                             for(int i=0;i<4;i++)
                             {
-                                float ground=land.Elevation(p+new Vector3((i%2*2-1)*reach*.8f,0,(i/2*2-1)*reach*.8f));
+                                float ground=CityGround(p+new Vector3((i%2*2-1)*reach*.8f,0,(i/2*2-1)*reach*.8f));
                                 least=Mathf.Min(least,ground);most=Mathf.Max(most,ground);
                             }
                             if(least<-3.4f || most-least>19) continue;
+                            // Forest covers the mountains, and only Ridge Heights climbs them.
+                            if(least>40 && p.z>1250)
+                            {
+                                float road=NearestRoad(p,out var link,out _);
+                                if(NightDistrict.Zone(link.Id)==NightDistrict.Pass || road>230) continue;
+                            }
+                            h=Mathf.Min(h,Roofline(p)-least);
+                            if(h<7) continue;
                             int cx=Mathf.FloorToInt(p.x/100),cz=Mathf.FloorToInt(p.z/100);
                             bool free=true;
                             for(int i=cx-1;i<=cx+1 && free;i++)
@@ -285,54 +202,32 @@ namespace Midnight
                     var parent=new GameObject("Far city").transform;
                     parent.SetParent(streets,false);
                     Flush(parent,world);
+                    yield return 0;
                 }
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             Debug.Log($"FAR CITY towers={number} vertices={vertexTotal}");
 #endif
         }
 
-        void Horizon(bool titleOnly)
+        System.Collections.Generic.IEnumerable<int> Horizon(bool titleOnly)
         {
             var sky=Paint("152243",9);
             sky.Box(new Vector3(2200,0,460),Vector3.forward,12000*Vector3.one);
             var port=new GameObject("Outer harbour").transform;
             port.SetParent(streets,false);
-            var east=Vector3.right;
             var north=Vector3.forward;
             // A continuous lower city below the deepest tunnel. Keep new structures
             // outside every road in plan view, even across different elevations.
             Solid("101C33",new Vector3(1590,-27,480),north,13900,2,11200);
 
-            // A lit cable-stayed span across the bay.
-            Solid(Steel,new Vector3(2160,27,-780),north,2600,5,27);
-            Solid(Honey,new Vector3(2160,30,-780),north,2600,.75f,27.2f,6);
-            for(int i=0;i<4;i++)
-            {
-                Vector3 p=new Vector3(1230+610*i,0,-780);
-                Solid(Steel,p+Up*61,north,12,157,21);
-                Solid(Blue,p+Up*124,north,13,3,22,6);
-                for(int j=1;j<=9;j++)
-                    foreach(int s in new[]{-1,1})
-                        Beam(p+Up*(92+5*j),p+east*(s*j*30)+Up*30,.54f,Blue);
-            }
-            for(int i=0;i<7;i++)
-            {
-                Vector3 p=new Vector3(1550+235*i,0,-584);
-                Solid("BA6236",p+Up*19,north,5,57,6);
-                Solid(Honey,p+Up*41,north,83,3,4);
-                Beam(p-east*40+Up*41,p+Up*56,1,Honey);
-                Beam(p+east*40+Up*41,p+Up*56,1,Honey);
-                Beam(p+Up*35-east*25,p+Up*16-east*25,.34f,Steel);
-                Solid("883845",p+Up*13-east*25,north,13,5,5);
-            }
             Flush(port,world);
-            FarCity(titleOnly);
+            foreach(var _ in FarCity(titleOnly)) yield return 0;
         }
     }
 
     public static class NightDistrict
     {
-        public const int Chinatown=10,Hills=11;
+        public const int Ridge=0,Pass=7,Chinatown=10,Hills=11;
         public static int Zone(string link)
         {
             switch(link)

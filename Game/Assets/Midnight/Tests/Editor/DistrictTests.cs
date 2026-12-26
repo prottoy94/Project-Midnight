@@ -46,6 +46,52 @@ namespace Midnight.Tests
                 Assert.Contains(style,town);
             CollectionAssert.DoesNotContain(town,CityStyle.Office);
             Assert.Greater(DistrictLayout.Village().Count,10);
+            var hill=Kinds("AB","BC");
+            foreach(var style in new[]{CityStyle.Highrise,CityStyle.StoneWall,CityStyle.HillStairs,CityStyle.HarbourTerrace})
+                Assert.Contains(style,hill);
+            var docks=Kinds("GH","HI");
+            foreach(var style in new[]{CityStyle.Godown,CityStyle.Depot,CityStyle.LorryPark,CityStyle.BoxYard})
+                Assert.Contains(style,docks);
+        }
+
+        [Test] public void MountainLookoutsSeeTheCity()
+        {
+            var land=new CityLandscape();
+            foreach(var (node,from,to) in new[]{('O',186,232),('P',142,178)})
+            {
+                var eye=CityRoads.Node(node);
+                for(int turn=from;turn<=to;turn+=4)
+                    for(float far=150;far<1700;far+=25)
+                    {
+                        var p=eye+Quaternion.Euler(0,turn,0)*Vector3.forward*far;
+                        // Room for the trees in front of the rail, then for the skyline.
+                        Assert.Less(land.Elevation(p),eye.y-2-.012f*far,$"{node} looks at a hill, {turn} degrees at {far} m");
+                    }
+            }
+            // The land rises beside a pass on one side and falls on the other.
+            Assert.Greater(land.Elevation(CityRoads.Between('N','O').Line.Lane(900,-60)),CityRoads.Between('N','O').Line.At(900).y);
+            Assert.Less(land.Elevation(CityRoads.Between('N','O').Line.Lane(900,60)),CityRoads.Between('N','O').Line.At(900).y);
+        }
+
+        [Test] public void RidgeHeightsLooksOverTheHarbour()
+        {
+            foreach(string id in new[]{"AB","BC"})
+            {
+                var road=CityRoads.Between(id[0],id[1]);
+                // The harbour side is mostly open, and nothing there is a tower.
+                var row=DistrictLayout.Row(road,1);
+                float open=row.Where(p=>p.Style==CityStyle.HarbourTerrace).Sum(p=>p.Lot.Width);
+                Assert.Greater(open/(road.Line.Length-250),.45f,id);
+                CollectionAssert.DoesNotContain(row.Select(p=>p.Style).ToArray(),CityStyle.Highrise);
+                // Each footbridge meets a terrace on one side and stairs on the other.
+                foreach(var bridge in DistrictLayout.Bridges(road))
+                {
+                    CityStyle At(int side)=>DistrictLayout.Row(road,side).OrderBy(p=>Mathf.Abs(road.Line.Nearest(p.Lot.Front,out _)-bridge.Distance)).First().Style;
+                    Assert.AreEqual(CityStyle.HillStairs,At(-1),id);
+                    Assert.AreEqual(CityStyle.HarbourTerrace,At(1),id);
+                }
+                Assert.AreEqual(1,DistrictLayout.Bridges(road).Count,id);
+            }
         }
 
         [Test] public void NoBuildingReachesAnyRoadOrJunction()
@@ -64,6 +110,8 @@ namespace Midnight.Tests
                             if(level.SqrDistance(new Vector3(p.x,level.center.y,p.z))>60*60) continue;
                             // Low shops may stand below a flyover deck.
                             if(plot.Style==CityStyle.Viaduct && DistrictLayout.Above(road,p)) continue;
+                            // The ferry tunnel passes far below the docks.
+                            if(DistrictLayout.Buried(road,p)) continue;
                             float gap=DistrictLayout.PlanDistance(road.Line,p);
                             float m=road==own?road.Line.Nearest(p,out _):0;
                             float need=road==own?MarketRoad.Width(road,m)+1.05f:CityRoads.HalfWidth+4;
@@ -81,6 +129,7 @@ namespace Midnight.Tests
             int homes=lots.Count;
             foreach(var road in Streets()) lots.AddRange(DistrictLayout.Backdrop(road).Select(t=>t.Lot));
             foreach(char node in DistrictLayout.Rims) lots.AddRange(DistrictLayout.Backdrop(node).Select(t=>t.Lot));
+            lots.AddRange(DistrictLayout.Backdrop(CityRoads.Between('D','F')).Select(t=>t.Lot));
             Assert.Greater(homes,900);
             for(int i=0;i<lots.Count;i++)
                 for(int j=i+1;j<lots.Count;j++)
@@ -182,7 +231,49 @@ namespace Midnight.Tests
                         foreach(var other in CityRoads.Links)
                             if(other!=road) Assert.Greater(DistrictLayout.PlanDistance(other.Line,bridge.Road+side*(j*CityBridge.Half/4)),CityRoads.HalfWidth+4,road.Id+" / "+other.Id);
                 }
-            Assert.GreaterOrEqual(count,3);
+            Assert.GreaterOrEqual(count,5);
+        }
+
+        [Test] public void SkywayRunsBetweenTowers()
+        {
+            var road=CityRoads.Between('D','F');
+            var towers=DistrictLayout.Backdrop(road);
+            Assert.Greater(towers.Count,60);
+            Assert.Greater(towers.Count(t=>DistrictLayout.Close(road,t.Lot)),30);
+            foreach(var tower in towers)
+            {
+                var lot=tower.Lot;
+                for(int i=-2;i<=2;i++)
+                    foreach(float z in new[]{0,-lot.Depth*.5f,-lot.Depth})
+                    {
+                        var p=lot.Point(i*.25f*lot.Width,0,z);
+                        // The deck is 14 m wide on each side and carries noise walls.
+                        Assert.Greater(DistrictLayout.PlanDistance(road.Line,p),17.5f,lot.Name);
+                        foreach(var other in CityRoads.Links)
+                            if(other!=road) Assert.Greater(DistrictLayout.PlanDistance(other.Line,p),CityRoads.HalfWidth+4,other.Id);
+                    }
+            }
+        }
+
+        [Test] public void AirportIslandCarriesItsRoadsAndRunway()
+        {
+            foreach(string id in new[]{"XW","WV","XY","YV","YW"})
+            {
+                var line=CityRoads.Between(id[0],id[1]).Line;
+                for(float m=0;m<=line.Length;m+=20)
+                    for(int side=-1;side<=1;side+=2)
+                        Assert.IsTrue(QuayStreets.InsideIsland(line.Lane(m,side*70)),$"{id} at {m}");
+            }
+            // The other districts stay on their own side of the water.
+            foreach(char node in "GHIS") Assert.IsFalse(QuayStreets.InsideIsland(CityRoads.Node(node)));
+            var right=Vector3.Cross(Vector3.up,QuayStreets.RunwayWay);
+            for(float m=0;m<=QuayStreets.RunwayLength;m+=20)
+                foreach(float x in new[]{-86f,0,31})
+                {
+                    var p=QuayStreets.RunwayStart+QuayStreets.RunwayWay*m+right*x;
+                    Assert.IsTrue(QuayStreets.InsideIsland(p),$"runway at {m}");
+                    foreach(var road in CityRoads.Links) Assert.Greater(DistrictLayout.PlanDistance(road.Line,p),CityRoads.HalfWidth+4,road.Id);
+                }
         }
 
         [Test] public void EveryCharacterHasOneCellOnTheSignSheet()
@@ -190,7 +281,7 @@ namespace Midnight.Tests
             Assert.Less(CitySigns.Count,CitySigns.Cells*CitySigns.Cells);
             var cells=new HashSet<int>();
             var letters=new HashSet<char>();
-            foreach(var list in new[]{CitySigns.Harbour,CitySigns.Lane,CitySigns.Latin,CitySigns.Towers,CitySigns.Boards,CitySigns.China,CitySigns.Guardians,CitySigns.Bends})
+            foreach(var list in new[]{CitySigns.Harbour,CitySigns.Lane,CitySigns.Latin,CitySigns.Towers,CitySigns.Boards,CitySigns.China,CitySigns.Guardians,CitySigns.Bends,CitySigns.Heights,CitySigns.Pass,CitySigns.Port,CitySigns.Expressway})
                 foreach(string word in list)
                 {
                     Assert.Greater(CitySigns.Length(word),.3f,word);

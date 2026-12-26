@@ -137,7 +137,7 @@ namespace Midnight
             {
                 CityPlot found=default;
                 bool any=false;
-                foreach(string id in new[]{"13","12","14","23","34","JK","LM","MK","EF","KD","GL","FI"})
+                foreach(string id in new[]{"13","12","14","23","34","GH","HI","JK","LM","MK","EF","KD","GL","FI","AB","BC"})
                 {
                     var road=CityRoads.Between(id[0],id[1]);
                     for(int side=-1;side<=1 && !any;side+=2)
@@ -162,6 +162,14 @@ namespace Midnight
             Farewell.Leave(0);
         }
 
+        static string ViewFilter()
+        {
+            // -midnightViews Heavy takes only the pictures with a matching name.
+            var said=System.Environment.GetCommandLineArgs();
+            int views=System.Array.IndexOf(said,"-midnightViews");
+            return views>=0 && views+1<said.Length?said[views+1]:"";
+        }
+
         // Towers, the far skyline and street trees. The first number is the part of the
         // road, then metres left of its centre, eye height, and the pitch and turn of the view.
         static readonly (string name,string way,float part,float left,float up,float pitch,float turn)[] Outlooks={
@@ -172,11 +180,52 @@ namespace Midnight
             ("WalkGlass","EF",.30f,11.5f,1.75f,-7,-6),("WalkGlassUp","EF",.45f,10,1.75f,-38,-14),("WalkPlaza","FI",.40f,11,1.75f,-9,-14),
             ("WalkGarden","23",.55f,9.5f,1.75f,-6,-16),("Balcony","GD",.30f,30,46,-1,8),("AboveDocks","GH",.5f,-60,120,3,-70)};
 
+        // Ridge Heights and Akari Pass, in the same form.
+        static readonly (string name,string way,float part,float left,float up,float pitch,float turn)[] Slopes={
+            ("RidgeStart","AB",.18f,0,0,0,0),("RidgeMid","AB",.42f,0,0,0,0),("RidgeFar","AB",.68f,0,0,0,0),("RidgeBack","BA",.30f,0,0,0,0),
+            ("RidgeCrest","BC",.28f,0,0,0,0),("RidgeBend","BC",.62f,0,0,0,0),("RidgeCrestBack","CB",.24f,0,0,0,0),
+            ("RidgeFall","AD",.34f,0,0,0,0),("RidgeClimb","EB",.60f,0,0,0,0),("RidgeEast","CF",.36f,0,0,0,0),("RidgeEastBack","FC",.52f,0,0,0,0),
+            ("RidgeWalk","AB",.36f,9.5f,1.75f,-9,-18),("RidgeWalkUp","BC",.40f,10,1.75f,-26,-34),("RidgeHarbour","AB",.55f,-11,2.6f,1,62),
+            ("RidgeAbove","AB",.46f,-150,84,4,-62),("RidgeOver","BC",.50f,60,58,8,48),
+            ("AkariLow","NO",.16f,0,0,0,0),("AkariForest","NO",.40f,0,0,0,0),("AkariHigh","NO",.72f,0,0,0,0),("AkariBack","ON",.34f,0,0,0,0),
+            ("AkariPeak","OP",.30f,0,0,0,0),("AkariPeakFar","OP",.66f,0,0,0,0),("AkariTea","OZ",.48f,0,0,0,0),("AkariTeaNear","OZ",.84f,0,0,0,0),
+            ("AkariShrine","BZ",.38f,0,0,0,0),("AkariCloud","ZP",.42f,0,0,0,0),("AkariEast","PC",.40f,0,0,0,0),("AkariDown","PQ",.36f,0,0,0,0),
+            ("AkariGate","JN",.46f,0,0,0,0),("AkariSouth","NA",.44f,0,0,0,0),
+            ("AkariWalk","NO",.44f,9.5f,1.75f,-7,-18),("AkariWalkTea","ZO",.20f,9.5f,1.75f,-7,-18),("AkariOver","NO",.52f,-90,62,8,-58),
+            ("AkariTorii","NO",.735f,0,0,0,0),("AkariCrest","OP",.42f,0,0,0,0),("AkariRest","NO",.612f,0,0,0,0),("AkariAutumn","BZ",.66f,0,0,0,0),("AkariFrame","JN",.30f,0,0,0,0)};
+        // South Docks, the Skyway, East Harbour and the Airport.
+        static readonly (string name,string way,float part,float left,float up,float pitch,float turn)[] Shores={
+            ("DocksStart","GH",.20f,0,0,0,0),("DocksMid","GH",.46f,0,0,0,0),("DocksBack","HG",.34f,0,0,0,0),("DocksYard","HI",.22f,0,0,0,0),
+            ("DocksFar","HI",.56f,0,0,0,0),("DocksYardBack","IH",.32f,0,0,0,0),("DocksWalk","GH",.40f,9.5f,1.75f,-9,-18),("DocksWater","HI",.40f,-10,1.75f,-7,34),
+            ("DocksAbove","HI",.36f,-120,64,10,-52),("DocksOver","GH",.42f,70,52,12,46),
+            ("SkyStart","DF",.16f,0,0,0,0),("SkyEast","DF",.34f,0,0,0,0),("SkyCurve","DF",.62f,0,0,0,0),("SkyEnd","DF",.80f,0,0,0,0),
+            ("SkyBack","FD",.24f,0,0,0,0),("SkyBackMid","FD",.44f,0,0,0,0),("SkyWalk","DF",.38f,9.5f,1.75f,-9,-16),("SkyAbove","DF",.40f,-70,48,14,40),("SkyUnder","EH",.12f,0,0,0,0),
+            ("EastHills","CQ",.30f,0,0,0,0),("EastHillsFar","CQ",.66f,0,0,0,0),("EastFall","QR",.34f,0,0,0,0),("EastFallFar","QR",.72f,0,0,0,0),
+            ("EastClimb","RQ",.40f,0,0,0,0),("EastMarina","RS",.24f,0,0,0,0),("EastPark","RS",.66f,0,0,0,0),("EastParkBack","SR",.30f,0,0,0,0),
+            ("EastBridge","ST",.50f,0,0,0,0),("EastBridgeBack","TS",.24f,0,0,0,0),("EastBeacon","TU",.40f,0,0,0,0),("EastBeaconDown","UT",.36f,0,0,0,0),
+            ("EastRidge","UQ",.44f,0,0,0,0),("EastCross","RT",.42f,0,0,0,0),("EastPrism","RF",.50f,0,0,0,0),("EastGlass","FR",.34f,0,0,0,0),("EastPort","IS",.42f,0,0,0,0),("EastPortBack","SI",.40f,0,0,0,0),
+            ("EastWalk","RS",.38f,-10,1.75f,-7,22),("EastWalkBridge","ST",.40f,9.5f,1.75f,-9,-14),("EastAbove","RS",.44f,-150,70,8,-58),("EastOver","ST",.44f,130,40,3,62),
+            ("AirCanal","LX",.42f,0,0,0,0),("AirSheds","XW",.26f,0,0,0,0),("AirGate","XW",.66f,0,0,0,0),("AirGateBack","WX",.34f,0,0,0,0),
+            ("AirTerminal","WV",.30f,0,0,0,0),("AirTerminalFar","WV",.68f,0,0,0,0),("AirTerminalBack","VW",.36f,0,0,0,0),("AirSea","SV",.36f,0,0,0,0),("AirSeaFar","SV",.74f,0,0,0,0),
+            ("AirRunway","XY",.40f,0,0,0,0),("AirRunwayFar","YX",.30f,0,0,0,0),("AirApron","YV",.36f,0,0,0,0),("AirApronFar","VY",.30f,0,0,0,0),("AirCargo","YW",.42f,0,0,0,0),
+            ("AirWalk","WV",.44f,9.5f,1.75f,-8,-18),("AirWalkField","XY",.52f,-10,1.75f,-6,24),("AirAbove","WV",.46f,-130,72,10,40),("AirOver","XW",.48f,130,64,12,48)};
+        // Junctions of the rebuilt districts from the middle: degrees to look at, then the eye's distance on the other side and its height.
+        static readonly (string name,char node,float look,float back,float up)[] Rounds={
+            ("RidgeGateA",'A',0,60,6),("RidgeShrineB",'B',45,60,6),("RidgeLookoutC",'C',200,60,6),
+            ("AkariQuarryN",'N',0,60,6),("AkariPassO",'O',150,60,6),("AkariPeakP",'P',30,60,6),("AkariTeaZ",'Z',262,60,6),("AkariTeaPark",'Z',262,-62,3.4f),
+            ("AkariViewO",'O',206,-109.5f,2f),("AkariViewP",'P',160,-109.5f,2f),("AkariShrineO",'O',312,-97,2.6f),("AkariTeaHouse",'Z',262,-116,2.4f),("RidgeViewC",'C',126,-109.5f,2f),
+            ("DocksQuayG",'G',180,60,6),("DocksPierH",'H',133,60,6),("DocksPierNorth",'H',20,60,6),("DocksYardI",'I',165,60,6),
+            ("EastPointQ",'Q',100,60,6),("EastMarinaR",'R',110,60,6),("EastParkS",'S',157,60,6),("EastWaterT",'T',120,60,6),("EastBeaconU",'U',70,60,6),
+            ("AirTerminalV",'V',97,60,6),("AirGateW",'W',180,60,6),("AirHangarX",'X',215,60,6),("AirSouthY",'Y',180,60,6)};
+
         IEnumerator CheckOutlook()
         {
             int sync=QualitySettings.vSyncCount;
             QualitySettings.vSyncCount=0;
             Application.targetFrameRate=-1;
+            string only=ViewFilter();
+            bool Want(string name)=>only=="" || System.Text.RegularExpressions.Regex.IsMatch(name,only);
+            var stops=Outlooks.Concat(Slopes).Concat(Shores).ToArray();
             foreach(bool high in new[]{true,false})
             {
                 string tag=high?"High":"Low";
@@ -184,10 +233,10 @@ namespace Midnight
                 Preferences.still=Preferences.steady=false;
                 Preferences.Apply(streets,GetComponent<Camera>());
                 yield return new WaitForSecondsRealtime(.4f);
-                for(int i=0;i<Outlooks.Length;i++)
+                for(int i=0;i<stops.Length;i++)
                 {
-                    var (name,way,part,left,up,pitch,turn)=Outlooks[i];
-                    if(!high && i%4!=0) continue;
+                    var (name,way,part,left,up,pitch,turn)=stops[i];
+                    if(!high && i%4!=0 || !Want(tag+name)) continue;
                     var road=CityRoads.Between(way[0],way[1]);
                     float m=road.Line.Length*part;
                     var at=road.From(way[0],m);
@@ -201,6 +250,36 @@ namespace Midnight
                     study=true;
                     yield return new WaitForSecondsRealtime(.4f);
                     yield return Meter(tag+name);
+                }
+                foreach(var (name,node,look,back,up) in Rounds)
+                {
+                    if(!high || !Want(tag+name)) continue;
+                    var centre=CityRoads.Node(node);
+                    var f=Quaternion.Euler(0,look,0)*Vector3.forward;
+                    Place(player,centre+f*14,f);
+                    studyEye=centre-f*back+Vector3.up*up;
+                    studyTarget=centre+f*(back<-90?250-back:110)+Vector3.up*(back<-90?up:up+3);
+                    study=true;
+                    yield return new WaitForSecondsRealtime(.4f);
+                    yield return Meter(tag+name);
+                }
+            }
+            // The harbour from the terraces of Ridge Heights, and one stop on every pass.
+            Preferences.high=true;
+            Preferences.Apply(streets,GetComponent<Camera>());
+            foreach(string id in new[]{"AB","BC"})
+            {
+                int number=0;
+                var road=CityRoads.Between(id[0],id[1]);
+                foreach(var plot in DistrictLayout.Row(road,1))
+                {
+                    if(plot.Style!=CityStyle.HarbourTerrace || plot.Lot.Width<22 || number++%3!=0 || !Want($"HighRidgeSea{id}{number}")) continue;
+                    Place(player,plot.Lot.Point(0,0,14),plot.Lot.Across);
+                    studyEye=plot.Lot.Point(-2,2.3f,3.5f);
+                    studyTarget=plot.Lot.Point(2,1.5f,-20);
+                    study=true;
+                    yield return new WaitForSecondsRealtime(.4f);
+                    yield return Meter($"HighRidgeSea{id}{number}");
                 }
             }
             study=false;
@@ -216,10 +295,7 @@ namespace Midnight
 
         IEnumerator CheckWeather()
         {
-            // -midnightViews Heavy takes only the pictures with a matching name.
-            var said=System.Environment.GetCommandLineArgs();
-            int views=System.Array.IndexOf(said,"-midnightViews");
-            string only=views>=0 && views+1<said.Length?said[views+1]:"";
+            string only=ViewFilter();
             bool Want(string name)=>only=="" || System.Text.RegularExpressions.Regex.IsMatch(name,only);
             int sync=QualitySettings.vSyncCount;
             QualitySettings.vSyncCount=0;

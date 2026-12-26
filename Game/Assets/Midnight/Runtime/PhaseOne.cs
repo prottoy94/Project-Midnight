@@ -18,7 +18,8 @@ namespace Midnight
         static bool returned, enterQuay;
         public static bool OpenAtlas { get; private set; }
         NightMenu menu;
-        bool inspecting;
+        bool inspecting,loading;
+        QuayStreets rising;
 
         void Awake()
         {
@@ -32,10 +33,11 @@ namespace Midnight
             {
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
                 inspecting=QuayRace.Journey && (Array.IndexOf(Environment.GetCommandLineArgs(),"-midnightLook")>=0 ||
-                    Array.IndexOf(Environment.GetCommandLineArgs(),"-midnightScreens")>=0);
+                    Array.IndexOf(Environment.GetCommandLineArgs(),"-midnightScreens")>=0 || Curtain.Tracing);
+                Curtain.Record();
 #endif
                 if(!QuayRace.Journey || inspecting)
-                    menu=new NightMenu(GetComponent<Camera>(),Launch,smoke || inspecting);
+                    StartCoroutine(Open(smoke || inspecting));
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
                 if(inspecting) StartCoroutine(ReviewTitle());
 #endif
@@ -55,10 +57,36 @@ namespace Midnight
                       $"api={SystemInfo.graphicsDeviceType} size={Screen.width}x{Screen.height}");
         }
 
+        // The title city goes up behind the loading picture.
+        System.Collections.IEnumerator Open(bool testing)
+        {
+            loading=true;
+            NightMenu.Begin(testing);
+            if(!Curtain.Up) Curtain.Raise(false);
+            var view=GetComponent<Camera>();
+            int seen=view.cullingMask;
+            view.cullingMask=0;
+            yield return null;
+            Curtain.Prepare(NightOptions.Current.high);
+            rising=new QuayStreets(Resources.Load<Material>("HarbourNight"),true);
+            while(!rising.Step(26)) { Curtain.Progress=rising.Progress;yield return null; }
+            Curtain.Progress=1;
+            while(!Curtain.Prepared) yield return null;
+            view.cullingMask=seen;
+            menu=new NightMenu(view,Launch,rising,testing);
+            rising=null;
+            // The first pictures of the street are drawn while the curtain still hangs.
+            for(int i=0;i<3;i++) yield return null;
+            Curtain.Lower();
+            loading=false;
+            startFrame=Time.frameCount;
+        }
+
         void OnDestroy()
         {
             Application.logMessageReceived-=OnLog;
             menu?.Dispose();
+            rising?.Dispose();
         }
 
         void Launch(bool city,bool map)
@@ -71,8 +99,14 @@ namespace Midnight
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
         System.Collections.IEnumerator ReviewTitle()
         {
+            while(loading || menu==null) yield return null;
             yield return menu.VerifyNavigation();
             var folder=System.IO.Path.GetDirectoryName(Application.consoleLogPath);
+            Curtain.Raise(false);
+            Curtain.Progress=.62f;
+            for(int i=0;i<4;i++) yield return null;
+            yield return Curtain.Photograph(System.IO.Path.Combine(folder,"Loading.png"));
+            Curtain.Lower();
             foreach(string name in new[]{"Title","TitlePad","Settings","Bindings","BindingsPad","Guide","Credits","Confirm"})
             {
                 menu.Inspect(name);
@@ -99,12 +133,13 @@ namespace Midnight
         {
             if (switching) return;
             switching = true;
+            if(!smoke && (atTrack ? GetComponent<QuayRace>() != null : enterQuay)) Curtain.Raise(atTrack);
             SceneManager.LoadScene(atTrack ? Boot : Track);
         }
 
         void Update()
         {
-            if (switching) return;
+            if (switching || loading) return;
             menu?.Animate();
             if(inspecting) return;
             if (smoke) { SmokeStep(); return; }
@@ -160,7 +195,8 @@ namespace Midnight
 
         void OnGUI()
         {
-            if(!switching) menu?.Draw();
+            if(Curtain.Up && !atTrack) Curtain.Draw();
+            else if(!switching && !loading) menu?.Draw();
         }
     }
 }

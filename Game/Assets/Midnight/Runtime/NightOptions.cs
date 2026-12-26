@@ -23,6 +23,15 @@ namespace Midnight
         public static readonly string[] Weathers={"Changing","Dry","Wet streets","Rain","Heavy rain","Mist"};
         public int weather;
         public bool mild;
+        // Motion blur. 0 full, 1 soft, 2 off, so that older settings files get it.
+        public int sharp;
+        public float Shutter=>!high || sharp==2?0:sharp==1?SpeedBlur.Soft:SpeedBlur.Full;
+        // Traffic in free drive, in the order of CityTraffic.Levels. 0 is the normal amount.
+        public int traffic;
+        // High takes about 9 ms a picture. On a fast screen that falls between two refreshes, so pictures
+        // would arrive after 7 ms, then 14, then 17. Waiting for every second refresh keeps them even.
+        public bool loose;
+        internal static int Beat(double refresh,bool high,bool loose)=>!high || loose?1:Mathf.Clamp((int)(refresh/59),1,4);
         public static string Name(Sky sky)=>Weathers[1+(int)sky];
         public static NightOptions Current { get; private set; }=new NightOptions();
         public static string Notice { get; private set; }="";
@@ -77,7 +86,8 @@ namespace Midnight
             catch(ArgumentException) {return null;}
             if(x==null || x.version!=1 || x.keys==null || x.keys.Length!=Actions.Length ||
                 (uint)x.hud>2 || (uint)x.music>10 || (uint)x.engines>10 || (uint)x.effects>10 || (uint)x.ui>10 ||
-                (uint)x.weather>=Weathers.Length) return null;
+                (uint)x.weather>=Weathers.Length || (uint)x.sharp>2 ||
+                (uint)x.traffic>=CityTraffic.Levels.Length) return null;
             for(int i=0;i<x.keys.Length;i++)
                 if(!Allowed(x.keys[i]) || Array.IndexOf(x.keys,x.keys[i])!=i) return null;
             return x;
@@ -87,6 +97,9 @@ namespace Midnight
         {
             Current=new NightOptions();
             Notice="";
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if(isolated && Curtain.TracingLow) Current.high=false;
+#endif
             if(isolated) return;
             try
             {
@@ -120,6 +133,9 @@ namespace Midnight
             if(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
                 urp.renderScale=high?1:.75f;
             Shader.SetGlobalFloat("_MidnightStill",still?1:0);
+            // Checks that measure without a frame cap have set this to 0, which stays.
+            if(QualitySettings.vSyncCount>0)
+                QualitySettings.vSyncCount=Beat(Screen.currentResolution.refreshRateRatio.value,high,loose);
         }
     }
 }

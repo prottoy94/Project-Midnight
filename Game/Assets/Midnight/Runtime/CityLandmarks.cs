@@ -59,7 +59,7 @@ namespace Midnight
                     Tier(At(0,step*.18f),f,outer,outer,.18f,32,step%2==0?"777784":"606579",18);
                 }
             }
-            else if(site.Name=="Temple" || site.Name=="LanternHall") Tier(At(0,1),f,site.Radius-1,site.Radius-1,.31f,32,"847B6E",18);
+            else if(site.Name!="Shrine" && site.Name!="Cinema" && site.Name!="Relay") Tier(At(0,1),f,site.Radius-1,site.Radius-1,.31f,32,"847B6E",18);
             else Tier(At(0,1),f,site.Radius-2,site.Radius-2,.56f,16,Blue,6);
             for(int j=0;j<4;j++) // Floodlights around the base.
                 Lamps.Glow(p+Quaternion.Euler(0,45+90*j,0)*f*(site.Radius*.86f)+Up*5,CityLamps.Warm,70,54);
@@ -91,52 +91,8 @@ namespace Midnight
                 case "MoonGate":
                     MarketHall(site);
                     break;
-                case "Prism":
-                    // Linked twin office towers with asymmetric crowns.
-                    for(int j=-1;j<=1;j+=2)
-                    {
-                        float h=j<0?154:201;
-                        float x=23*j;
-                        Block("234572",x,h/2,0,30,h,43,19);
-                        Block("213353",x,h+8,0,21,16,33,19);
-                        Block(Blue,x,h+17,0,21.3f,2,33.3f,6);
-                        Block(Ice,x,h+30,0,.9f,28,.9f,6);
-                        for(int k=-1;k<=1;k+=2)
-                            Block(j<0?Mint:Blue,x+14.9f*k,h/2,21.6f,.94f,h,.94f,6);
-                        for(int k=0;k<4;k++)
-                        {
-                            var a=At(x+(k%2==0?-15:15),k*h/4,22);
-                            var b=At(x+(k%2==0?15:-15),(k+1)*h/4,22);
-                            Beam(a,b,.66f,Ice);
-                        }
-                    }
-                    Block("243C60",0,81,0,32,11,28,19);
-                    Block(Blue,0,75,0,32,1,28,6);
-                    Sign("PRISM",At(0,37,22),f,1.05f,Mint);
-                    break;
-                case "TideClock":
-                    Block("5D3945",0,12,0,52,22,30,1);
-                    Block("272942",0,24,0,56,3,33);
-                    Block("AC684C",0,38,0,18,42,18);
-                    Block(Wall,0,48,0,20,20,20);
-                    for(int j=0;j<4;j++)
-                    {
-                        var front=Quaternion.Euler(0,90*j,0)*f;
-                        var axis=Vector3.Cross(Up,front);
-                        var c=At(0,48)+front*10.2f;
-                        Hoop(c,axis,8,.8f,Honey);
-                        for(int hour=0;hour<12;hour++)
-                        {
-                            float a=hour*Mathf.PI/6;
-                            Solid(Ice,c+(Up*Mathf.Cos(a)+axis*Mathf.Sin(a))*6.8f,front,.57f,.91f,.32f,6);
-                        }
-                        Beam(c,c+Up*3-axis*2,.45f,Honey);
-                        Beam(c,c+Up*5+axis*3,.42f,Ice);
-                    }
-                    Tier(At(0,58),f,17,2,17,4,"196266");
-                    Block(Honey,0,77,0,.5f,9,.5f,6);
-                    Sign("FERRY PIER",At(0,19,15.4f),f,.64f,Honey);
-                    break;
+                case "Prism":PrismTowers(site);break;
+                case "TideClock":FerryHall(site);break;
                 case "Cinema":
                     for(int j=-2;j<=2;j++)
                     {
@@ -171,46 +127,8 @@ namespace Midnight
                     Tier(At(0,115),f,7,5,4,12,Ice,6);
                     Tier(At(0,118),f,2,.4f,53,10,"EC2746",6);
                     break;
-                case "Wheel":
-                    var hub=At(0,67);
-                    for(int j=-1;j<=1;j+=2)
-                    {
-                        var mid=hub+f*j*5;
-                        Hoop(mid,r,57,1.28f,j<0?Blue:Pink,96);
-                        Hoop(mid,r,51,.56f,Mint,96);
-                        Hoop(mid,r,7,1.7f,Honey);
-                        for(int leg=-1;leg<=1;leg+=2)
-                            Beam(At(leg*28,1,j*17),mid,1.65f,Ice);
-                        for(int k=0;k<32;k++)
-                        {
-                            float a=k*Mathf.PI/16;
-                            var arm=r*Mathf.Cos(a)+Up*Mathf.Sin(a);
-                            Beam(mid,mid+arm*57,.29f,k%2==0?Blue:Pink);
-                            if(j<0) continue;
-                            var pod=hub+arm*57;
-                            Solid(Wall,pod,f,5,4,10);
-                            Solid(k%4==0?Honey:Blue,pod+Up*.4f,f,5.1f,1.9f,10.1f,6);
-                        }
-                    }
-                    Block(Pink,0,67,0,10,10,13,6);
-                    break;
-                case "Terminal":
-                    Block("194063",0,11,0,126,21,46,19);
-                    for(int k=-6;k<=6;k++)
-                    {
-                        var crown=At(k*10,27+Mathf.Cos(k*.8f)*3,34);
-                        Beam(At(k*9,0,23),crown,1,Ice);
-                        Beam(crown,At(k*10,20,-24),1.7f,Steel);
-                        if(k<6) Beam(crown,At((k+1)*10,27+Mathf.Cos((k+1)*.8f)*3,34),.73f,Mint);
-                    }
-                    Tier(At(0,19),f,9,5,55,12,"657394");
-                    Tier(At(0,74),f,8,20,9,12,Steel);
-                    Tier(At(0,83),f,20,21,5,12,"264F62",19);
-                    Tier(At(0,88),f,21,21,1.2f,12,Mint,6);
-                    Tier(At(0,89),f,22,8,5,12,Steel);
-                    Block(Coral,0,99,0,.62f,14,.62f,6);
-                    Sign("TERMINAL ONE",At(0,14,24),f,1.1f,Mint);
-                    break;
+                case "Wheel":BigWheel(site);break;
+                case "Terminal":TerminalOne(site);break;
             }
         }
     }
