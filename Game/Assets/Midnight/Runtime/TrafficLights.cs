@@ -12,9 +12,6 @@ namespace Midnight
         [StructLayout(LayoutKind.Sequential)]
         struct Corner { public Vector3 At;public Vector4 Shape,Tone,Way; }
         static readonly Vector2[] Square={new Vector2(-1,-1),new Vector2(-1,1),new Vector2(1,1),new Vector2(1,-1)};
-        // Height of the front and rear lamps over the road, and how far the rear ones stand apart.
-        static readonly Vector3[] lamps={new Vector3(.70f,.80f,.70f),new Vector3(.65f,.82f,.72f),new Vector3(.73f,.95f,.66f),new Vector3(.78f,1.16f,.74f),
-            new Vector3(.82f,1.05f,.78f),new Vector3(.86f,1.18f,.88f),new Vector3(.72f,.78f,.82f),new Vector3(.79f,1.45f,1.10f)};
         static readonly Vector3 White=new Vector3(1,.93f,.80f),Red=new Vector3(1,.03f,.015f),Amber=new Vector3(1,.38f,.03f);
 
         readonly Corner[] corners=new Corner[Quads*4];
@@ -81,7 +78,7 @@ namespace Midnight
                 if(gap>60 && Vector3.Dot(to,look)>0) continue;
                 var d=car.Driver;
                 var size=d.Size;
-                var lamp=lamps[d.Kind];
+                Vector3 head=TrafficShapes.Lens(d.Kind,true),tail=TrafficShapes.Lens(d.Kind,false);
                 var road=p-up*(TrafficShapes.Lift-.035f);
                 float exact=high?traffic.Exact(i):0,rest=1-exact;
                 bool dark=up.y<.5f;
@@ -94,29 +91,29 @@ namespace Midnight
                     Ground(road+f*size.Front+up*.01f,side,f,6.5f,.1f,33,2,0,(Vector4)(White*(.15f*rest)));
                 bool brake=d.Braking || car.Free;
                 if(rest>.01f && !dark && gap<150)
-                    Ground(road-f*size.Rear,side,-f,size.Half+1.6f,0,4.2f,4,lamp.z-.1f,(Vector4)(Red*((brake?.085f:.030f)*rest)));
+                    Ground(road-f*size.Rear,side,-f,size.Half+1.6f,0,4.2f,4,tail.x-.1f,(Vector4)(Red*((brake?.085f:.030f)*rest)));
                 // Lamps shine at whoever stands in their beam.
-                float facing=Vector3.Dot(to,f)/Mathf.Max(gap,.1f),wide=size.Half-.24f;
+                float facing=Vector3.Dot(to,f)/Mathf.Max(gap,.1f);
                 float front=Mathf.Clamp01((facing-.05f)/.55f),back=Mathf.Clamp01((-facing-.05f)/.45f);
                 front*=front;
                 for(int s=-1;s<=1;s+=2)
                 {
                     if(front>.01f)
                     {
-                        var at=p+side*(s*wide)+up*(lamp.x-TrafficShapes.Lift)+f*size.Front;
+                        var at=p+side*(s*head.x)+up*head.y+f*(head.z+.03f);
                         // Glare grows with the distance, up to a point.
                         Quad(at,Mathf.Min(.70f,.20f+gap*.013f),0,White,front*(high?2.2f:1.5f),way);
-                        Quad(at,lamp.x,5,White,front*.62f,way);
+                        Quad(at,head.y+TrafficShapes.Lift,5,White,front*.62f,way);
                     }
                     if(back>.01f)
                     {
-                        var at=p+side*(s*lamp.z)+up*(lamp.y-TrafficShapes.Lift)-f*size.Rear;
+                        var at=p+side*(s*tail.x)+up*tail.y+f*(tail.z-.03f);
                         Quad(at,Mathf.Min(.40f,.15f+gap*.007f)*(brake?1.35f:1),0,Red,back*(brake?1.6f:.62f),way);
-                        Quad(at,lamp.y,5,Red,back*(brake?.44f:.17f),way);
+                        Quad(at,tail.y+TrafficShapes.Lift,5,Red,back*(brake?.44f:.17f),way);
                     }
                     int signal=car.Free?2:d.Signal;
                     if(signal==2 || signal==s)
-                        Quad(p+side*(s*(size.Half-.04f))+up*((facing>0?lamp.x:lamp.y-.12f)-TrafficShapes.Lift)+f*(facing>0?size.Front-.05f:-size.Rear+.03f),
+                        Quad(p+side*(s*(size.Half-.04f))+up*(facing>0?head.y:tail.y-.12f)+f*(facing>0?size.Front-.05f:-size.Rear+.03f),
                             .34f,1,Amber,1.3f*Mathf.Max(front,back),way);
                 }
             }
@@ -130,7 +127,7 @@ namespace Midnight
             mesh.SetVertexBufferData(corners,0,0,used,0,quick);
             mesh.SetSubMesh(0,new SubMeshDescriptor(0,used/4*6){bounds=mesh.bounds,vertexCount=used},quick);
         }
-        public void Hide()=>view.enabled=false;
+        public void Hide() { if(view) view.enabled=false; }
         public void Dispose() { Object.Destroy(mesh);Object.Destroy(paint); }
     }
 }

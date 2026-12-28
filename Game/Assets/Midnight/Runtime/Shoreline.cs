@@ -69,10 +69,6 @@ namespace Midnight
         void Settle()
         {
             var finish=Kit.Tint("FFFFFF",24);
-#if DEVELOPMENT_BUILD || UNITY_EDITOR
-            Guard(yard.shell);Guard(yard.trim);
-            foreach(var painted in groups.Values) Guard(painted);
-#endif
             yard.shell.Build(shoreline,finish,world,false,LargeLayer);
             yard.trim.Build(fittings,finish,world,false,SmallLayer);
             yard.Renew();

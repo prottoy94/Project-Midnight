@@ -99,16 +99,24 @@ namespace Midnight
                 roadUV.Add(a);roadUV.Add(b);roadUV.Add(c);roadUV.Add(d);
                 roadUV.Add(d);roadUV.Add(c);roadUV.Add(b);roadUV.Add(a);
             }
+            // Metres along a wall and up it, for the last double-sided quad.
+            public void Run(float from,float to,float low,float high)
+            {
+                int k=vertices.Count-8;
+                Vector2 a=new Vector2(from,low),b=new Vector2(to,low),c=new Vector2(to,high),d=new Vector2(from,high);
+                roadUV[k]=roadUV[k+7]=a;roadUV[k+1]=roadUV[k+6]=b;roadUV[k+2]=roadUV[k+5]=c;roadUV[k+3]=roadUV[k+4]=d;
+            }
             public void Triangle(Vector3 a,Vector3 b,Vector3 c)
             {
                 int i=vertices.Count;
                 vertices.Add(a);vertices.Add(b);vertices.Add(c);
                 indices.Add(i);indices.Add(i+1);indices.Add(i+2);
             }
-            public void JunctionUV(Vector3 centre)
+            // The road shader paints its dashed circles by these metres. A crossing with lights has none.
+            public void JunctionUV(Vector3 centre,bool plain=false)
             {
                 roadUV=new List<Vector2>(vertices.Count);
-                foreach(var p in vertices) roadUV.Add(new Vector2(p.x-centre.x,p.z-centre.z));
+                foreach(var p in vertices) roadUV.Add(plain?Vector2.zero:new Vector2(p.x-centre.x,p.z-centre.z));
             }
             // Metres along the road and height for the last double-sided wall,
             // so its stones run on from one piece to the next.
@@ -128,6 +136,13 @@ namespace Midnight
                 int k=roadUV.Count-4;
                 roadUV[k]=new Vector2(left,low);roadUV[k+1]=new Vector2(left,highLeft);
                 roadUV[k+2]=new Vector2(right,highRight);roadUV[k+3]=new Vector2(right,low);
+            }
+            // The same for walls that lean or turn: every corner has its own place on the grid.
+            public void Grid(int rgb,int code,Vector2 a,Vector2 b,Vector2 c,Vector2 d)
+            {
+                Coat(rgb,code);
+                int k=roadUV.Count-4;
+                roadUV[k]=a;roadUV[k+1]=b;roadUV[k+2]=c;roadUV[k+3]=d;
             }
             // A card of leaves, seen from both sides. All corners take their light
             // from the shape of the crown and not from the card.
@@ -191,6 +206,8 @@ namespace Midnight
                 Quad(b,c,c+y,b+y); Quad(d,a,a+y,d+y);
             }
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
+            // The road check looks at everything that is drawn without a collider.
+            public static System.Action<Surface,string> Inspect;
             // Corners, middles of edges and the middle of every quad.
             public IEnumerable<Vector3> Samples()
             {
@@ -211,8 +228,12 @@ namespace Midnight
             public void Build(Transform parent,Material mat,List<Mesh> owned,bool solid=false,int layer=0)
             {
                 if(vertices.Count==0) return;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                if(!solid) Inspect?.Invoke(this,parent.name);
+#endif
                 vertexTotal+=vertices.Count;
-                var mesh=new Mesh {name=parent.name+" surface",indexFormat=IndexFormat.UInt32};
+                // Short indices take half the space on the graphics card.
+                var mesh=new Mesh {name=parent.name+" surface",indexFormat=vertices.Count>65535?IndexFormat.UInt32:IndexFormat.UInt16};
                 if(mat.GetFloat("_Kind")==9) indices.Reverse();
                 mesh.SetVertices(vertices);
                 if(roadUV!=null) mesh.SetUVs(0,roadUV);
@@ -225,7 +246,7 @@ namespace Midnight
                     mesh.normals=normals;
                 }
                 // Scenery is never read back, so keep a single copy on the graphics card.
-                if(!solid) mesh.UploadMeshData(true);
+                if(!solid) { Pack(mesh);mesh.UploadMeshData(true); }
                 owned.Add(mesh);
                 var child=new GameObject(solid?"Drive surface":"Detail",typeof(MeshFilter),typeof(MeshRenderer));
                 child.transform.SetParent(parent,false);
@@ -233,6 +254,59 @@ namespace Midnight
                 child.GetComponent<MeshFilter>().sharedMesh=mesh;
                 child.GetComponent<MeshRenderer>().sharedMaterial=mat;
                 if(solid) child.AddComponent<MeshCollider>().sharedMesh=mesh;
+            }
+            // The city has more than thirty million corners, so their size decides whether it fits on a
+            // small graphics card. Directions need 4 bytes instead of 12. Roads keep 8, because a wet
+            // road mirrors the lamps and would show the smallest step between two pieces.
+            [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential,Pack=4)] struct Plain { public Vector3 At;public long Way; }
+            [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential,Pack=4)] struct Lane { public Vector3 At;public long Way;public Vector2 UV; }
+            [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential,Pack=4)] struct Coated { public Vector3 At;public int Way;public Color32 Finish;public Vector2 UV; }
+            static readonly List<Vector3> ways=new List<Vector3>();
+            static long Fine(Vector3 n)=>(ushort)(short)Mathf.RoundToInt(n.x*32767)|(long)(ushort)(short)Mathf.RoundToInt(n.y*32767)<<16|(long)(ushort)(short)Mathf.RoundToInt(n.z*32767)<<32;
+            static int Short(Vector3 n)=>(byte)(sbyte)Mathf.RoundToInt(n.x*127)|(byte)(sbyte)Mathf.RoundToInt(n.y*127)<<8|(byte)(sbyte)Mathf.RoundToInt(n.z*127)<<16;
+            void Pack(Mesh mesh)
+            {
+                mesh.GetNormals(ways);
+                int count=vertices.Count;
+                var bounds=mesh.bounds;
+                var width=mesh.indexFormat;
+                // Unity cannot convert the old layout, so the mesh starts empty.
+                mesh.Clear(false);
+                Corners(mesh,count);
+                mesh.indexFormat=width;
+                mesh.SetTriangles(indices,0,false);
+                mesh.bounds=bounds;
+            }
+            void Corners(Mesh mesh,int count)
+            {
+                var at=new VertexAttributeDescriptor(VertexAttribute.Position,VertexAttributeFormat.Float32,3);
+                var uv=new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2);
+                const MeshUpdateFlags quick=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices|MeshUpdateFlags.DontNotifyMeshUsers;
+                if(finishes!=null)
+                {
+                    var data=new Unity.Collections.NativeArray<Coated>(count,Unity.Collections.Allocator.Temp,Unity.Collections.NativeArrayOptions.UninitializedMemory);
+                    for(int i=0;i<count;i++) data[i]=new Coated{At=vertices[i],Way=Short(ways[i]),Finish=finishes[i],UV=roadUV[i]};
+                    mesh.SetVertexBufferParams(count,at,new VertexAttributeDescriptor(VertexAttribute.Normal,VertexAttributeFormat.SNorm8,4),
+                        new VertexAttributeDescriptor(VertexAttribute.Color,VertexAttributeFormat.UNorm8,4),uv);
+                    mesh.SetVertexBufferData(data,0,0,count,0,quick);
+                    data.Dispose();
+                    return;
+                }
+                var fine=new VertexAttributeDescriptor(VertexAttribute.Normal,VertexAttributeFormat.SNorm16,4);
+                if(roadUV!=null)
+                {
+                    var data=new Unity.Collections.NativeArray<Lane>(count,Unity.Collections.Allocator.Temp,Unity.Collections.NativeArrayOptions.UninitializedMemory);
+                    for(int i=0;i<count;i++) data[i]=new Lane{At=vertices[i],Way=Fine(ways[i]),UV=roadUV[i]};
+                    mesh.SetVertexBufferParams(count,at,fine,uv);
+                    mesh.SetVertexBufferData(data,0,0,count,0,quick);
+                    data.Dispose();
+                    return;
+                }
+                var bare=new Unity.Collections.NativeArray<Plain>(count,Unity.Collections.Allocator.Temp,Unity.Collections.NativeArrayOptions.UninitializedMemory);
+                for(int i=0;i<count;i++) bare[i]=new Plain{At=vertices[i],Way=Fine(ways[i])};
+                mesh.SetVertexBufferParams(count,at,fine);
+                mesh.SetVertexBufferData(bare,0,0,count,0,quick);
+                bare.Dispose();
             }
             // Stops a car but is not drawn. Something visible must stand at the same place.
             public void Barrier(Transform parent,List<Mesh> owned)
@@ -269,6 +343,9 @@ namespace Midnight
             var clock=System.Diagnostics.Stopwatch.StartNew();
             while(Progress<1 && clock.ElapsedMilliseconds<milliseconds)
                 Progress=work.MoveNext()?Mathf.Min(work.Current,.999f):1;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if(Progress>=1) Survey();
+#endif
             return Progress>=1;
         }
 
@@ -276,6 +353,9 @@ namespace Midnight
         {
             var night=Resources.Load<Material>("HarbourNight");
             Kit=new TrainingGround(night?night:original,false);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            Surface.Inspect=Guarding?Guard:null;
+#endif
             work=Raise(titleOnly);
         }
 
@@ -332,13 +412,24 @@ namespace Midnight
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             Mark("shores");
 #endif
+            if(!titleOnly)
+            {
+                foreach(var _ in Cyberpunk()) yield return Mathf.Min(.938f,Progress+.0004f);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                Mark("cyberpunk");
+#endif
+            }
             Garage();
             Flush(streets,world);
+            for(var places=Places(titleOnly);places.MoveNext();) yield return Mathf.Min(.939f,Progress+.0002f);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            Mark("places");
+#endif
             Panorama();
             yield return .94f;
             Lamps.Bake();
             yield return .97f;
-            Weather=new CityWeather(streets,Lamps.All);
+            Weather=new CityWeather(streets,Lamps.All,Vapours);
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             Mark("lamps");
             Debug.Log(spent.ToString());
@@ -367,7 +458,8 @@ namespace Midnight
             {
                 case 0:case 3:case 6:return CityLamps.Sodium;
                 case 1:return CityLamps.Neutral;
-                case 7:case NightDistrict.Chinatown:case NightDistrict.Hills:return CityLamps.Warm;
+                case 7:case NightDistrict.Chinatown:case NightDistrict.Hills:case NightDistrict.Crest:return CityLamps.Warm;
+                case NightDistrict.Cyber:return "CFE8FF";
                 default:return CityLamps.Cool;
             }
         }
@@ -379,6 +471,8 @@ namespace Midnight
             int zone=NightDistrict.Zone(e.Id);
             if(zone==NightDistrict.Hills) { HillRoad(e,parent);return; }
             if(zone==NightDistrict.Pass) { PassRoad(e,parent);return; }
+            if(zone==NightDistrict.Crest) { CrestRoad(e,parent);return; }
+            if(zone==NightDistrict.Cyber) { NeonRoad(e,parent);return; }
             var l=e.Line;
             var road=new Surface(); var walls=new Surface();
             var market=new Surface(); var rail=new Surface(); var town=new Surface(); var view=new Surface();
@@ -497,11 +591,12 @@ namespace Midnight
         {
             var centre=CityRoads.Node(id);
             if(id==MarketRoad.Node) { MarketSquare();return; }
-            Plaza(centre,id);
+            bool neon=CyberLayout.Nodes.IndexOf(id)>=0;
+            if(!neon) Plaza(centre,id);
             var disc=new Surface();var ring=new Surface();var view=new Surface();
             var open=new List<Vector3>();
             // Stone walls ring the junctions on the hill and in the mountains.
-            bool stone="ABC".IndexOf(id)>=0 || PassNodes.IndexOf(id)>=0;
+            bool stone="ABC".IndexOf(id)>=0 || PassNodes.IndexOf(id)>=0 || CrestNodes.IndexOf(id)>=0;
             foreach(var e in CityRoads.Links)
                 if(e.Id.Contains(id)) open.Add((e.From(id,100)-centre).normalized);
             for(int i=0;i<180;i++)
@@ -513,9 +608,10 @@ namespace Midnight
                 if(open.Exists(v=>Vector3.Dot((a+b).normalized,v)>.987f)) continue;
                 if(SeeThrough(id,2*i+1)) { view.Panel(p,q,1.1f);continue; }
                 ring.Quad(p,q,q+Vector3.up*1.35f,p+Vector3.up*1.35f,true);
+                if(neon) { ring.Coat(NeonTone(id),CyberBuilder.Rail);ring.Run(i*3.5f,i*3.5f+3.5f,0,1.12f);continue; }
                 if(stone)
                 {
-                    ring.Coat(PassNodes.IndexOf(id)>=0?0x767A64:0x8E887C,Rubble);
+                    ring.Coat(PassNodes.IndexOf(id)>=0?0x767A64:CrestNodes.IndexOf(id)>=0?0x7C7A6A:0x8E887C,Rubble);
                     ring.Quad(p+Up*1.35f,q+Up*1.35f,q+b*.4f+Up*1.35f,p+a*.4f+Up*1.35f,true);
                     ring.Coat(0xA39D90,MarketBuilder.Cement);
                 }
@@ -524,8 +620,11 @@ namespace Midnight
             }
             disc.Quad(centre+new Vector3(-.05f,0,-.05f),centre+new Vector3(-.05f,0,.05f),
                 centre+new Vector3(.05f,0,.05f),centre+new Vector3(.05f,0,-.05f));
+            bool scramble=CrossingLayout.Is(id);
+            if(scramble) ScrambleGround(id);
             foreach(var f in open)
             {
+                if(scramble) break;
                 var r=Vector3.Cross(Up,f);
                 for(int i=-6;i<=6;i++)
                     Solid(RoadWhite,centre+f*89+r*(i*1.92f)+Up*.024f,f,.84f,.01f,3,Lining);
@@ -538,14 +637,14 @@ namespace Midnight
             }
             Streetside(id,centre,open);
             if(id=='G') LightRing(centre);
-            disc.JunctionUV(centre);
+            disc.JunctionUV(centre,scramble);
             disc.Build(streets,Kit.Tint("222E47",5),world,true);
-            ring.Build(streets,stone?Kit.Tint("FFFFFF",24):Kit.Tint("3D4E65"),world,true);
+            ring.Build(streets,neon?Kit.Tint("FFFFFF",32):stone?Kit.Tint("FFFFFF",24):Kit.Tint("3D4E65"),world,true);
             view.Build(streets,Kit.Tint("657384",Railing),world,true);
             Flush(streets,world);
         }
 
-        static string NodeLamp(char id)=>"ABCJNOPZ5".IndexOf(id)>=0?CityLamps.Sodium:
+        static string NodeLamp(char id)=>id=='Σ'?"FFC98C":id=='Ψ'?"FFD2E6":id=='Λ'?"CFDCFF":id=='Δ'?"C4F2FF":"ABCJNOPZ5".IndexOf(id)>=0?CityLamps.Sodium:CrestNodes.IndexOf(id)>=0?CityLamps.Warm:
             "GHILQRSTUVXYW".IndexOf(id)>=0?CityLamps.Cool:CityLamps.Warm;
 
         void Garage()
@@ -587,6 +686,7 @@ namespace Midnight
         public void Show(bool racing,bool debug=false)
         {
             Event.SetActive(racing);
+            roam.SetActive(!racing);
             beacon.gameObject.SetActive(racing);
             guide.SetActive(racing && debug);
         }
@@ -649,6 +749,7 @@ namespace Midnight
         {
             foreach(var m in world) Object.Destroy(m);
             foreach(var m in overlay) Object.Destroy(m);
+            foreach(var m in lively) Object.Destroy(m);
             Weather?.Dispose();
             Lamps.Dispose();
             if(profile)

@@ -25,7 +25,7 @@ namespace Midnight
         }
     }
 
-    public sealed class CityLandscape
+    public sealed partial class CityLandscape
     {
         public static readonly CitySite[] Sites={
             new CitySite("Shrine","AB",110,109,39),
@@ -33,12 +33,14 @@ namespace Midnight
             new CitySite("Prism","EF",125,114,51),
             new CitySite("TideClock","GH",113,-104,38),
             new CitySite("Cinema","MK",121,110,44),
-            new CitySite("Relay","ZO",12,163,38),
+            // Straight ahead for a driver from the tea house, clear of the road to North Crest.
+            new CitySite("Relay","ZO",-45,152,38),
             new CitySite("Wheel","RS",113,-262,68),
             new CitySite("Terminal","WV",191,-25,77),
             // The temple closes the view at the west end of Lantern Street.
             new CitySite("Temple","13",-163,-9,46),
-            new CitySite("LanternHall","25",-28,163,45)
+            // Between the road to Maple Rise and the ridge road.
+            new CitySite("LanternHall","25",74,159,45)
         };
 
         // Level ground outside a mountain junction: the car park of the tea house and
@@ -95,7 +97,7 @@ namespace Midnight
         public const int Step=28, Columns=408, Rows=336, Parts=4;
         const float West=-4032,South=-4312,Small=Step/(float)Parts;
         // Level ground beside a hill road, then the start of its banks.
-        public const float Bench=17,Bank=36,Drop=.7f,PassBench=25,PassBank=46;
+        public const float Bench=17,Bank=36,Drop=.7f,PassBench=25,PassBank=46,NorthBench=20;
         readonly float[,] height=new float[Columns+1,Rows+1];
         readonly bool[,] split=new bool[Columns,Rows];
         // Part of the fine grid that surrounds the hill roads and the passes.
@@ -131,6 +133,7 @@ namespace Midnight
             Passes();
             Harbour();
             Lookouts();
+            NorthLand();
 
             // Every triangle overlapping a lane must have all three corners
             // below the lane. The verge allows for the 40 m cell diagonal,
@@ -139,7 +142,7 @@ namespace Midnight
             {
                 // The fine grid shapes the ground beside the hill roads and the passes.
                 int zone=NightDistrict.Zone(road.Id);
-                if(zone==NightDistrict.Hills || zone==NightDistrict.Pass) continue;
+                if(zone==NightDistrict.Hills || zone==NightDistrict.Pass || zone==NightDistrict.Crest) continue;
                 for(float m=0;m<road.Line.Length;m+=12) Cut(road.Line.At(m),64,3.5f);
             }
             foreach(var p in CityRoads.Nodes) Cut(p,145,1.4f);
@@ -356,9 +359,10 @@ namespace Midnight
         {
             var roads=new List<Vector3>();
             foreach(var road in CityRoads.Links)
-                if(road.Id.IndexOfAny(new[]{'N','O','P','Z','A','B','C'})>=0)
+                if(!Crest(road) && road.Id.IndexOfAny(new[]{'N','O','P','Z','A','B','C'})>=0)
                     for(float m=0;m<road.Line.Length;m+=32) roads.Add(road.Line.At(m));
-            foreach(var (node,from,to) in new[]{('O',178f,240f),('P',134f,184f)})
+            // Moon Terrace looks across the same hills from farther back.
+            foreach(var (node,from,to) in new[]{('O',178f,240f),('P',134f,184f),('8',122f,218f)})
             {
                 var eye=CityRoads.Node(node);
                 for(int x=0;x<=Columns;x++)
@@ -390,6 +394,12 @@ namespace Midnight
                 if(NightDistrict.Zone(link.Id)==NightDistrict.Pass)
                     for(float m=0;m<link.Line.Length;m+=6)
                         pins.Add(new Pin(link.Line.At(m),link.Line.Side(m),false,Climb(link.Id),0));
+                else if(Crest(link))
+                    for(float m=0;m<link.Line.Length;m+=6)
+                    {
+                        var lie=Lie(link.Id);
+                        if(!OnBridge(link.Id,m,-10)) pins.Add(new Pin(link.Line.At(m),link.Line.Side(m),true,Mathf.Clamp((lie.y-lie.x)*1.3f,-1,1),-1));
+                    }
             int x0=Columns,z0=Rows,x1=0,z1=0;
             void Divide(Vector3 p,float radius)
             {
@@ -405,6 +415,7 @@ namespace Midnight
             }
             for(int k=0;k<pins.Count;k+=2) Divide(pins[k].At,132);
             foreach(var yard in Yards) Divide(yard.Centre,132);
+            foreach(var (at,radius) in NorthDetail()) Divide(at,radius);
             left=x0*Parts;low=z0*Parts;wide=(x1-x0+1)*Parts;tall=(z1-z0+1)*Parts;
             fine=new float[wide+1,tall+1];
             var gap=new float[wide+1,tall+1];
@@ -431,7 +442,7 @@ namespace Midnight
             {
                 // Cut into the slope above the road and build out below it.
                 float climb=pin.Climb*.55f;
-                if(pin.Hill)
+                if(pin.Hill && pin.Fall>=0)
                 {
                     var a=pin.At+pin.Side*62;var b=pin.At-pin.Side*62;
                     float grade=pin.Fall>0?-.09f:(Slope(wideView,a.x,a.z,46,out _)-Slope(wideView,b.x,b.z,46,out _))/124;
@@ -452,13 +463,14 @@ namespace Midnight
                 for(int z=0;z<=tall;z++)
                 {
                     float px=West+(left+x)*Small,pz=South+(low+z)*Small;
-                    float land=Coarse(px,pz);
+                    bool north=InNorth(px,pz);
+                    float land=north?North(px,pz,Wild(px,pz)):Coarse(px,pz);
                     if(!Beside(left+x,low+z)) { fine[x,z]=land;continue; }
                     land+=(Mathf.PerlinNoise(px*.043f+9,pz*.043f+3)-.5f)*2.6f+(Mathf.PerlinNoise(px*.12f,pz*.12f)-.5f)*.9f;
                     float d=gap[x,z];
                     if(d<64)
                     {
-                        float bench=pass[x,z]?PassBench:Bench,end=pass[x,z]?PassBank:Bank;
+                        float bench=pass[x,z]?PassBench:north?NorthBench:Bench,end=pass[x,z]?PassBank:north?NorthBench+20:Bank;
                         land+=9.5f*bank[x,z]*Ease(bench,end-2,d)*(1-Ease(end+2,pass[x,z]?64:57,d));
                         land=Mathf.Lerp(road[x,z]-Drop,land,Ease(bench,end,d));
                     }
@@ -466,12 +478,19 @@ namespace Midnight
                 }
             foreach(var link in CityRoads.Links)
             {
-                bool hill=NightDistrict.Zone(link.Id)==NightDistrict.Hills,pass0=NightDistrict.Zone(link.Id)==NightDistrict.Pass;
+                bool hill=NightDistrict.Zone(link.Id)==NightDistrict.Hills || Crest(link),pass0=NightDistrict.Zone(link.Id)==NightDistrict.Pass;
                 for(float m=0;m<(hill?200:link.Line.Length);m+=6)
                 {
                     foreach(var p in hill?new[]{link.Line.At(m),link.Line.At(link.Line.Length-m)}:new[]{link.Line.At(m)})
                         Around(p,hill || pass0?25:30,(x,z,d)=>fine[x,z]=Mathf.Min(fine[x,z],p.y-Drop));
                 }
+            }
+            // The ground passes well below the deck over the gorge.
+            var low67=CityRoads.Between('6','7').Line;
+            for(float m=Span.x-6;m<Span.y+6;m+=5)
+            {
+                var p=low67.At(m);
+                Around(p,24,(x,z,d)=>fine[x,z]=Mathf.Min(fine[x,z],p.y-1.6f));
             }
             foreach(var p in CityRoads.Nodes)
                 Around(p,122,(x,z,d)=>fine[x,z]=Mathf.Min(fine[x,z],p.y-1.2f));

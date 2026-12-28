@@ -36,6 +36,20 @@ namespace Midnight
         public static Mesh Brake(bool left)=>Get(left?"Left brake":"Right brake",
             ()=>left?CarWheel.Brakes().Flip():CarWheel.Brakes(),false,0);
 
+        // All four wheels and brakes of a car that never moves.
+        public static Mesh Parked(int model)=>Get("Parked wheels "+model,()=>
+        {
+            var all=new CarShape(null);
+            var c=GarageBook.Current.cars[model];
+            for(int i=0;i<4;i++)
+            {
+                bool left=i%2==0;
+                var at=new Vector3((left?-1:1)*(c.track*.5f-CarDesigns.Inset),-.012f,(i<2?1:-1)*c.axle*.5f+.005f);
+                foreach(var shape in new[]{CarWheel.Build(model),CarWheel.Brakes()}) all.Add(left?shape.Flip():shape,at);
+            }
+            return all;
+        },false,model);
+
         // The alpha channel names the material.
         public static Mesh Pack(string id,CarShape shape,bool paint,int model)
         {

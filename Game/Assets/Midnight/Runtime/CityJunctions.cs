@@ -43,7 +43,7 @@ namespace Midnight
 
         void Streetside(char node,Vector3 centre,List<Vector3> exits)
         {
-            bool ridge="ABCJNOPZ5".Contains(node),pass=PassNodes.IndexOf(node)>=0;
+            bool ridge="ABCJNOPZ56789".Contains(node),crest=CrestNodes.IndexOf(node)>=0,neon=CyberLayout.Nodes.IndexOf(node)>=0,pass=crest || neon || PassNodes.IndexOf(node)>=0;
             bool harbour="GHILQRSTUVXYW".Contains(node);
             var accent=ridge?Honey:harbour?Mint:Pink;
             var concrete=Paint("364359",18);
@@ -51,7 +51,9 @@ namespace Midnight
             var trim=Paint(accent,Reflector);
             // Raised pavement beyond the rails. Leave the full width of every
             // opening and its sight triangle clear in both directions.
-            if(pass) PassRim(node,centre,exits);
+            if(crest) CrestRim(node,centre,exits);
+            else if(neon) CyberRim(node,centre,exits);
+            else if(pass) PassRim(node,centre,exits);
             for(int i=0;i<72 && !pass;i++)
             {
                 Vector3 a=Quaternion.Euler(0,i*5,0)*Vector3.forward;
@@ -109,6 +111,7 @@ namespace Midnight
             var markings=Paint(RoadWhite,Lining);
             foreach(var f in exits)
             {
+                if(CrossingLayout.Is(node)) break;
                 var right=Vector3.Cross(Up,f);
                 for(int row=0;row<5;row++)
                     for(int j=-1;j<=1;j++)

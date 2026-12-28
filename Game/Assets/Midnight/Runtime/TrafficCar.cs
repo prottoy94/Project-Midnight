@@ -122,7 +122,8 @@ namespace Midnight
 
         public void Hide()
         {
-            if(Shown) gameObject.SetActive(false);
+            // The scene may be closing already.
+            if(Shown && this) gameObject.SetActive(false);
             Shown=false;
             serial=-1;
         }

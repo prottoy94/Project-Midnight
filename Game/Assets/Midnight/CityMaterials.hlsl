@@ -345,6 +345,14 @@ void cityMaterial(float3 p,inout float3 n,float3 v,float2 raw,float4 data,float 
         m.glow=m.albedo*float3(.10,.13,.18)*saturate(.4+.6*n.y);
         m.rough=.72;
     }
+    else if(kind==63)
+    {
+        // Silver plumes of pampas grass. They let the light through.
+        float thread=noise(float2(raw.x*58,raw.y*2.3))*.6+noise(float2(raw.x*131,raw.y*4.1))*.4;
+        m.albedo=natural(tint,.95)*(.18+.44*thread);
+        m.glow=m.albedo*float3(.11,.14,.19);
+        m.rough=.85;
+    }
     else if(kind==55)
     {
         // Needles in long sprays, darker below the next layer of branches.

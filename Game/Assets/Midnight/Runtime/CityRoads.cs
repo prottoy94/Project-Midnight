@@ -100,7 +100,10 @@ namespace Midnight
             "Breakwater","Beacon Hill","Terminal One","Cargo Gate","Hangar West",
             "South Runway","Tea House",
             // The alphabet is used up, so later junctions carry the digits 1 to 9.
-            "Dragon Gate","Tortoise Gate","Tiger Gate","Phoenix Gate","Lantern Summit"};
+            "Dragon Gate","Tortoise Gate","Tiger Gate","Phoenix Gate","Lantern Summit",
+            "Maple Rise","Mirror Lake","Moon Terrace","Crane Saddle",
+            // Then Greek capitals for the Cyberpunk District.
+            "Floodgate","Aurora Deck","Reactor Quay","Static Heights"};
         public static readonly Vector3[] Nodes={
             new Vector3(1330,51,1350),new Vector3(2280,38,1350),new Vector3(3210,57,1350),
             new Vector3(1380,0,420),new Vector3(2220,0,420),new Vector3(3180,0,420),
@@ -112,8 +115,10 @@ namespace Midnight
             new Vector3(4230,0,-2150),new Vector3(2100,0,-2250),new Vector3(160,0,-2120),
             new Vector3(2030,0,-3290),new Vector3(2290,101,2230),
             new Vector3(-1930,26,470),new Vector3(-2330,60,1170),new Vector3(-2830,42,540),
-            new Vector3(-2370,4,-140),new Vector3(-1390,232,2330)};
-        const string Alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789";
+            new Vector3(-2370,4,-140),new Vector3(-1390,232,2330),
+            new Vector3(-1150,250,3130),new Vector3(330,166,4230),new Vector3(250,270,3600),new Vector3(1480,212,3960),
+            new Vector3(-2330,6,-1290),new Vector3(-1640,40,-2090),new Vector3(-2540,6,-2990),new Vector3(-3500,40,-2170)};
+        const string Alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789ΔΛΣΨ";
         // Every junction in the order of Nodes. Compare positions with Index, never the characters.
         public static readonly string Ids=Alphabet.Substring(0,Nodes.Length);
         public static int Index(char id)=>Ids.IndexOf(id);
@@ -157,6 +162,29 @@ namespace Midnight
                 new Vector3(-1160,120,2440),new Vector3(-1010,85,2690),new Vector3(-800,90,2720),new Vector3(-610,95,2560),
                 new Vector3(-360,110,2560),new Vector3(-210,110,2800)});
 
+            // North Crest. The high road runs along the ridge from Maple Rise to Crane
+            // Saddle, the low road crosses the gorge and follows the lake.
+            Winding("56",241,new[]{new Vector3(-1480,120,2575),new Vector3(-1270,130,2840)});
+            Winding("68",262,new[]{new Vector3(-820,300,3180),new Vector3(-480,320,3360),new Vector3(-120,300,3400)},CrestHalf);
+            Winding("89",256,new[]{new Vector3(560,300,3590),new Vector3(860,280,3780),new Vector3(1180,300,3800)},CrestHalf);
+            Winding("9O",198,new[]{new Vector3(1650,90,3900),new Vector3(1790,90,3720),new Vector3(1930,80,3620)});
+            Winding("67",206,new[]{
+                new Vector3(-1125,100,3380),new Vector3(-900,90,3490),new Vector3(-800,80,3700),new Vector3(-430,110,3735),
+                new Vector3(-330,130,3900),new Vector3(-60,150,4040),new Vector3(120,110,4215)});
+            Winding("79",172,new[]{new Vector3(620,240,4258),new Vector3(905,220,4274),new Vector3(1175,120,4205),new Vector3(1300,90,4070)});
+            Winding("87",218,new[]{
+                new Vector3(100,60,3800),new Vector3(450,49,3796),new Vector3(460,49,3900),new Vector3(92,49,3902),
+                new Vector3(82,49,4004),new Vector3(330,80,4004)});
+
+            // The Cyberpunk District stands in the sea west of the airport. A causeway and a
+            // climbing bridge lead to it. The sky deck crosses the street at its heart.
+            Add("4Δ",-52); Add("LΛ",116);
+            Winding("ΔΣ",6,new[]{new Vector3(-2225,420,-1730),new Vector3(-2640,430,-2260),new Vector3(-2520,380,-2660)},HalfWidth);
+            Winding("ΨΛ",40,new[]{new Vector3(-2960,420,-2150),new Vector3(-2400,520,-1985),new Vector3(-2030,420,-2120)},HalfWidth);
+            Winding("ΛΣ",26,new[]{new Vector3(-1590,320,-2640),new Vector3(-1790,290,-3020),new Vector3(-2130,300,-2965)},HalfWidth);
+            Winding("ΣΨ",20,new[]{new Vector3(-3060,290,-3060),new Vector3(-3560,300,-2890)},HalfWidth);
+            Winding("ΨΔ",28,new[]{new Vector3(-3470,290,-1640),new Vector3(-3190,290,-1270),new Vector3(-2760,320,-1330)},HalfWidth);
+
             var bounds=Links[0].Line.Extent;
             foreach(var link in Links) bounds.Encapsulate(link.Line.Extent);
             MapBounds=Rect.MinMaxRect(bounds.min.x-300,bounds.min.z-300,bounds.max.x+300,bounds.max.z+300);
@@ -164,8 +192,8 @@ namespace Midnight
 
         // Straight legs joined by arcs. Each corner holds x, the radius of its arc and
         // z. The ends stay level, straight and full width as far as the junction needs.
-        public const float HillHalf=10;
-        static void Winding(string id,float halfway,Vector3[] corners)
+        public const float HillHalf=10,CrestHalf=12;
+        static void Winding(string id,float halfway,Vector3[] corners,float half=HillHalf)
         {
             Vector3 a=Node(id[0]),b=Node(id[1]);
             Vector2 Plan(Vector3 v)=>new Vector2(v.x,v.z);
@@ -211,7 +239,7 @@ namespace Midnight
                 float y=0,end=length*Mathf.Min(i,n-1-i)/(n-1);
                 for(int k=-15;k<=15;k++) y+=Climb(i+k)/31;
                 points.Add(new Vector3(path[i].x,y,path[i].y));
-                widths.Add(Mathf.SmoothStep(HalfWidth,HillHalf,(end-118)/70));
+                widths.Add(Mathf.SmoothStep(HalfWidth,half,(end-118)/70));
             }
             points[0]=a;points[n-1]=b;
             Links.Add(new Street(id,new RoadLine(points,widths),Deck.Street));
@@ -318,7 +346,8 @@ namespace Midnight
         }
 
         // Dijkstra over incoming directed links. No turn is possible inside a link.
-        public static string Directions(char start,char goal,char previous='-')
+        // With an exit, the last turn from the goal into that road has to be legal too.
+        public static string Directions(char start,char goal,char previous='-',char exit='-')
         {
             var pending=new List<(string path,float cost)> { (""+previous+start,0) };
             var seen=new HashSet<string>();
@@ -330,7 +359,7 @@ namespace Midnight
                 pending.RemoveAt(best);
                 if(!seen.Add(path.Substring(path.Length-2))) continue;
                 char at=path[path.Length-1],from=path[path.Length-2];
-                if(at==goal) return path.Substring(1);
+                if(at==goal && (exit=='-' || from=='-' || Legal(from,at,exit))) return path.Substring(1);
                 foreach(var e in Links)
                 {
                     if(!e.Id.Contains(at)) continue;

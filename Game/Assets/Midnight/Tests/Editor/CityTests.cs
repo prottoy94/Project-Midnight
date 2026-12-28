@@ -9,7 +9,7 @@ namespace Midnight.Tests
         [Test]
         public void GraphConnectsBothDirectionsAndRespectsLevels()
         {
-            Assert.AreEqual(56,CityRoads.Links.Count);
+            Assert.AreEqual(70,CityRoads.Links.Count);
             Assert.AreEqual(CityRoads.Names.Length,CityRoads.Nodes.Length);
             foreach(var e in CityRoads.Links)
             {

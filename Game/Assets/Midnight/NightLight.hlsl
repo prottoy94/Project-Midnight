@@ -40,26 +40,58 @@ float3 weathered(float3 c)
 }
 
 // City glow sits near the horizon and fades into a dark, neutral night.
+// 1 when the camera is up in North Crest, far from the street light.
+float mountains() { return smoothstep(2420,3080,GetCameraPositionWS().z); }
+// How freely the moon shines: fully on a dry night, a little less on a damp one, not at all under low cloud.
+float moonOpen() { return max(saturate(_MidnightSky.x),.72)*(1-saturate(_MidnightSky.y)); }
 float3 skyGlow(float3 view)
 {
-    return lerp(float3(.066,.053,.049),float3(.040,.048,.064),saturate(view.z*.5+.5));
+    float3 c=lerp(float3(.066,.053,.049),float3(.040,.048,.064),saturate(view.z*.5+.5));
+    // The Cyberpunk District colours its own air: magenta to the south and west, teal to the north and east.
+    // From afar it is a violet glow over the sea.
+    float neon=_MidnightSky.w;
+    float2 way=float2(-2560,-2130)-GetCameraPositionWS().xz;
+    float far=length(way), towards=saturate(dot(view.xz,way)/max(far,1));
+    c+=float3(.040,.012,.058)*pow(towards,22)*(1-neon)*saturate(1.12-far/6500);
+    return lerp(c,lerp(float3(.082,.030,.074),float3(.020,.068,.084),saturate(dot(view.xz,float2(.72,.69))*.62+.5)),neon*.88);
 }
 // Flat glass passes stars=0. One star would cover many of its pixels and flicker.
 float3 sky(float3 view,float stars=1)
 {
+    float wild=mountains();
     float up=view.y;
-    float3 glow=skyGlow(view);
-    float3 c=lerp(float3(.0042,.0060,.0115),glow,exp(-max(up,0)*4.6));
+    float3 glow=skyGlow(view)*lerp(1,float3(.72,.88,1.12),wild);
+    float3 c=lerp(float3(.0042,.0060,.0115)+float3(.0012,.0042,.0110)*wild,glow,exp(-max(up,0)*lerp(4.6,8.4,wild)));
     float2 plane=view.xz/(.17+abs(up));
     float bank=noise(plane*.9)+.5*noise(plane*2.3)+.25*noise(plane*5.9);
-    float cover=smoothstep(.70,1.28,bank)*smoothstep(.015,.17,up)*(1-_MidnightSky.x);
-    c=lerp(c,glow*.62+float3(.0045,.0055,.008),cover*.78);
+    float cover=smoothstep(.70,1.28,bank)*smoothstep(.015,.17,up)*(1-_MidnightSky.x)*(1-.58*wild);
+    c=lerp(c,lerp(glow*.62+float3(.0045,.0055,.008),float3(.019,.026,.041),wild),cover*.78);
+    [branch] if(_MidnightSky.w>.01)
+    {
+        // Low smoke over the Cyberpunk District, lit from below by its signs.
+        float smoke=smoothstep(.50,1.30,bank)*smoothstep(.0,.20,up);
+        float3 lit=lerp(float3(.105,.022,.074),float3(.014,.070,.090),smoothstep(.36,.62,noise(plane*.42+11)));
+        c=lerp(c,lit*(.30+.95*smoke),_MidnightSky.w*(.30+.55*smoke));
+        cover=max(cover,_MidnightSky.w*(.55+.4*smoke));
+    }
     float star=hash(floor(plane*230));
-    c+=step(.9988,star)*(.05+.16*frac(star*7919))*saturate(up*3-.25)*(1-cover)*stars;
+    // In the mountains the street light is far away: more stars, and a pale band across the sky.
+    float river=0;
+    [branch] if(wild*stars>.01 && up>0)
+    {
+        float d=dot(view,float3(-.813,.279,-.511));
+        float dust=noise(view.xz*5.3+view.y*3.1)*.62+noise(view.xz*17+view.y*11)*.38;
+        river=exp(-d*d*36)*(.30+1.15*dust)*(1-.62*exp(-pow((d+.03+.13*(dust-.5))*13,2)));
+        c+=float3(.0145,.0160,.0225)*river*wild*saturate(up*5-.1)*(1-cover);
+    }
+    float bright=frac(star*7919);
+    c+=step(lerp(.9988,.9966-.0022*river,wild*stars),star)*lerp(.05+.16*bright,.045+.42*pow(bright,5),wild)*saturate(up*lerp(3,5,wild)-.25)*(1-cover)*stars;
     float moon=distance(view,normalize(float3(.34,.29,1)));
     float seas=.72+.28*noise(view.xy*190);
     c+=float3(1.5,1.44,1.3)*seas*(1-smoothstep(.0125,.0137,moon))*(1-.6*cover);
     c+=float3(.050,.056,.066)*exp(-19*moon)*(1-.4*cover);
+    // Moonlight in the clear mountain air.
+    c+=float3(.021,.029,.045)*wild*(1-_MidnightSky.y)*exp(-2.7*moon)*saturate(up*6+.4);
     // Low cloud holds the light of the streets below. At the horizon it meets the haze.
     [branch] if(_MidnightSky.y>0)
     {
@@ -75,14 +107,15 @@ float3 sky(float3 view,float stars=1)
 }
 float3 haze(float3 view)
 {
-    float3 air=skyGlow(view)*.62*_MidnightAir.y;
+    float3 air=skyGlow(view)*.62*_MidnightAir.y*lerp(1,float3(.66,.90,1.24),mountains()*(1-_MidnightSky.y));
     return lerp(air,lerp(float3(.008,.009,.012),air*.8,_MidnightSky.y),saturate(-view.y*3));
 }
 
 float3 ambient(float3 n)
 {
     // Street light bounced from the ground, then the dim sky above.
-    return lerp(float3(.108,.093,.082),float3(.088,.099,.126)*(1+.16*_MidnightSky.y),n.y*.5+.5);
+    float3 c=lerp(float3(.108,.093,.082),float3(.088,.099,.126)*(1+.16*_MidnightSky.y),n.y*.5+.5);
+    return lerp(c,lerp(float3(.112,.074,.108),float3(.078,.100,.134),n.y*.5+.5),_MidnightSky.w);
 }
 
 // A soft shadow of one car body for one lamp. The box follows the car's

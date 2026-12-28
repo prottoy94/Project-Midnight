@@ -172,7 +172,82 @@ namespace Midnight
             return Lay(s,q,0);
         }
 
-        // The city's own traffic uses fewer and larger faces than the race cars.
+        // A skin for the city's own traffic, with fewer faces. A first pass measures the body.
+        // The faces then share its length and its bends equally, so their edges run along the
+        // corners and reflections stay smooth.
+        public void Wrap(int around,int rows,bool fine)
+        {
+            float cap=L.End-L.Core;
+            int J=fine?112:56,C=fine?60:30,M=Mathf.CeilToInt(cap*2/(fine?.09f:.2f)),I=2*C+M;
+            Vector2 Row(float i)=>i<C?new Vector2(-cap,(i-C)*Mathf.PI/(2*C)):i>C+M?new Vector2(cap,(i-C-M)*Mathf.PI/(2*C)):
+                new Vector2(-cap+2*cap*(i-C)/M,0);
+            Vector3 Reach(float i,float a,bool rim,int halves,ref float guess)
+            {
+                var r=Row(i);
+                var dir=new Vector3(rim?0:Mathf.Cos(a)*Mathf.Cos(r.y),Mathf.Sin(a)*Mathf.Cos(r.y),Mathf.Sin(r.y));
+                var from=new Vector3(0,L.Spine,r.x);
+                float t=Mathf.Max(.12f,guess-.14f);
+                if(L.Field(from+dir*t)>=0) t=.12f;
+                while(t<L.High+L.Core && L.Field(from+dir*t)<0) t+=.06f;
+                float lo=t-.06f,hi=t;
+                for(int h=0;h<halves;h++) { float mid=(lo+hi)*.5f;if(L.Field(from+dir*mid)<0) lo=mid; else hi=mid; }
+                guess=(lo+hi)*.5f;
+                return from+dir*guess;
+            }
+            const float bend=.55f;
+            // Where each column runs on every measured row.
+            var column=new float[I+1,around+1];
+            var at=new Vector3[I+1,around+1];var turn=new Vector3[I+1,around+1];
+            var p=new Vector3[J+1];var n=new Vector3[J+1];var sum=new float[J+1];
+            for(int i=0;i<=I;i++)
+            {
+                float guess=.12f;
+                for(int j=0;j<=J;j++)
+                {
+                    p[j]=Reach(i,(j/(float)J-.5f)*Mathf.PI,j==0 || j==J,9,ref guess);
+                    n[j]=Normal(p[j]);
+                    // Small even shares keep the columns apart where the ends close to a point.
+                    if(j>0) sum[j]=sum[j-1]+.004f+(p[j]-p[j-1]).magnitude+bend*(n[j]-n[j-1]).magnitude;
+                }
+                for(int k=0,j=0;k<=around;k++)
+                {
+                    float want=sum[J]*k/around;
+                    while(j<J-1 && sum[j+1]<want) j++;
+                    float s=k==around?1:Mathf.Clamp01((want-sum[j])/(sum[j+1]-sum[j]));
+                    column[i,k]=j+s;
+                    at[i,k]=Vector3.Lerp(p[j],p[j+1],s);
+                    turn[i,k]=Vector3.Lerp(n[j],n[j+1],s);
+                }
+            }
+            var part=this[Coat.Paint];
+            var down=new float[I+1];
+            var skin=new int[rows+1,around+1];
+            for(int k=0;k<=around;k++)
+            {
+                for(int i=1;i<=I;i++) down[i]=down[i-1]+.004f+(at[i,k]-at[i-1,k]).magnitude+bend*(turn[i,k]-turn[i-1,k]).magnitude;
+                float guess=.12f;
+                for(int m=0,i=0;m<=rows;m++)
+                {
+                    float want=down[I]*m/rows;
+                    while(i<I-1 && down[i+1]<want) i++;
+                    float s=m==rows?1:Mathf.Clamp01((want-down[i])/(down[i+1]-down[i]));
+                    bool rim=k==0 || k==around;
+                    var q=Reach(i+s,(Mathf.Lerp(column[i,k],column[i+1,k],s)/J-.5f)*Mathf.PI,rim,14,ref guess);
+                    var o=Normal(q);
+                    if(rim) { q.x=0;o.x=0;o.Normalize(); }
+                    skin[m,k]=part.Add(q,o);
+                }
+            }
+            for(int m=0;m<rows;m++)
+                for(int k=0;k<around;k++)
+                {
+                    int a=skin[m,k],b=skin[m+1,k],c=skin[m+1,k+1],d=skin[m,k+1];
+                    // The shorter diagonal follows the curve better.
+                    if((part.At[a]-part.At[c]).sqrMagnitude<=(part.At[b]-part.At[d]).sqrMagnitude) { part.Face(a,b,c);part.Face(a,c,d); }
+                    else { part.Face(a,b,d);part.Face(b,c,d); }
+                }
+        }
+
         public void Skin(int Around=80,int Cap=42,float gap=.042f)
         {
             float cap=L.End-L.Core;
@@ -522,6 +597,18 @@ namespace Midnight
         }
 
         // Swaps left and right. Used for the wheels on the other side.
+        public void Add(CarShape other,Vector3 at)
+        {
+            for(int k=0;k<Parts.Length;k++)
+            {
+                var part=Parts[k];
+                int first=part.At.Count;
+                foreach(var p in other.Parts[k].At) part.At.Add(p+at);
+                part.Normal.AddRange(other.Parts[k].Normal);
+                foreach(int i in other.Parts[k].Index) part.Index.Add(first+i);
+            }
+        }
+
         public CarShape Flip()
         {
             foreach(var part in Parts)
@@ -571,6 +658,7 @@ namespace Midnight
                     p.x=-p.x;q.x=-q.x;
                     part.Add(p,q);
                 }
+                if(part.Tone!=null) for(int i=0;i<n;i++) if(part.Tone.TryGetValue(i,out var tone)) part.Tone[n+i]=tone;
                 for(int i=0;i<m;i+=3)
                 {
                     part.Index.Add(n+part.Index[i]);

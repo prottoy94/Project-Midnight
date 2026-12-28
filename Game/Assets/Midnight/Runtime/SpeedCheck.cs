@@ -107,11 +107,11 @@ namespace Midnight
                 System.Array.Sort(whole);System.Array.Sort(card);System.Array.Sort(main);System.Array.Sort(draw);
                 Debug.Log($"MIDNIGHT COST {name} frame={whole[45]:F2} p99={whole[88]:F2} graphics={card[45]:F2} main={main[45]:F2} render={draw[45]:F2}");
             }
-            foreach(string place in new[]{"Start","Market"})
+            foreach(string place in new[]{"Village","Start","Market"})
             {
-                Garage();Choose(3);Grid(0,true);
+                Garage();Choose(3);Grid(place=="Village"?25:0,true);
                 Time.timeScale=16;
-                yield return new WaitUntil(()=>ended || (place=="Start"?clock>12:human.Distance>route.Turns[0]-38));
+                yield return new WaitUntil(()=>ended || (place=="Village"?human.Distance>5050:place=="Start"?clock>12:human.Distance>route.Turns[0]-38));
                 if(ended) yield break;
                 Time.timeScale=0;
                 yield return null;
@@ -139,6 +139,58 @@ namespace Midnight
             Farewell.Leave(0);
         }
 
+        // -midnightFetch draws the scenery in the order it was built, out of sight, and shows how fast
+        // the graphics card reads it. When the card is full, one stretch lands in the memory of the
+        // computer and takes about six times as long. Free the card before comparing any speed.
+        IEnumerator CheckFetch()
+        {
+            QualitySettings.vSyncCount=0;
+            Application.targetFrameRate=-1;
+            Preferences.high=true;
+            Preferences.Apply(streets,lens);
+            var timing=new FrameTiming[1];
+            var card=new float[14];
+            Garage();Choose(3);Grid(0,true);
+            yield return new WaitForSecondsRealtime(2);
+            Time.timeScale=0;
+            int slow=0;
+            var set=new System.Collections.Generic.List<(Mesh mesh,Material mat)>();
+            foreach(var r in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include,FindObjectsSortMode.None))
+            {
+                var m=r.GetComponent<MeshFilter>()?.sharedMesh;
+                if(m && m.vertexCount>0 && r.sharedMaterial && m.name.EndsWith("surface")) set.Add((m,r.sharedMaterial));
+            }
+            set.Sort((a,b)=>b.mesh.GetInstanceID().CompareTo(a.mesh.GetInstanceID()));
+            int kept=lens.cullingMask;
+            lens.cullingMask=1<<30;
+            var away=Matrix4x4.TRS(lens.transform.position-lens.transform.forward*90000,Quaternion.identity,Vector3.one);
+            for(int from=0,part=0;from<set.Count;part++)
+            {
+                int to=from;long corners=0,ends=0;
+                while(to<set.Count && corners<300000) { corners+=set[to].mesh.vertexCount;ends+=set[to].mesh.GetIndexCount(0);to++; }
+                for(int n=0;n<22;n++)
+                {
+                    for(int k=0;k<8;k++) for(int i=from;i<to;i++)
+                    {
+                        var rp=new RenderParams(set[i].mat){layer=30,worldBounds=new Bounds(lens.transform.position,Vector3.one*500)};
+                        Graphics.RenderMesh(rp,set[i].mesh,0,away);
+                    }
+                    yield return null;
+                    FrameTimingManager.CaptureFrameTimings();
+                    FrameTimingManager.GetLatestTimings(1,timing);
+                    if(n>=8) card[n-8]=(float)timing[0].gpuFrameTime;
+                }
+                System.Array.Sort(card);
+                Debug.Log($"MIDNIGHT FETCH {part} meshes={to-from} corners={corners} ends={ends} graphics={card[7]:F2} each={(card[7]-.7f)*1e6f/(8*ends):F2} first={set[from].mesh.name}");
+                if((card[7]-.7f)*1e6f/(8*ends)>.7f) slow++;
+                from=to;
+            }
+            lens.cullingMask=kept;
+            ended=true;
+            Debug.Log($"MIDNIGHT FETCH PASS slow={slow}");
+            Farewell.Leave(0);
+        }
+
         IEnumerator TraceSurfaces()
         {
             Preferences.high=!Curtain.TracingLow;
@@ -148,12 +200,17 @@ namespace Midnight
             foreach(Sky sky in System.Enum.GetValues(typeof(Sky)))
             {
                 Preferences.weather=1+(int)sky;
-                foreach(char node in "GEDK35IOV")
+                var places=new System.Collections.Generic.List<Vector3>();
+                foreach(char node in "GEDK35IOV678") places.Add(CityRoads.Node(node));
+                // In front of the falls, and under the roof of the gallery.
+                places.Add(CityRoads.Between('6','7').Line.At((CityLandscape.Span.x+CityLandscape.Span.y)*.5f));
+                places.Add(CityRoads.Between('7','9').Line.At((QuayStreets.Shed.x+QuayStreets.Shed.y)*.5f));
+                foreach(var place in places)
                 {
                     Free();
                     // New traffic for every place, so that all kinds are drawn near and far.
                     traffic.Close();
-                    Place(player,CityRoads.Node(node),Vector3.forward);
+                    Place(player,place,Vector3.forward);
                     streets.Weather.Cut();
                     for(int turn=0;turn<4;turn++)
                     {

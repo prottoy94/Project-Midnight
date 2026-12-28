@@ -51,6 +51,14 @@ float leafPattern(float2 raw,float3 p,float dist)
     float near=1-smoothstep(30,90,dist);
     return noise(float2(raw.x*5.1,raw.y*4.3)+p.y*.31)*.62+lerp(.19,leafGrain(p)*.38,near);
 }
+// Falling water. X is metres across and Y metres below the lip. Water gains speed as it
+// falls, so the pattern stretches towards the foot.
+float curtain(float2 uv)
+{
+    float time=_Time.y*(1-_MidnightStill), s=sqrt(max(0,uv.y)+1.5);
+    float x=uv.x+(noise(float2(uv.x*.31,s*.7-time*.5))-.5)*1.1;
+    return noise(float2(x*1.9,s*.75-time*1.5))*.30+noise(float2(x*5.3+9,s*1.35-time*2.7))*.32+noise(float2(x*13.7+3,s*2.6-time*4.6))*.24+noise(float2(x*3.1+5,s*6.8-time*9.5))*.14;
+}
 // The hem of a conifer branch. X runs round the trunk and Y from the hem to the tip.
 float needles(float2 raw)
 {

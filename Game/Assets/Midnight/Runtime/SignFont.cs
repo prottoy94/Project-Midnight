@@ -99,9 +99,16 @@ _|M0,-8 L36,-8
 \|M0,76 L26,-8
 *|M12,70 L12,42 M0,63 L24,49 M24,63 L0,49
 ~|M0,24 q8,38 17,31 q26,24 34,38
+Δ|M0,0 L22,70 L44,0 L0,0
+Λ|M0,0 L20,70 L40,0
+Σ|M38,70 L1,70 L23,36 L1,0 L39,0
+Ψ|M0,70 L0,46 v21,24 h42,46 L42,70 M21,70 L21,0
 @|M38,24 q28,14 24,26 L28,46 M27,40 q12,52 11,30 q14,12 26,28 M38,24 q50,28 48,44 q44,70 24,70 h-4,34 q-4,-6 26,-4 q34,-3 40,2
 ";
-        const string Tight="AVWYTvwxyXkKzZ7/\\rftLJ";
+        const string Tight="AVWYTvwxyXkKzZ7/\\rftLJΔΛ";
+        // Four junctions carry Greek capitals. They follow the ordinary characters in the table.
+        const string Greek="ΔΛΣΨ";
+        static int Place(char c)=>c<128?c:Greek.IndexOf(c)<0?-1:128+Greek.IndexOf(c);
         internal const float Reach=22,Low=-42,High=100,Texel=.62f;
         const int Columns=12;
         internal struct Letter
@@ -110,10 +117,10 @@ _|M0,-8 L36,-8
             public float Left,Advance,MinX,MaxX;
             public Rect Uv;
         }
-        static readonly Letter[] table=new Letter[128];
+        static readonly Letter[] table=new Letter[128+Greek.Length];
         static Texture2D atlas;
-        internal static bool Has(char c)=>c==' ' || c<128 && table[c].Strokes!=null;
-        internal static Letter Of(char c)=>c<128 && table[c].Strokes!=null?table[c]:table['?'];
+        internal static bool Has(char c)=>c==' ' || Place(c)>=0 && table[Place(c)].Strokes!=null;
+        internal static Letter Of(char c)=>Has(c) && c!=' '?table[Place(c)]:table['?'];
 
         static SignFont()
         {
@@ -132,7 +139,7 @@ _|M0,-8 L36,-8
                 }
                 bool digit=c>='0' && c<='9';
                 float side=Tight.IndexOf(c)>=0?5.5f:9;
-                table[c]=new Letter{Strokes=strokes,MinX=min,MaxX=max,Left=digit?9:side-min,
+                table[Place(c)]=new Letter{Strokes=strokes,MinX=min,MaxX=max,Left=digit?9:side-min,
                     Advance=digit?54:max-min+2*side,Uv=new Rect(cell%Columns,cell/Columns,0,0)};
                 cell++;
             }

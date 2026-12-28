@@ -53,7 +53,7 @@ float egg(float3 o,float3 d,float3 c,float3 r,inout float3 n)
 
 // Looks through the tinted glass at seats, dashboard and driver.
 // Rows is 0 where a wall stands right behind the driver.
-float3 cabin(float3 world,float3 v,float roof,float seat,int rows,bool driver)
+float3 cabin(float3 world,float3 v,float roof,float seat,int rows,bool driver,float person=-1)
 {
     float3 o=TransformWorldToObject(world);
     float3 d=TransformWorldToObjectDir(-v);
@@ -68,7 +68,22 @@ float3 cabin(float3 world,float3 v,float roof,float seat,int rows,bool driver)
             t=egg(o,d,at+float3(0,.355,-.02),float3(.125,.085,.055),q);
             if(t<best) { best=t;n=q;colour=.10; }
         }
-    if(driver)
+    if(person>=0)
+    {
+        // Somebody on the way home, in everyday clothes.
+        float3 q=0,at=float3(.35,roof-.30,seat+.13);
+        float t=egg(o,d,at,float3(.078,.115,.098),q);
+        if(t<best)
+        {
+            float3 on=o+d*t-at;
+            best=t;n=q;
+            float3 skin=lerp(float3(.20,.11,.065),float3(.42,.27,.19),frac(person*5.3));
+            colour=on.z>.012 && on.y<.050-.02*frac(person*17)?skin:.018;
+        }
+        t=egg(o,d,at+float3(0,-.36,-.02),float3(.205,.255,.125),q);
+        if(t<best) { best=t;n=q;colour=.03+.20*float3(frac(person*7.1),frac(person*11.7),frac(person*19.3)); }
+    }
+    else if(driver)
     {
         // Right-hand drive, as in both cities.
         float3 q=0,at=float3(.35,roof-.215,seat+.12);
@@ -269,7 +284,7 @@ void trafficMaterial(float3 p,float3 n,float3 v,float4 finish,inout Material m,i
         m.rough=.07;
         m.f0=.045;
         m.mirror=1.1;
-        m.glow=high?cabin(p,v,finish.r*2.125,finish.g*6.375-1,finish.b>.5?2:0,true)*.75:.004;
+        m.glow=high?cabin(p,v,finish.r*2.125,finish.g*6.375-1,finish.b>.5?2:0,false,seed)*.75:.004;
     }
     else if(coat==8) carMaterial(p,v,finish,float3(_State.z,0,0),m,retro);
     else if(coat==11)

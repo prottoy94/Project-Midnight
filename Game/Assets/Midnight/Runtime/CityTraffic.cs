@@ -17,7 +17,7 @@ namespace Midnight
     {
         public static readonly string[] Levels={"Normal","Busy","Light","Off"};
         // Vehicles within about half a kilometre, for High and for Low.
-        static readonly int[] full={26,42,13,0},lean={18,30,9,0};
+        static readonly int[] full={34,54,16,0},lean={22,36,11,0};
         public static int Amount(int level,bool high)=>(high?full:lean)[level];
 
         static readonly int[] paceIds={Shader.PropertyToID("_PaceA"),Shader.PropertyToID("_PaceB"),Shader.PropertyToID("_PaceC")};

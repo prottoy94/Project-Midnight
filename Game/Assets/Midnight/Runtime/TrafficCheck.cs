@@ -89,13 +89,14 @@ namespace Midnight
             streets.Weather.Cut();
             return way;
         }
+        static string Tell(TrafficDriver d)=>$"{d.Size.Name} {(d.Crossing?"crossing ":"")}{d.Way.Start}{d.Way.End} lane {d.Lane} at {(d.Crossing?d.S:d.M):0} left {d.Left:0.0} speed {d.Speed:0.0} dodge {d.Dodge:0.0} wait {d.Wait:0.0} {d.Position}";
         bool Apart(string when)
         {
             var all=traffic.Flow.Drivers;
             for(int i=0;i<all.Length;i++)
                 for(int j=i+1;j<all.Length;j++)
                     if(all[i].Active && all[j].Active && !all[i].Knocked && !all[j].Knocked && TrafficFlow.Touch(all[i],all[j],0))
-                    { Fail($"{when}: {all[i].Size.Name} touches {all[j].Size.Name} at {all[i].Position}");return false; }
+                    { Fail($"{when}: {Tell(all[i])} touches {Tell(all[j])}, knocks {traffic.Knocks}");return false; }
             return true;
         }
 
@@ -282,13 +283,26 @@ namespace Midnight
             }
         }
 
+        // Keeps the car in the kerb lane. At full throttle it wanders a little without a hand on the wheel.
+        float Hold(TrafficWay way)
+        {
+            float at=way.First;
+            for(float s=way.First;s<way.Last;s+=2) if((way.At(s,0)-player.Centre).sqrMagnitude<(way.At(at,0)-player.Centre).sqrMagnitude) at=s;
+            at=Mathf.Min(at+16,way.Last);
+            var to=way.At(at,way.Offset(1,at))-player.Centre;
+            to.y=0;
+            return Mathf.Clamp(Vector3.SignedAngle(player.transform.forward,to,Vector3.up)/24,-1,1);
+        }
+
         // Runs into a standing car, watches it slide and waits for its driver to carry on.
         IEnumerator BumpInto()
         {
             crowded=2;
+            int back=0;
             foreach(var (kind,speed) in new[]{(1,16f),(6,14f),(2,24f)})
             {
-                var way=Join("EF",.35f,out float m);
+                // The Night Market is straight and has room for a run-up.
+                var way=Join("GD",.35f,out float m);
                 yield return new WaitForSeconds(.2f);
                 foreach(var d in traffic.Flow.Drivers) if((d.Position-player.Centre).magnitude<200) d.Active=false;
                 var driver=traffic.Flow.Put(kind,3,way,1,m+58);
@@ -299,14 +313,22 @@ namespace Midnight
                 {
                     // It has to wait for the bump.
                     driver.Speed=0;
-                    input=new DriverCommand(0,player.ForwardSpeed<speed?1:0,0,false,false);
+                    input=new DriverCommand(Hold(way),player.ForwardSpeed<speed?1:0,0,false,false);
                     hard=player.ForwardSpeed;
                     yield return new WaitForFixedUpdate();
                 }
                 input=new DriverCommand(0,0,1,false,false);
-                if(!Expect(traffic.Knocks>bumps && car.Free,"bump into kind "+kind)) yield break;
-                yield return new WaitForSeconds(.25f);
-                float thrown=car.Velocity.magnitude;
+                if(traffic.Knocks==bumps || !car.Free)
+                {
+                    string seen=$"bump into kind {kind}: knocks {traffic.Knocks-bumps}, {limit-Time.time:F1} s left, player {Vector3.Dot(player.Centre-way.At(m,way.Offset(1,m)),way.Forward(m)):F1} m along at {player.ForwardSpeed:F1} m/s, target active {driver.Active} knocked {driver.Knocked} {Tell(driver)}";
+                    foreach(var d in traffic.Flow.Drivers) if(d.Active && d!=driver && (d.Position-player.Centre).magnitude<40) seen+=$" | near: {Tell(d)} knocked {d.Knocked}";
+                    yield return Snap("BumpMissed"+kind);
+                    Fail(seen);
+                    yield break;
+                }
+                // The fastest moment counts. A lorry on its brakes stands still again at once.
+                float thrown=0;
+                for(int t=0;t<15;t++) { yield return new WaitForFixedUpdate();thrown=Mathf.Max(thrown,car.Velocity.magnitude); }
                 yield return Snap("Bump"+kind);
                 yield return new WaitForSeconds(1.2f);
                 yield return Snap("Bumped"+kind);
@@ -314,13 +336,14 @@ namespace Midnight
                 if(!Expect(thrown>(kind==6?.4f:2) && !float.IsNaN(car.Centre.x) && Mathf.Abs(car.Centre.y-driver.Way.At(driver.M,0).y)<2.5f,
                     $"kind {kind} did not slide, {thrown:F1} m/s at {car.Centre}")) yield break;
                 int serial=driver.Serial;
-                // Make room, as a player would.
-                reset=true;
+                // Make room, as a player would who backs away.
+                Place(player,way.At(m+15,way.Offset(1,m+15)),way.Forward(m+15));
                 limit=Time.time+24;
                 Time.timeScale=3;
                 while(Time.time<limit && driver.Active && driver.Serial==serial && driver.Knocked) yield return new WaitForFixedUpdate();
                 Time.timeScale=1;
                 bool gone=!driver.Active || driver.Serial!=serial;
+                if(!gone && !driver.Knocked) back++;
                 Debug.Log($"MIDNIGHT TRAFFIC bump kind={kind} hit={hard*3.6f:F0} thrown={thrown*3.6f:F0} resumed={!gone && !driver.Knocked} gone={gone}");
                 if(!Expect(gone || !driver.Knocked,"kind "+kind+" never carried on")) yield break;
                 if(!gone)
@@ -330,6 +353,7 @@ namespace Midnight
                     if(!Expect(!driver.Active || driver.Serial!=serial || driver.Speed>.5f || driver.Wait<4,"kind "+kind+" stands still")) yield break;
                 }
             }
+            Expect(back>0,"nobody carried on after a bump");
         }
 
         // Races close the roads. Nothing may stay behind on any way in or out.
@@ -356,7 +380,9 @@ namespace Midnight
                 yield return null;yield return new WaitForFixedUpdate();yield return null;
                 if(!Expect(Empty(),"traffic on the grid of race "+i)) yield break;
                 yield return new WaitForSeconds(i==0?6:1);
-                if(!Expect(Empty() && System.Array.Exists(bots,b=>b.Car.gameObject.activeSelf),"traffic in race "+i)) yield break;
+                if(!Expect(Empty(),"traffic in race "+i)) yield break;
+                // A time trial has no rivals.
+                if(!Expect(System.Array.Exists(bots,b=>b.Car.gameObject.activeSelf)==(route.Spec.rivals>0),"rivals in race "+i)) yield break;
                 if(i==0) yield return Snap("RaceAfterTraffic");
                 Free();
                 yield return Fill("race "+i);

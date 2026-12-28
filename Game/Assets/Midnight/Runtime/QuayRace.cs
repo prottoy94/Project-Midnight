@@ -21,6 +21,10 @@ namespace Midnight
         QuayStreets streets;
         QuaySound sound;
         CityTraffic traffic;
+        CityCrowd people;
+        // One clock for the traffic lights, the cars that obey them and the people who cross.
+        float shift;
+        float Beat=>Time.time+shift;
         // The checks drive on empty streets, except the one that looks at the traffic.
         int crowded=3;
         bool quiet;
@@ -79,6 +83,7 @@ namespace Midnight
             PrepareMaps();
             sound=new QuaySound(gameObject);
             if(!Check) traffic=new CityTraffic(sound,Journey?10:System.Environment.TickCount);
+            if(!Check) people=new CityCrowd();
             player=NewCar(false);
             for(int i=0;i<3;i++)
             {
@@ -136,6 +141,8 @@ namespace Midnight
         {
             // Coming back from the workshop or the board, the camera glides instead of cutting.
             bool inside=stage==Stage.Garage || stage==Stage.Workshop || stage==Stage.Atlas;
+            shop=null;
+            street=false;
             Free();
             stage=Stage.Garage;
             traffic?.Close();
@@ -151,6 +158,8 @@ namespace Midnight
         void Grid(int index,bool practice)
         {
             if(!practice && Data.Lock(index)!="") return;
+            // A race that begins on the street ends at the same spot.
+            if(stage==Stage.Roam) Remember();
             RestoreCar();
             traffic?.Close();
             selected=index;
@@ -201,6 +210,7 @@ namespace Midnight
             input=default;
             hold=0;
             navigationAt=0;
+            near=null;
         }
 
         void Choose(int index)
@@ -229,6 +239,7 @@ namespace Midnight
         {
             if(Check || ended || !player || Curtain.Up) return;
             AudioStep();
+            StreetStep();
             if(Journey) return;
             ReadControls(Keyboard.current,Gamepad.current);
         }
@@ -245,12 +256,13 @@ namespace Midnight
             bool right=k?.rightArrowKey.wasPressedThisFrame==true || g?.dpad.right.wasPressedThisFrame==true;
             bool left=k?.leftArrowKey.wasPressedThisFrame==true || g?.dpad.left.wasPressedThisFrame==true;
             if(stage==Stage.Roam && ChartControls(k,g,up,down,left,right,select)) return;
+            if(stage==Stage.Roam && !paused && OfferControls(left,right,g?.dpad.down.wasPressedThisFrame==true || PaceKey && k?.cKey.wasPressedThisFrame==true,select)) return;
             if((InBay?k?.nKey.wasPressedThisFrame==true:NightOptions.Press(k,NightOptions.Skip)) ||
                 ((!InBay || stage==Stage.Garage) && g?.dpad.left.wasPressedThisFrame==true))
             {sound.Next();radioUntil=Time.unscaledTime+4;}
 
             if(InBay && (k?.gKey.wasPressedThisFrame==true || g?.buttonNorth.wasPressedThisFrame==true))
-            { Garage();return; }
+            { if(shop!=null) LeaveShop(); else Garage();return; }
             if(stage==Stage.Workshop)
             {
                 if(up || down) Browse(up?-1:1,0);
@@ -303,6 +315,7 @@ namespace Midnight
         void Halt(bool on)
         {
             paused=on;
+            if(on) Keep();
             pauseRow=0;
             Time.timeScale=on?0:1;
             input=default;
@@ -313,7 +326,8 @@ namespace Midnight
         {
             if(!player || Curtain.Up || BackFromChart()) return true;
             if(stage==Stage.Garage) return false;
-            if(stage==Stage.Workshop || stage==Stage.Atlas) Garage();
+            if(shop!=null) LeaveShop();
+            else if(stage==Stage.Workshop || stage==Stage.Atlas) Garage();
             else if(stage==Stage.Result) LeaveResult();
             else Halt(!paused);
             sound.Signal();
@@ -323,6 +337,7 @@ namespace Midnight
         void LeaveResult()
         {
             if(!paid) { Pay(); if(!paid) return; }
+            if(street) { ReturnToStreet();return; }
             Garage();
             if(quick) stage=Stage.Atlas;
         }
@@ -391,7 +406,7 @@ namespace Midnight
                     reset=false;yaw=Quaternion.LookRotation(f).eulerAngles.y;
                 }
                 traffic?.Step(dt,Crowd,Preferences.high,new TrafficView{Here=true,Car=player.Centre,Facing=player.transform.forward,
-                    Velocity=player.Velocity,Eye=transform.position,Look=transform.forward});
+                    Velocity=player.Velocity,Eye=transform.position,Look=transform.forward,Lights=Beat});
                 player.Apply(input,false);
                 return;
             }
@@ -576,6 +591,9 @@ namespace Midnight
             ShadowStep();
             Follow();
             if(!quiet) traffic?.Draw(lens,Time.deltaTime,Preferences.high,Preferences.still);
+            streets.Signal(Beat,Racing,Preferences.still);
+            if(InBay) people?.Hide();
+            else people?.Draw(lens,Beat,Time.deltaTime,Preferences.high,Racing,streets.Weather.Now.Rain,player,traffic);
             BlurStep();
             WeatherStep();
         }
@@ -659,6 +677,7 @@ namespace Midnight
 
         void OnDestroy()
         {
+            Keep();
             if(paused || Journey || Check) Time.timeScale=1;
             if(oldStep>0) Time.fixedDeltaTime=oldStep;
             if(Check) { Application.targetFrameRate=oldCap; QualitySettings.vSyncCount=oldSync; }
@@ -667,6 +686,7 @@ namespace Midnight
             Shader.SetGlobalVector("_PaceC",Vector4.zero);
             SpeedBlur.Rest();
             traffic?.Dispose();
+            people?.Dispose();
             sound?.Dispose();
             streets?.Dispose();
             ReleaseMaps();

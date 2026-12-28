@@ -100,6 +100,7 @@ Shader "Midnight/HarbourNight"
                 float solid=max(max(step(.931,frac(x*.5+.035)),step(.83,frac(x*4))),max(step(.947,y),1-step(.34,y)));
                 clip(solid+step(90,dist)-.5);
             }
+            if(_Kind==30) clip(curtain(i.road)+i.finish.g*.86-.74);
             if(_Kind==24 && (int)floor(i.finish.a*255+.5)==12)
             {
                 float u=i.road.x-2*floor(i.road.x*.5+.125);
@@ -113,7 +114,7 @@ Shader "Midnight/HarbourNight"
                 float edge=dot(round,normalize(GetCameraPositionWS()-i.world));
                 clip(edge*1.25+leafPattern(i.road,i.world,dist)-.86);
             }
-            if(_Kind==24 && code==55) clip(needles(i.road));
+            if(_Kind==24 && (code==55 || code==63)) clip(needles(i.road));
             if(_Kind==24 && code==56)
             {
                 // A card seen from its edge would show as a streak, so it thins out.
@@ -136,8 +137,10 @@ Shader "Midnight/HarbourNight"
             #include "NightLight.hlsl"
             #include "WetRoad.hlsl"
             #include "MarketMaterials.hlsl"
+            #include "NorthWater.hlsl"
             #include "TowerMaterials.hlsl"
             #include "CityMaterials.hlsl"
+            #include "CyberMaterials.hlsl"
             #include "CarMaterials.hlsl"
 
             void frontage(float3 p,float3 n,float3 tint,inout Material m)
@@ -192,6 +195,9 @@ Shader "Midnight/HarbourNight"
                     float w=noise(p.xz*float2(.07,.63)+time*.28);
                     float stripe=pow(abs(sin(p.x*.049+p.z*.014+w*.9)),23);
                     float3 lamp=lerp(float3(.95,.62,.33),float3(.70,.80,.95),step(.35,sin(.017*p.x)));
+                    // The Cyberpunk District paints the sea around it.
+                    float neon=1-smoothstep(1300,2350,distance(p.xz,float2(-2560,-2130)));
+                    lamp=lerp(lamp,lerp(NeonRose,NeonCyan,step(-.1,sin(.0137*p.x+.004*p.z)))*1.15,neon);
                     m.albedo=float3(.004,.006,.008);
                     m.glow=lamp*stripe*(.10+.30*w)*(1-smoothstep(120,700,dist));
                     m.rough=.18;
@@ -240,6 +246,7 @@ Shader "Midnight/HarbourNight"
                 bool road=_Kind==5 || _Kind==20 || _Kind==21 || (_Kind>=10 && _Kind<=15);
                 bool car=_Kind==2 || _Kind==25 || _Kind==28;
                 [branch] if(road) c=wetRoad(p,n,v,i.road,dist,i.clipPos);
+                else if(_Kind==29) c=openWater(p,v,i.road,i.finish,dist,i.clipPos);
                 else
                 {
                     float3 base=_BaseColor.rgb;
@@ -256,7 +263,9 @@ Shader "Midnight/HarbourNight"
                         else marketMaterial(p,n,v,i.road,i.finish,dist,m);
                     }
                     else if(_Kind==27) towerWall(p,n,v,i.road,i.finish,dist,m);
+                    else if(_Kind==32) neonCity(p,n,v,i.road,i.finish,dist,m);
                     else if(_Kind==17) landscape(p,n,v,dist,m);
+                    else if(_Kind==30) fallingWater(p,i.road,i.finish,m);
                     else if(_Kind==7) frontage(p,n,base,m);
                     else if(_Kind==18)
                     {
@@ -292,12 +301,14 @@ Shader "Midnight/HarbourNight"
                     }
                     else if(_Kind==25) carMaterial(p,v,i.finish,base,m,retro);
                     else if(_Kind==28) trafficMaterial(p,n,v,i.finish,m,retro);
-                    else if(_Kind==22)
+                    else if(_Kind==22 || _Kind==31)
                     {
                         float wear=noise(p.xz*7.4)*.55+gravel(p.xz,dist)*.45;
                         m.albedo=natural(base,.85)*(.40+.52*wear);
                         m.rough=lerp(.7,.34,_MidnightWet);
                         retro=1.5;
+                        // The pictures on the mountain junctions glow a little by themselves.
+                        if(_Kind==31) m.glow=natural(base,.9)*float3(.105,.112,.128)*(.55+.6*wear);
                     }
                     else if(_Kind==23)
                     {
@@ -357,6 +368,8 @@ Shader "Midnight/HarbourNight"
                     float3 beams=_Kind==9?0:headlights(p,n);
                     Illumination lamps=cityLight(p,n,v,m.rough,m.f0,car);
                     c=m.albedo*(ambient(n)*ao+lamps.diffuse*lerp(1,ao,.55)+beams*(1+retro));
+                    // Far from the city the moon gives the mountains, the forest and the falls their shape.
+                    [branch] if(p.z>2650 && _Kind!=9) c+=m.albedo*moonShade(p,n)*lerp(1,ao,.8);
                     c+=lamps.gloss*lerp(1,ao,.5)*(1-.6*step(.9,m.rough));
                     c+=(lamps.diffuse*.45+.012)*splash;
                     [branch] if(m.mirror>0)
@@ -373,8 +386,9 @@ Shader "Midnight/HarbourNight"
                     }
                     c+=m.glow;
                     // Lamps carry farther through the haze than the walls around them.
-                    if(_Kind==27) c+=m.glow*(1-exp(-pow(dist/_MidnightAir.x,1.35)))*1.3;
+                    if(_Kind==27 || _Kind==32) c+=m.glow*(1-exp(-pow(dist/_MidnightAir.x,1.35)))*1.3;
                 }
+                c=vale(c,p,v,dist);
                 float fog=1-airThrough(p,dist);
                 float3 air=haze(-v);
                 float fadeOut=smoothstep(_ProjectionParams.z*.66,_ProjectionParams.z*.96,dist);

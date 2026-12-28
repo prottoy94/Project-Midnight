@@ -20,6 +20,9 @@ namespace Midnight
                     Mathf.Lerp(a.Tilt,b.Tilt,t),Mathf.Lerp(a.Across,b.Across,t),Mathf.Lerp(a.Down,b.Down,t));
             }
         }
+        // The garage opens to the east. The bay of a shop faces its junction.
+        Vector3 Plate=>shop!=null?shop.At:QuayStreets.Bay;
+        float StandTurn=>shop!=null?Vector3.SignedAngle(Vector3.right,shop.Face,Vector3.up):0;
         const float Welcome=42;
         static readonly Shot Whole=new Shot(0,.6f,0,Welcome,6.0f,18,8,206,-74);
         static readonly Shot[] Views={
@@ -44,7 +47,7 @@ namespace Midnight
             bool spin=OnShow && !Sign.Instant && !Preferences.still && !Preferences.steady;
             if(spin) table=Mathf.Repeat(table+9*dt,360);
             else table=Sign.Instant?Wanted.Turn:Mathf.LerpAngle(table,Wanted.Turn,1-Mathf.Exp(-3.6f*dt));
-            player.Present(QuayStreets.Bay,table,dt);
+            player.Present(Plate,table+StandTurn,dt);
         }
 
         void StageCamera()
@@ -52,9 +55,10 @@ namespace Midnight
             shot=Sign.Instant || !framed?Wanted:Shot.Between(shot,Wanted,1-Mathf.Exp(-4.2f*Time.unscaledDeltaTime));
             framed=true;
             var view=GetComponent<Camera>();
-            var focus=QuayStreets.Bay+Quaternion.Euler(0,player.transform.eulerAngles.y,0)*shot.Focus;
+            var focus=Plate+Quaternion.Euler(0,player.transform.eulerAngles.y,0)*shot.Focus;
             float round=shot.Round*Mathf.Deg2Rad,tilt=shot.Tilt*Mathf.Deg2Rad;
             var away=new Vector3(Mathf.Cos(tilt)*Mathf.Cos(round),Mathf.Sin(tilt),Mathf.Cos(tilt)*Mathf.Sin(round));
+            away=Quaternion.Euler(0,StandTurn,0)*away;
             var look=Quaternion.LookRotation(-away);
             // Slide the camera instead of turning it, so the car stays upright beside the panels.
             float unit=2*Mathf.Tan(view.fieldOfView*.5f*Mathf.Deg2Rad)*shot.Far/Screen.height*

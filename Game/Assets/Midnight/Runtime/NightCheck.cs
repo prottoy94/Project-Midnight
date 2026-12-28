@@ -15,7 +15,11 @@ namespace Midnight
             Preferences.still=!high;
             Preferences.steady=!high;
             Preferences.Apply(streets,GetComponent<Camera>());
-            Debug.Log($"MIDNIGHT SETTING {label} {SystemInfo.graphicsDeviceName} {Screen.width}x{Screen.height}");
+            // A slow screen hides the cost of a picture: at 60 Hz each one takes 16.67 ms. Keep the pace of a
+            // 144 Hz screen instead. Without any limit the graphics chip heats up and slows itself down.
+            double refresh=Screen.currentResolution.refreshRateRatio.value;
+            if(refresh<72) { QualitySettings.vSyncCount=0;Application.targetFrameRate=high?72:144; }
+            Debug.Log($"MIDNIGHT SETTING {label} {SystemInfo.graphicsDeviceName} {Screen.width}x{Screen.height} {refresh:F0} Hz{(refresh<72?$", paced at {(high?72:144)} without waiting for the screen":"")}");
             Physics.SyncTransforms();
             if(!Survey()) yield break;
             // -midnightRoutes "R12|R17" drives only the matching events, to repeat a single sample.
@@ -67,6 +71,17 @@ namespace Midnight
                 if(!ended && route.Spec.id=="R18") yield return Sample("R18-Estates",route.Turns[4]+600,true);
                 if(!ended && route.Spec.id=="R20") yield return Sample("R20-Terminal",route.Turns[1]+900,true);
                 if(!ended && route.Spec.id=="R21") yield return Sample("R21-Runway",route.Turns[2]+900,true);
+                // North Crest: the waterfall from its bridge, the gallery above the lake and the road along the top.
+                if(!ended && route.Spec.id=="R29") yield return Sample("R29-Falls",route.Turns[0]+770,true);
+                if(!ended && route.Spec.id=="R29") yield return Sample("R29-Gallery",route.Turns[1]+560,true);
+                if(!ended && route.Spec.id=="R30") yield return Sample("R30-Crest",route.Turns[0]-420,true);
+                // The Cyberpunk District: the canyon, the docks and the sky deck, then the sea road, the hives and the cable bridge.
+                if(!ended && route.Spec.id=="R32") yield return Sample("R32-Canyon",route.Turns[0]+700,true);
+                if(!ended && route.Spec.id=="R32") yield return Sample("R32-Docks",route.Turns[1]+600,true);
+                if(!ended && route.Spec.id=="R32") yield return Sample("R32-Deck",route.Turns[2]+700,true);
+                if(!ended && route.Spec.id=="R33") yield return Sample("R33-Sea",route.Turns[0]+600,true);
+                if(!ended && route.Spec.id=="R33") yield return Sample("R33-Hives",route.Turns[2]+500,true);
+                if(!ended && route.Spec.id=="R34") yield return Sample("R34-Bridge",route.Turns[0]-300,true);
                 yield return new WaitUntil(()=>ended || stage==Stage.Result);
                 if(ended) yield break;
                 Time.timeScale=1;
@@ -138,7 +153,7 @@ namespace Midnight
             yield return new WaitForSecondsRealtime(.55f);
             yield return Snap("Start");
             Garage();
-            foreach(string id in new[]{"DE","AB","EF","GH","DF","GI","DG","GL","JK","NO","ZO","ST","TU","XW","VY","13","25","5N"})
+            foreach(string id in new[]{"DE","AB","EF","GH","DF","GI","DG","GL","JK","NO","ZO","ST","TU","XW","VY","13","25","5N","56","67","79","89"})
             {
                 Free();
                 var road=CityRoads.Between(id[0],id[1]);

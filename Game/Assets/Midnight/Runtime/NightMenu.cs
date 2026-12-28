@@ -267,7 +267,7 @@ namespace Midnight
             for(int i=0;i<stops.Length;i++) Sign.Disc(74+i*87.5f,214,8,Sign.White,Sign.Ink,1.6f);
             float ride=O.still || O.steady || Sign.Instant?.75f:Mathf.PingPong(Time.unscaledTime*.045f,1);
             Sign.Disc(74+350*ride,214,5,Sign.Alert);
-            Sign.Text(446,214,"Keep Left",20,Sign.White);
+            Sign.Text(446,214,"Neon Tide",20,Sign.White);
             string[] items={garage.Data.PaidFinishes>0?"Continue":"Start","Quick race","Settings","How to play","Handling lab","Credits","New career","Exit"};
             string[] notes={"Garage",$"{Events} routes","","","Open ground","","",""};
             for(int i=0;i<items.Length;i++)
@@ -405,7 +405,7 @@ namespace Midnight
                 pad?"Use the triggers and the left stick. The sign at the top shows the next turn and how far away it is.":
                     "Drive with the arrow keys or your own keys. The sign at the top shows the next turn and how far away it is.",
                 "Finish in the top three, or earn a medal, on two routes. Then win the crew race to open the next chapter. Career races pay credits for cars and parts.",
-                $"In a free drive, press {(pad?"LB":"Tab")} for the city map and pick a stop. The signs will lead you there. Everyone keeps left, and races close the roads to other traffic."};
+                $"In a free drive, press {(pad?"LB":"Tab")} for the city map and pick a race, a meet or a shop. The signs lead you there. Stop at a start line or a meet to race, and you come back to the same spot."};
             // Four stops on one line, because each step leads to the next.
             Sign.Line(108,160,108,160+3*112,7,Sign.Lines[1]);
             for(int i=0;i<4;i++)
@@ -457,7 +457,7 @@ namespace Midnight
                 yield return probe.KeyTap(Key.DownArrow);
                 yield return probe.KeyTap(Key.DownArrow);
                 yield return probe.KeyTap(Key.Enter);
-                if(page!=Page.Options) { Debug.LogError("MIDNIGHT MENU FAILED Keyboard options"); Farewell.Leave(3);yield break; }
+                if(page!=Page.Options) { Debug.LogError($"MIDNIGHT MENU FAILED Keyboard options page={page} row={row} focus={Application.isFocused}"); Farewell.Leave(3);yield break; }
                 yield return probe.Tap(UnityEngine.InputSystem.LowLevel.GamepadButton.DpadUp);
                 yield return probe.Tap(UnityEngine.InputSystem.LowLevel.GamepadButton.DpadUp);
                 yield return probe.Tap(UnityEngine.InputSystem.LowLevel.GamepadButton.South);

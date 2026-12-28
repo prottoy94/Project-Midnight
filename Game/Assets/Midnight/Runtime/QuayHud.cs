@@ -105,9 +105,25 @@ namespace Midnight
                         var p=Spot(car.Centre,r);
                         Sign.Disc(p.x,p.y,3,Sign.Mist,Sign.Night,1);
                     }
-                var goal=Spot(destination=='G'?QuayStreets.Bay:CityRoads.Node(destination),r-9);
-                Sign.Disc(goal.x,goal.y,11,Sign.Amber,Sign.Night,1.6f);
-                Sign.Text(goal.x,goal.y,destination.ToString(),15,Sign.Ink,0,6.4f);
+                foreach(var place in CityPlaces.All)
+                {
+                    var gap=place.At-here;
+                    if(place==destination.Place || Mathf.Abs(gap.y)>60 || gap.sqrMagnitude*zoom*zoom>(r-9)*(r-9)) continue;
+                    var p=Spot(place.At,r);
+                    if(Known(place)) PlaceMark(place,p.x,p.y,place.Kind==PlaceKind.Start?6.4f:8.4f,place.Colour,Sign.Ink);
+                    else
+                    {
+                        Sign.Disc(p.x,p.y,8,Sign.White,Sign.Night,1.4f);
+                        Sign.Text(p.x,p.y,"?",13,Sign.Ink,0,6.4f);
+                    }
+                }
+                var goal=Spot(destination=='G'?QuayStreets.Bay:destination.Spot,r-9);
+                if(destination.Place!=null) PlaceMark(destination.Place,goal.x,goal.y,11,Sign.Amber,Sign.Ink);
+                else
+                {
+                    Sign.Disc(goal.x,goal.y,11,Sign.Amber,Sign.Night,1.6f);
+                    Sign.Text(goal.x,goal.y,destination.Node.ToString(),15,Sign.Ink,0,6.4f);
+                }
             }
             else for(int i=0;i<Rivals;i++)
                 if(!bots[i].Progress.Done)
@@ -249,7 +265,7 @@ namespace Midnight
         {
             Sign.Panel(26,26,276,100,12,.88f);
             Sign.Text(44,52,"To",17,Sign.Mist);
-            Sign.Fit(68,52,CityRoads.Name(destination),23,140,Sign.White);
+            Sign.Fit(68,52,destination.Name,23,140,Sign.White);
             Sign.Text(286,52,Km(trip.Metres),18,Sign.Amber,1);
             Trip(trip.Path,56,94,212);
         }
@@ -273,7 +289,7 @@ namespace Midnight
         {
             float scale=.9f+.1f*Preferences.hud;
             Sign.Pin(26,26,scale);
-            if(free) { if(!trip.Arrived) Journeying(); }
+            if(free) { if(!trip.Arrived) Journeying();if(Offering && !paused) OfferCard(); }
             else if(route.Trial) TrialTargets();
             else Standings();
             Sign.Pin(1254,26,scale);
@@ -306,13 +322,25 @@ namespace Midnight
         {
             if(free)
             {
+                StreetNote();
                 if(trip.Arrived)
-                    Overhead(0,"Arrived",destination=='G'?"Garage at the yellow marker":CityRoads.Name(destination),true,false,false);
+                    Overhead(0,"Arrived",destination=='G'?"Garage at the yellow marker":destination.Name,true,false,false);
+                else if(trip.Behind) Overhead(0,"Turn around",destination.Name,false,false,false);
+                else if(trip.Beside) Overhead(Towards(destination.Spot),Sign.Number(Mathf.RoundToInt(trip.Gap/5)*5)+" m",destination.Name,true);
+                else if(destination.Road!=null && trip.Path.Length==2 && !trip.AtJunction)
+                    Overhead(0,Sign.Number(Mathf.RoundToInt(trip.Gap/10)*10)+" m","Ahead, "+destination.Name,trip.Gap<110);
                 else if(trip.AtJunction) Overhead(trip.Path.Length>1?Exit(trip.Path[0],trip.Next):0,"Exit to",
                     CityRoads.Name(trip.Next),false,false,trip.Path.Length>1);
                 else
                 {
                     string gap=Sign.Number(Mathf.RoundToInt(trip.Gap/10)*10)+" m";
+                    if(trip.Path.Length<3 && destination.Place!=null)
+                    {
+                        // A meet or a shop on the rim of the next junction. Say on which side.
+                        int side=Towards(destination.Spot,11);
+                        Overhead(side,gap,destination.Name+(side<0?", on the left":side>0?", on the right":", ahead"),trip.Gap<110);
+                        return;
+                    }
                     string way=trip.Path.Length<3?"Ahead":trip.Turning<0?"Left":trip.Turning>0?"Right":"Straight on";
                     Overhead(trip.Turning,gap,way+" at "+CityRoads.Name(trip.Next),trip.Turning!=0 && trip.Gap<110);
                 }
@@ -345,9 +373,13 @@ namespace Midnight
             var road=CityRoads.Between(from,to).Line;
             var centre=CityRoads.Node(from);
             bool start=(road.At(0)-centre).sqrMagnitude<(road.At(road.Length)-centre).sqrMagnitude;
-            var way=road.At(start?30:road.Length-30)-player.Centre;
+            return Towards(road.At(start?30:road.Length-30));
+        }
+        int Towards(Vector3 spot,float straight=32)
+        {
+            var way=spot-player.Centre;
             float turn=Vector3.SignedAngle(player.transform.forward,new Vector3(way.x,0,way.z),Vector3.up);
-            return Mathf.Abs(turn)<32?0:turn<0?-1:1;
+            return Mathf.Abs(turn)<straight?0:turn<0?-1:1;
         }
         // Which junction of the path comes next.
         int Turning(float metres)
@@ -465,7 +497,7 @@ namespace Midnight
                 Sign.Text(340,536,story,19,Sign.White);
                 if(finale) Sign.Text(340,562,"Thanks for racing. The city stays open.",17,Sign.Mist);
             }
-            string next=!paid?"Try saving again":quick?"City events":"Back to the garage";
+            string next=!paid?"Try saving again":street?"Back to the street":quick?"City events":"Back to the garage";
             bool go=Sign.Row(338,578,604,44,true,500,out var ink,out _);
             Hint(356,600,"Enter","A",next,ink,19);
             Sign.Alpha=1;

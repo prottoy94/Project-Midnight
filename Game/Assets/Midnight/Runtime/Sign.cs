@@ -20,7 +20,8 @@ namespace Midnight
         public static readonly Color32[] Lines={new Color32(127,214,107,255),new Color32(255,138,60,255),
             new Color32(255,111,184,255),new Color32(92,200,255,255),new Color32(201,162,255,255),new Color32(150,164,206,255),
             new Color32(242,201,86,255),new Color32(56,190,146,255),new Color32(232,228,212,255),new Color32(186,204,82,255),
-            new Color32(255,78,78,255),new Color32(222,146,98,255)};
+            new Color32(255,78,78,255),new Color32(222,146,98,255),
+            new Color32(214,70,52,255),new Color32(255,46,136,255)};
 
         static readonly int ClipId=Shader.PropertyToID("_Clip"),LineId=Shader.PropertyToID("_Line"),TintId=Shader.PropertyToID("_Tint");
         static readonly Vector4 Open=new Vector4(0,0,100000,100000);
@@ -68,6 +69,9 @@ namespace Midnight
                 var now=Event.current.mousePosition;
                 moved=(now-mouse).sqrMagnitude>.5f && mouse.sqrMagnitude>0;
                 mouse=now;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                moved&=!Probing;
+#endif
                 Marks=0;
                 frame++;
             }
@@ -121,6 +125,10 @@ namespace Midnight
 
         public static bool Hit(float x,float y,float w,float h)=>GUI.Button(new Rect(x,y,w,h),GUIContent.none,GUIStyle.none);
         public static bool Over(float x,float y,float w,float h)=>painting && moved && new Rect(x,y,w,h).Contains(mouse);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        // While a check presses keys, a hand on the real mouse must not move the highlight.
+        public static bool Probing;
+#endif
 
         static void Put(float cx,float cy,float hw,float hh,float margin,float angle,Color32 colour,Color32 second,float az,float aw,Vector4 b)
         {

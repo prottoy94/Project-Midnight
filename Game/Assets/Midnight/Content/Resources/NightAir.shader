@@ -23,9 +23,10 @@ Shader "Midnight/NightAir"
             #include "../../CityNoise.hlsl"
             #include "../../NightLight.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                float _Part; // 0 rain, 1 lamps, 2 spray and beams
+                float _Part; // 0 rain, 1 lamps, 2 spray and beams, 3 mist
             CBUFFER_END
             float4 _MidnightPace; // camera movement in metres a second
+            float4 _MidnightVale; // height of the lake, thickness of its mist, place of the pavilion
             float4 _MidnightHalo; // glow around lamps, brightness of drops, of spray
             TEXTURE2D(_MidnightVapour); // torn cloud in red, threads of water in green
 
@@ -238,6 +239,65 @@ Shader "Midnight/NightAir"
                 return float3(1,.93,.80)*i.lamp.w*sum*part;
             }
 
+            // Maple leaves drift down around the eye. Like the rain, each one keeps its place in the world.
+            float _MidnightLeaves;
+            void leaf(Input v,inout Varyings o)
+            {
+                float id=v.shape.z, seed=frac(id*61.7), time=_MidnightRain.y;
+                if(id>_MidnightLeaves) return;
+                float3 eye=GetCameraPositionWS(), size=float3(46,13,46);
+                float3 ahead=float3(-UNITY_MATRIX_V[2].x,0,-UNITY_MATRIX_V[2].z);
+                ahead/=max(length(ahead),.001);
+                float3 mid=eye+ahead*size.x*.38+float3(0,2.6,0);
+                // The clock runs from 0 to 512, so every speed is a whole number of boxes in that time.
+                float3 fall=float3(floor(lerp(3,7,seed)),-floor(lerp(26,46,frac(id*17.3))),floor(lerp(1,5,frac(id*29.1))))/512;
+                float3 q=frac(v.at+fall*time-mid/size+.5)-.5;
+                float sway=time*lerp(1.5,2.9,frac(id*41))+seed*40;
+                float3 p=mid+q*size+float3(sin(sway),.18*sin(sway*2),cos(sway*.8))*.42;
+                float3 to=p-eye;
+                float dist=length(to);
+                to/=dist;
+                float3 rim=.5-abs(q);
+                float show=saturate(min(rim.x,min(rim.y,rim.z))*8)*smoothstep(2.2,5,dist)*(1-smoothstep(26,40,dist));
+                if(show<.02 || covered(p)) return;
+                float turn=sway*1.7;
+                float3 a=normalize(float3(cos(turn),.45*sin(sway*1.3),sin(turn))), b=normalize(cross(a,float3(.35*cos(sway),1,.4*sin(sway*.7))));
+                float wide=lerp(.055,.098,frac(id*83));
+                o.clipPos=TransformWorldToHClip(p+(a*v.shape.x+b*v.shape.y)*wide*1.3);
+                o.shape=float4(v.shape.xy,0,1);
+                o.lamp=float4(0,0,0,-2);
+                float3 hue=lerp(float3(.74,.10,.035),float3(.86,.42,.07),smoothstep(.35,.95,frac(id*131)));
+                float3 light=airLight(p,to,_MidnightDetail>.5?3:2,1.4,.09)*1.1+beamLight(p)*.30+ambient(float3(0,1,0));
+                light+=float3(.05,.07,.10)*moonOpen();
+                o.light=float4(hue*min(light,1.6)*airThrough(p,dist),1)*show;
+            }
+
+            // Mist over the lake and at the falls: wide, slow sheets that fade before the eye reaches them.
+            void sheet(Input v,inout Varyings o)
+            {
+                float time=_Time.y*(1-_MidnightStill), seed=v.tone.y, lake=smoothstep(.5,.9,v.tone.x), size=v.shape.z;
+                float3 at=v.at+float3(sin(time*.043+seed*39),0,cos(time*.031+seed*71))*11*v.tone.x;
+                float3 eye=GetCameraPositionWS(), to=at-eye;
+                float dist=max(length(to),.01);
+                float show=smoothstep(size*.6,size*2.1,dist)*(1-smoothstep(620,1050,dist))*airThrough(at,dist);
+                if(show<.01 || dot(to,-UNITY_MATRIX_V[2].xyz)<-size) return;
+                float3 look=to/dist, side=normalize(cross(float3(0,1,0),look)+float3(1e-4,0,0)), up=cross(look,side);
+                // Sheets on the lake lie flat. The spray of the falls is a round cloud.
+                float2 radii=size*lerp(float2(.95,.95),float2(1.55,.34),lake);
+                float3 world=at+side*v.shape.x*radii.x+up*v.shape.y*radii.y;
+                o.clipPos=TransformWorldToHClip(world);
+                // The third number is the height above the water, or a large one away from the lake.
+                o.shape=float4(v.shape.xy,lake>.5 && _MidnightVale.x>at.y-9?world.y-_MidnightVale.x:99,dot(world-eye,-UNITY_MATRIX_V[2].xyz));
+                o.lamp=float4(radii*.0125,seed*17+time*.006,-1);
+                float moon=pow(saturate(dot(look,normalize(float3(.34,.29,1)))),4)*moonOpen();
+                float3 light=float3(.060,.074,.098)*(.75+.25*_MidnightAir.y)+float3(.060,.070,.088)*moon;
+                float3 warm=min(airLight(at,look,2,1.8,.035)*.20,float3(.16,.12,.085));
+                // Spray scatters white, whatever lamp is near.
+                light+=lerp(dot(warm,.333)*float3(.84,1.0,1.20),warm,lake);
+                float thick=v.shape.w*show;
+                o.light=float4(light*thick,thick);
+            }
+
             Varyings Vert(Input v)
             {
                 Varyings o;
@@ -248,6 +308,7 @@ Shader "Midnight/NightAir"
                 o.way=0;
                 [branch] if(_Part<.5) rain(v,o);
                 else if(_Part<1.5) halo(v,o);
+                else if(_Part>2.5) { [branch] if(v.tone.x>1.5) leaf(v,o); else sheet(v,o); }
                 else if(v.tone.a<.5) puff(v,o);
                 else beam(v,o);
                 return o;
@@ -276,6 +337,28 @@ Shader "Midnight/NightAir"
                     return half4(i.light.rgb*glow,0);
                 }
                 [branch] if(i.lamp.w>0) return half4(beamGlow(i),0);
+                [branch] if(i.lamp.w<-1.5)
+                {
+                    // Five points around a stalk.
+                    float2 q=i.shape.xy;
+                    float g=atan2(q.x,q.y), r=length(q);
+                    float edge=.34+.62*pow(abs(cos(g*2.5)),1.6)*lerp(1,.62,saturate(abs(g)*.42));
+                    return half4(i.light*smoothstep(edge,edge-.12,r));
+                }
+                [branch] if(i.lamp.w<0)
+                {
+                    float round=saturate(1-dot(i.shape.xy,i.shape.xy));
+                    float cloud=SAMPLE_TEXTURE2D(_MidnightVapour,sampler_LinearRepeat,i.shape.xy*i.lamp.xy+i.lamp.z*float2(.61,.37)).r;
+                    float cover=round*round*(1.6-.6*round)*smoothstep(.18,.95,cloud*.75+round*.50);
+                    // It thins out towards the water and towards anything that stands in it.
+                    cover*=smoothstep(-.1,5.2,i.shape.z);
+                    [branch] if(_MidnightDetail>.5)
+                    {
+                        float gap=LinearEyeDepth(SampleSceneDepth(GetNormalizedScreenSpaceUV(i.clipPos)),_ZBufferParams)-i.shape.w;
+                        cover*=smoothstep(-1,17,gap);
+                    }
+                    return half4(i.light*cover);
+                }
                 // Torn edges and fine threads, with a soft start above the road.
                 float soft=saturate(1-dot(i.shape.xy,i.shape.xy));
                 float2 mist=SAMPLE_TEXTURE2D(_MidnightVapour,sampler_LinearRepeat,i.shape.xy*i.lamp.xy+i.lamp.z*float2(.37,.71)).rg;

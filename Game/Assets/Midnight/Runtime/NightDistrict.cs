@@ -80,7 +80,7 @@ namespace Midnight
 
         void Extras(Street e,Transform parent)
         {
-            if(e.Level==Deck.Bypass || NightDistrict.Zone(e.Id)==NightDistrict.Hills) return;
+            if(e.Level==Deck.Bypass || NightDistrict.Zone(e.Id)==NightDistrict.Hills || NightDistrict.Zone(e.Id)==NightDistrict.Crest) return;
             var l=e.Line;
             var props=new GameObject("Street furniture");
             props.transform.SetParent(parent,false);
@@ -111,7 +111,7 @@ namespace Midnight
             {
                 // The passes and the hill roads keep their open country.
                 int zone=NightDistrict.Zone(link.Id);
-                float gap=reach+(zone==7 || zone==NightDistrict.Hills?210:88);
+                float gap=reach+(zone==7 || zone==NightDistrict.Hills || zone==NightDistrict.Crest?210:88);
                 var near=link.Line.Extent.ClosestPoint(new Vector3(pos.x,link.Line.Extent.center.y,pos.z));
                 if((near.x-pos.x)*(near.x-pos.x)+(near.z-pos.z)*(near.z-pos.z)>gap*gap) continue;
                 foreach(var sample in link.Line.Points)
@@ -227,7 +227,7 @@ namespace Midnight
 
     public static class NightDistrict
     {
-        public const int Ridge=0,Pass=7,Chinatown=10,Hills=11;
+        public const int Ridge=0,Pass=7,Chinatown=10,Hills=11,Crest=12,Cyber=13;
         public static int Zone(string link)
         {
             switch(link)
@@ -244,10 +244,12 @@ namespace Midnight
                 case "LX": case "XW": case "WV": case "SV": case "XY": case "YV": case "YW": return 9;
                 case "M1": case "12": case "13": case "14": case "23": case "34": case "4L": return Chinatown;
                 case "25": case "5N": return Hills;
+                case "56": case "67": case "68": case "87": case "79": case "89": case "9O": return Crest;
+                case "4Δ": case "LΛ": case "ΔΣ": case "ΨΛ": case "ΛΣ": case "ΣΨ": case "ΨΔ": return Cyber;
                 default: throw new System.ArgumentException("Unknown road "+link);
             }
         }
         public static readonly string[] Names={"Ridge Heights","Night Market","Glass Mile","South Docks","Skyway","Ferry Tunnel",
-            "Old Quarter","Akari Pass","East Harbour","Airport","Chinatown","Lantern Hills"};
+            "Old Quarter","Akari Pass","East Harbour","Airport","Chinatown","Lantern Hills","North Crest","Cyberpunk District"};
     }
 }

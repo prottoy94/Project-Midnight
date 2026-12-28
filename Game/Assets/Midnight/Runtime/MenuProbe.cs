@@ -13,7 +13,14 @@ namespace Midnight
         readonly Keyboard keyboard=InputSystem.AddDevice<Keyboard>();
         readonly Gamepad pad=InputSystem.AddDevice<Gamepad>();
         readonly Action<Keyboard,Gamepad> read;
-        public MenuProbe(Action<Keyboard,Gamepad> action) { read=action; }
+        readonly InputSettings.BackgroundBehavior habit=InputSystem.settings.backgroundBehavior;
+        public MenuProbe(Action<Keyboard,Gamepad> action)
+        {
+            read=action;
+            Sign.Probing=true;
+            // The test keys keep working when somebody clicks another window during a check.
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+        }
         public IEnumerator KeyTap(Key key)
         {
             InputSystem.QueueStateEvent(keyboard,new KeyboardState(key));
@@ -32,6 +39,8 @@ namespace Midnight
         }
         public void Dispose()
         {
+            Sign.Probing=false;
+            InputSystem.settings.backgroundBehavior=habit;
             InputSystem.RemoveDevice(keyboard);
             InputSystem.RemoveDevice(pad);
         }
@@ -103,15 +112,17 @@ namespace Midnight
                 Choose(4);
                 yield return probe.KeyTap(Key.Tab);
                 if(!Expect(planning && paused && Time.timeScale==0,"open full map")) yield break;
+                // One step to the right keeps the row, whatever the number of stops is.
+                char beside=CityRoads.Ids[CityRoads.Index('G')+(CityRoads.Nodes.Length+1)/2];
                 yield return probe.Tap(GamepadButton.DpadRight);
-                if(!Expect(cursor=='W' && destination=='G' && trip.Metres>4000,"select cargo gate")) yield break;
+                if(!Expect(cursor==beside && destination=='G' && trip.Metres>1000,"select "+beside)) yield break;
                 yield return Snap("CityMap");
                 yield return probe.Tap(GamepadButton.South);
-                if(!Expect(!paused && !planning && destination=='W' && Time.timeScale==1,"navigate")) yield break;
+                if(!Expect(!paused && !planning && destination==beside && Time.timeScale==1,"navigate")) yield break;
                 yield return probe.Tap(GamepadButton.LeftShoulder);
                 yield return probe.KeyTap(Key.DownArrow);
                 yield return probe.KeyTap(Key.Tab);
-                if(!Expect(!planning && destination=='W' && trip.Path.EndsWith("W"),"cancel change")) yield break;
+                if(!Expect(!planning && destination==beside && trip.Path.EndsWith(beside.ToString()),"cancel change")) yield break;
                 yield return probe.KeyTap(Key.Tab);
                 yield return probe.KeyTap(Key.LeftArrow);
                 yield return probe.KeyTap(Key.Enter);

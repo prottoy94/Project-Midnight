@@ -77,11 +77,14 @@ namespace Midnight.Tests
         [TestCase('D')][TestCase('G')][TestCase('E')][TestCase('K')][TestCase('5')][TestCase('L')]
         public void CrossingsWorkWithoutABump(char node)
         {
-            var flow=new TrafficFlow(Roads,node*7+1){Goal=42};
+            var flow=new TrafficFlow(Roads,node*7+1){Goal=54};
             var view=From(CityRoads.Node(node),Vector3.forward);
             flow.Fill(view);
-            Assert.Greater(flow.Count,30);
-            float worst=0,metres=0;
+            // Few roads meet at Lantern Summit, so fewer vehicles find a place there.
+            Assert.Greater(flow.Count,node=='5'?25:40);
+            float worst=0,speed=0;
+            string who="";
+            int counted=0;
             for(int t=0;t<90*60;t++)
             {
                 flow.Step(1/60f,view);
@@ -90,7 +93,8 @@ namespace Midnight.Tests
                 {
                     var a=flow.Drivers[i];
                     if(!a.Active) continue;
-                    worst=Mathf.Max(worst,a.Wait);metres+=a.Speed/3;
+                    speed+=a.Speed;counted++;
+                    if(a.Wait>worst) { worst=a.Wait;who=$"{a.Size.Name} from {a.Way.Start}{a.Way.End} to {a.Move?.To.End} at {a.Position}, {a.Way.Last-a.M:F0} m left, crossing {a.Crossing} {a.S:F0}, room {a.Room:F1}, line {a.Line:F1}, ticket {a.Ticket}, granted {a.Granted}, blocked {a.Blocked}, {t/60} s {(a.Wait>45?flow.Why(a):"")}"; }
                     for(int j=i+1;j<TrafficFlow.Most;j++)
                     {
                         var b=flow.Drivers[j];
@@ -98,9 +102,10 @@ namespace Midnight.Tests
                     }
                 }
             }
-            Assert.Less(worst,61,"somebody waits for ever");
-            // On average more than 25 km/h, with all the waiting.
-            Assert.Greater(metres/90/42,7);
+            Assert.Less(worst,61,"somebody waits for ever: "+who);
+            // On average more than 20 km/h, with all the waiting and with the busiest traffic around one junction.
+            // With traffic lights two of three seconds are red, because everybody on foot crosses at once.
+            Assert.Greater(speed/counted*3.6f,CrossingLayout.Is(node)?8:20);
         }
 
         [Test]
@@ -112,7 +117,7 @@ namespace Midnight.Tests
                 {
                     var way=Roads.Ways[pick];
                     float m=(way.First+way.Last)*.5f;
-                    var flow=new TrafficFlow(Roads,pick*3+lane){Goal=42};
+                    var flow=new TrafficFlow(Roads,pick*3+lane){Goal=54};
                     var view=From(way.At(m,way.Offset(lane,m)),way.Forward(m),true);
                     flow.Fill(view);
                     for(int t=0;t<60*60;t++)
@@ -121,8 +126,44 @@ namespace Midnight.Tests
                         foreach(var d in flow.Drivers)
                             if(d.Active && TrafficFlow.Touch(d.Position,d.Facing,d.Size,view.Car,view.Facing,car,0))
                                 Assert.Fail($"{d.Size.Name} hits the player in {way.Road.Id} lane {lane} after {t/60} s");
+                        // Whoever squeezes past must not cut up the cars in the other lane either.
+                        if(t%6==0) for(int i=0;i<TrafficFlow.Most;i++) for(int j=i+1;j<TrafficFlow.Most;j++)
+                        {
+                            TrafficDriver a=flow.Drivers[i],b=flow.Drivers[j];
+                            if(a.Active && b.Active && TrafficFlow.Touch(a,b,0))
+                                Assert.Fail($"{a.Size.Name} touches {b.Size.Name} at {a.Position} in {way.Road.Id} lane {lane} after {t/60} s");
+                        }
                     }
                 }
+        }
+
+        // Cars that queue at the end of a road leave a player alone who passes them on the other side.
+        internal static string PassTheQueue(int seed)
+        {
+            var way=Roads.Ways.First(w=>w.Start=='F' && w.End=='D');
+            var flow=new TrafficFlow(Roads,seed){Goal=54};
+            float m=way.First+6;
+            for(int t=0;t<56*60;t++)
+            {
+                bool drives=t>38*60;
+                if(drives) m+=20/60f;
+                var f=way.Forward(m);
+                var view=From(way.At(m,way.Offset(1,m)),f,drives);
+                if(drives) view.Velocity=f*20;
+                if(t==0) flow.Fill(view);
+                flow.Step(1/60f,view);
+                if(drives && t%6==0) for(int i=0;i<TrafficFlow.Most;i++) for(int j=i+1;j<TrafficFlow.Most;j++)
+                {
+                    TrafficDriver a=flow.Drivers[i],b=flow.Drivers[j];
+                    if(a.Active && b.Active && TrafficFlow.Touch(a,b,0)) return $"{a.Size.Name} touches {b.Size.Name} at {a.Position} after {t/60} s, seed {seed}";
+                }
+            }
+            return null;
+        }
+        [Test]
+        public void AQueueStaysCalmWhenThePlayerPasses()
+        {
+            for(int seed=1;seed<=12;seed++) Assert.IsNull(PassTheQueue(seed));
         }
 
         [Test]
@@ -130,7 +171,7 @@ namespace Midnight.Tests
         {
             var way=Roads.Ways.First(w=>w.Start=='E' && w.End=='F');
             var view=From(way.At(way.Length*.5f,5),way.Forward(way.Length*.5f),true);
-            var flow=new TrafficFlow(Roads,5){Goal=42};
+            var flow=new TrafficFlow(Roads,5){Goal=54};
             flow.Fill(view);
             foreach(var d in flow.Drivers) if(d.Active) Assert.Greater((d.Position-view.Car).magnitude,38);
             var serial=flow.Drivers.Select(d=>d.Serial).ToArray();

@@ -66,12 +66,16 @@ namespace Midnight
                         for(int j=z;j<z+span;j++)
                             if(!land.Split(i,j)) relief.Quad(land.Vertex(i,j),land.Vertex(i,j+1),land.Vertex(i+1,j+1),land.Vertex(i+1,j));
                     relief.Build(streets,Kit.Tint("223049",17),world);
-                    if(!titleOnly) { Hillsides(x,z,span);Woods(x,z,span); }
+                    if(!titleOnly) { Hillsides(x,z,span);Woods(x,z,span);NorthWoods(x,z,span); }
                     yield return 0;
                 }
             RidgeSlopes();
             yield return 0;
-            if(!titleOnly) { PassYards();yield return 0; }
+            if(!titleOnly)
+            {
+                PassYards();yield return 0;
+                foreach(var _ in NorthScenery()) yield return 0;
+            }
             foreach(var site in CityLandscape.Sites)
             {
                 if(titleOnly && (site.Point-CityRoads.Node('D')).sqrMagnitude>2100*2100) continue;

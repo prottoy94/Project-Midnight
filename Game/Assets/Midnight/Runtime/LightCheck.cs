@@ -21,6 +21,22 @@ namespace Midnight
             }
             System.Array.Sort(frame);
             Debug.Log($"MIDNIGHT GLANCE {name} ms p50={frame[59]:F2} p95={frame[113]:F2} max={frame[119]:F2}");
+            Load(name);
+        }
+
+        // What the camera has to draw in this view: the meshes inside it, their corners and the heaviest ones.
+        void Load(string name)
+        {
+            var eye=GetComponent<Camera>();
+            var planes=GeometryUtility.CalculateFrustumPlanes(eye);
+            var seen=FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
+                .Where(r=>r.enabled && GeometryUtility.TestPlanesAABB(planes,r.bounds))
+                .Select(r=>(r,mesh:r.GetComponent<MeshFilter>()?.sharedMesh)).Where(s=>s.mesh)
+                .OrderByDescending(s=>s.mesh.vertexCount).ToArray();
+            var text=new System.Text.StringBuilder($"MIDNIGHT LOAD {name} far={eye.farClipPlane:F0} meshes={seen.Length} corners={seen.Sum(s=>(long)s.mesh.vertexCount)}");
+            foreach(var (r,mesh) in seen.Take(6))
+                text.Append($" | {mesh.name} {r.sharedMaterial?.name} {mesh.vertexCount} size={r.bounds.size.x:F0}x{r.bounds.size.z:F0}");
+            Debug.Log(text);
         }
 
         IEnumerator Stand(string name,Vector3 point,Vector3 heading,float settle=.6f)
@@ -209,6 +225,83 @@ namespace Midnight
             ("AirTerminal","WV",.30f,0,0,0,0),("AirTerminalFar","WV",.68f,0,0,0,0),("AirTerminalBack","VW",.36f,0,0,0,0),("AirSea","SV",.36f,0,0,0,0),("AirSeaFar","SV",.74f,0,0,0,0),
             ("AirRunway","XY",.40f,0,0,0,0),("AirRunwayFar","YX",.30f,0,0,0,0),("AirApron","YV",.36f,0,0,0,0),("AirApronFar","VY",.30f,0,0,0,0),("AirCargo","YW",.42f,0,0,0,0),
             ("AirWalk","WV",.44f,9.5f,1.75f,-8,-18),("AirWalkField","XY",.52f,-10,1.75f,-6,24),("AirAbove","WV",.46f,-130,72,10,40),("AirOver","XW",.48f,130,64,12,48)};
+        // North Crest.
+        static readonly (string name,string way,float part,float left,float up,float pitch,float turn)[] Crests={
+            ("NorthMaples","56",.24f,0,0,0,0),("NorthMaplesFar","56",.55f,0,0,0,0),("NorthMaplesBack","65",.30f,0,0,0,0),("NorthMaplesWalk","56",.40f,9.2f,1.75f,-9,-16),
+            ("NorthGorge","67",.20f,0,0,0,0),("NorthBridgeNear","67",.385f,0,0,0,0),("NorthBridge","67",.425f,0,0,0,0),("NorthBridgeBack","76",.515f,0,0,0,0),("NorthFallsAhead","76",.433f,0,0,0,0),("NorthFallsAheadFar","76",.392f,0,0,0,0),("NorthFallsSide","67",.366f,0,0,0,36),
+            ("NorthFalls","67",.443f,2,2.0f,0,84),("NorthValley","67",.441f,-10.4f,1.75f,2,-70),
+            ("NorthWoods","67",.62f,0,0,0,0),("NorthShore","67",.86f,0,0,0,0),
+            ("NorthLake","79",.17f,0,0,0,0),("NorthLakeWalk","79",.22f,10.4f,1.75f,0,-48),("NorthGalleryIn","79",.435f,0,0,0,0),("NorthGallery","79",.53f,0,0,0,0),
+            ("NorthGalleryView","79",.55f,9.4f,1.75f,0,-66),("NorthGalleryOut","97",.36f,0,0,0,0),("NorthGalleryOver","79",.50f,92,18,4,64),("NorthPines","79",.82f,0,0,0,0),
+            ("NorthBends","87",.22f,0,0,0,0),("NorthBendsMid","87",.50f,0,0,0,0),("NorthBendsUp","78",.40f,0,0,0,0),("NorthBendsOver","87",.30f,-70,90,24,30),
+            ("NorthCrest","68",.36f,0,0,0,0),("NorthCrestFar","68",.70f,0,0,0,0),("NorthCrestBack","86",.34f,0,0,0,0),("NorthCrestWalk","68",.52f,-10.4f,1.75f,0,24),
+            ("NorthRidge","89",.36f,0,0,0,0),("NorthRidgeFar","89",.68f,0,0,0,0),("NorthRidgeBack","98",.40f,0,0,0,0),("NorthRidgeSea","89",.44f,10.6f,1.9f,6,-52),
+            ("NorthSaddle","9O",.14f,0,0,0,0),("NorthCedars","9O",.55f,0,0,0,0),("NorthCedarsBack","O9",.40f,0,0,0,0),
+            // The same drive without the display, for the picture scroll.
+            ("NorthScrollMaples","56",.20f,1.2f,2.7f,2,0),("NorthScrollGorge","67",.18f,1.2f,2.7f,2,0),("NorthScrollBridge","67",.400f,1.2f,2.9f,2,0),("NorthScrollFalls","76",.425f,1.2f,2.7f,1,0),
+            ("NorthScrollLake","79",.15f,1.2f,2.7f,2,-6),("NorthScrollGallery","79",.50f,.6f,2.7f,2,0),("NorthScrollRidge","98",.38f,1.2f,3.2f,3,0),("NorthScrollCrest","86",.46f,1.2f,2.7f,2,0)};
+        // Cyberpunk District.
+        static readonly (string name,string way,float part,float left,float up,float pitch,float turn)[] Neons={
+            ("NeonCauseway","4Δ",.24f,0,0,0,0),("NeonGateFar","4Δ",.55f,0,0,0,0),("NeonGate","4Δ",.78f,0,0,0,0),("NeonGateBack","Δ4",.05f,0,0,0,0),
+            ("NeonStreet","ΔΣ",.10f,0,0,0,0),("NeonStreetB","ΔΣ",.24f,0,0,0,0),("NeonStreetC","ΔΣ",.40f,0,0,0,0),("NeonHouseNear","ΔΣ",.52f,0,0,0,0),("NeonHouse","ΔΣ",.60f,0,0,0,0),("NeonHouseIn","ΔΣ",.655f,0,0,0,0),("NeonStreetD","ΔΣ",.76f,0,0,0,0),
+            ("NeonStreetBack","ΣΔ",.16f,0,0,0,0),("NeonHouseBack","ΣΔ",.24f,0,0,0,0),("NeonStreetBackB","ΣΔ",.55f,0,0,0,0),("NeonStreetBackC","ΣΔ",.78f,0,0,0,0),
+            ("NeonWalk","ΔΣ",.21f,16.8f,1.75f,-9,-14),("NeonWalkB","ΔΣ",.45f,-17,1.75f,-12,16),("NeonWalkC","ΣΔ",.42f,16.8f,1.75f,-14,-10),("NeonShops","ΔΣ",.30f,4,1.8f,-6,-62),
+            ("NeonDeck","ΨΛ",.12f,0,0,0,0),("NeonDeckB","ΨΛ",.35f,0,0,0,0),("NeonDeckC","ΨΛ",.60f,0,0,0,0),("NeonDeckD","ΨΛ",.82f,0,0,0,0),("NeonDeckBack","ΛΨ",.20f,0,0,0,0),("NeonDeckBackB","ΛΨ",.50f,0,0,0,0),
+            ("NeonDeckWalk","ΨΛ",.52f,12,1.9f,-4,-40),
+            ("NeonEast","ΛΣ",.20f,0,0,0,0),("NeonEastB","ΛΣ",.55f,0,0,0,0),("NeonEastBack","ΣΛ",.30f,0,0,0,0),("NeonEastSea","ΛΣ",.45f,9,2,-2,-50),
+            ("NeonDocks","ΣΨ",.18f,0,0,0,0),("NeonDocksB","ΣΨ",.50f,0,0,0,0),("NeonDocksC","ΣΨ",.78f,0,0,0,0),("NeonDocksBack","ΨΣ",.40f,0,0,0,0),
+            ("NeonHives","ΨΔ",.16f,0,0,0,0),("NeonHivesB","ΨΔ",.45f,0,0,0,0),("NeonHivesC","ΨΔ",.75f,0,0,0,0),("NeonHivesBack","ΔΨ",.30f,0,0,0,0),
+            ("NeonBridge","LΛ",.18f,0,0,0,0),("NeonBridgeB","LΛ",.44f,0,0,0,0),("NeonBridgeC","LΛ",.72f,0,0,0,0),("NeonBridgeBack","ΛL",.30f,0,0,0,0),
+            ("NeonAbove","ΔΣ",.30f,-90,150,24,24),("NeonAboveB","ΣΔ",.12f,40,205,20,-6),("NeonAboveC","ΨΛ",.10f,-60,130,14,10),("NeonAboveSea","ΛΣ",.30f,-420,120,8,100),
+            // The driver looks up at the towers.
+            ("NeonUp","ΔΣ",.17f,2.8f,2.4f,-24,0),("NeonUpB","ΔΣ",.46f,2.8f,2.4f,-24,0),("NeonUpC","ΣΔ",.14f,2.8f,2.4f,-24,0),
+            ("NeonUpDeck","ΨΛ",.24f,2.8f,2.4f,-14,-26),("NeonUpDeckB","ΛΨ",.30f,2.8f,2.4f,-14,-28),("NeonUpEast","ΛΣ",.36f,2.8f,2.4f,-16,26),
+            ("NeonUpHives","ΨΔ",.30f,2.8f,2.4f,-18,-14),("NeonUpDocks","ΣΨ",.62f,2.8f,2.4f,-14,14)};
+        // Free places for the camera in the Cyberpunk District.
+        static (string name,char node,Vector3 eye,Vector3 look)[] NeonScenes()
+        {
+            Vector3 d=CityRoads.Node('Δ'),l=CityRoads.Node('Λ'),s=CityRoads.Node('Σ'),p=CityRoads.Node('Ψ'),needle=CyberLayout.Spire;
+            return new[]{
+                ("NeonFromAirport",'X',CityRoads.Node('X')+new Vector3(-60,24,40),needle+Vector3.up*150),
+                ("NeonFromHill",'C',CityRoads.Node('C')+new Vector3(-90,95,-90),needle+Vector3.up*120),
+                ("NeonFromSea",'Λ',new Vector3(-700,9,-2500),needle+Vector3.up*150),
+                ("NeonFromSeaHigh",'Λ',new Vector3(-900,210,-1300),needle+Vector3.up*110),
+                ("NeonFromSouth",'Σ',new Vector3(-2300,160,-4000),needle+Vector3.up*110),
+                ("NeonFromWest",'Ψ',new Vector3(-4300,120,-2700),needle+Vector3.up*120),
+                ("NeonNeedle",'Δ',needle+new Vector3(-250,225,230),needle+Vector3.up*200),
+                ("NeonWhale",'Δ',new Vector3(-2520,92,-1750),new Vector3(-2440,70,-2016)),
+                ("NeonPlanetD",'Δ',d+new Vector3(46,5,52),d+Vector3.up*30),
+                ("NeonJellyL",'Λ',l+new Vector3(70,4,-24),l+Vector3.up*30),
+                ("NeonKoiS",'Σ',s+new Vector3(20,5,-66),s+Vector3.up*26),
+                ("NeonEyeP",'Ψ',p+new Vector3(-66,5,10),p+Vector3.up*32),
+                ("NeonMeet",'Λ',l+Quaternion.Euler(0,108,0)*Vector3.forward*66+Vector3.up*3,l+Quaternion.Euler(0,108,0)*Vector3.forward*92+Vector3.up*2.4f),
+                ("NeonMeetView",'Λ',l+Quaternion.Euler(0,108,0)*Vector3.forward*98+Vector3.up*3.4f,l+Vector3.up*22),
+                ("NeonAirways",'Δ',new Vector3(-2560,150,-1700),new Vector3(-2320,120,-2100))};
+        }
+        // Free places for the camera in North Crest: the eye and what it looks at.
+        static (string name,char node,Vector3 eye,Vector3 look)[] Scenes()
+        {
+            var hall=CityLandscape.Pavilion;var lake=CityRoads.Node('7');var moon=CityRoads.Node('8');var foot=CityLandscape.StreamAt(0);
+            var bridge=CityRoads.Between('6','7').Line.At((CityLandscape.Span.x+CityLandscape.Span.y)*.5f);
+            return new[]{
+                ("NorthPavilion",'7',lake+QuayStreets.MoonWay*108+Vector3.up*2.2f,hall+Vector3.up*9),
+                ("NorthPavilionNear",'7',hall+new Vector3(-46,5,-40),hall+Vector3.up*6),
+                ("NorthPavilionAbove",'7',hall+new Vector3(-120,62,-150),hall),
+                ("NorthMoonGate",'8',moon+QuayStreets.MoonWay*92+Vector3.up*2.4f,moon+QuayStreets.MoonWay*120+Vector3.up*6.5f),
+                ("NorthLakeAbove",'8',moon+new Vector3(40,52,170),new Vector3(560,150,4500)),
+                ("NorthCityView",'8',moon+Quaternion.Euler(0,170,0)*Vector3.forward*108+Vector3.up*3,CityRoads.Node('E')+Vector3.up*60),
+                ("NorthCranes",'9',CityRoads.Node('9')+Quaternion.Euler(0,341,0)*Vector3.forward*96+Vector3.up*2,CityRoads.Node('9')+Quaternion.Euler(0,341,0)*Vector3.forward*110+Vector3.up*3.4f),
+                ("NorthFallsFoot",'6',new Vector3(-604,172,3634),new Vector3(-613,199,3546)),
+                ("NorthBridgeBelow",'6',new Vector3(-600,181,3842),new Vector3(-612,203,3546)),
+                ("NorthBridgeOver",'6',bridge+new Vector3(118,34,-92),bridge+new Vector3(-26,-14,6)),
+                ("NorthSky",'7',lake+QuayStreets.MoonWay*104+Vector3.up*2.2f,lake+QuayStreets.MoonWay*104+new Vector3(-30,34,85)),
+                ("NorthArt6",'6',CityRoads.Node('6')+new Vector3(-26,58,-26),CityRoads.Node('6')),
+                ("NorthArt7",'7',lake+new Vector3(-34,58,-14),lake),
+                ("NorthArt8",'8',moon-QuayStreets.MoonWay*36+Vector3.up*58,moon),
+                ("NorthArt9",'9',CityRoads.Node('9')+new Vector3(-36,58,-10),CityRoads.Node('9')),
+                ("NorthBridgeWide",'6',bridge+new Vector3(120,26,70),bridge+new Vector3(-20,4,-60)),
+                ("NorthIslet",'7',new Vector3(690,162,4392),new Vector3(744,160,4452))};
+        }
         // Junctions of the rebuilt districts from the middle: degrees to look at, then the eye's distance on the other side and its height.
         static readonly (string name,char node,float look,float back,float up)[] Rounds={
             ("RidgeGateA",'A',0,60,6),("RidgeShrineB",'B',45,60,6),("RidgeLookoutC",'C',200,60,6),
@@ -216,7 +309,9 @@ namespace Midnight
             ("AkariViewO",'O',206,-109.5f,2f),("AkariViewP",'P',160,-109.5f,2f),("AkariShrineO",'O',312,-97,2.6f),("AkariTeaHouse",'Z',262,-116,2.4f),("RidgeViewC",'C',126,-109.5f,2f),
             ("DocksQuayG",'G',180,60,6),("DocksPierH",'H',133,60,6),("DocksPierNorth",'H',20,60,6),("DocksYardI",'I',165,60,6),
             ("EastPointQ",'Q',100,60,6),("EastMarinaR",'R',110,60,6),("EastParkS",'S',157,60,6),("EastWaterT",'T',120,60,6),("EastBeaconU",'U',70,60,6),
-            ("AirTerminalV",'V',97,60,6),("AirGateW",'W',180,60,6),("AirHangarX",'X',215,60,6),("AirSouthY",'Y',180,60,6)};
+            ("AirTerminalV",'V',97,60,6),("AirGateW",'W',180,60,6),("AirHangarX",'X',215,60,6),("AirSouthY",'Y',180,60,6),
+            ("NorthRise6",'6',140,60,6),("NorthRiseTrees6",'6',290,60,6),("NorthLake7",'7',18,60,6),("NorthMoon8",'8',18,60,6),("NorthMoonSouth8",'8',170,60,6),("NorthSaddle9",'9',341,60,6),
+            ("NeonRoundD",'Δ',216,60,6),("NeonRoundL",'Λ',250,60,6),("NeonRoundS",'Σ',340,60,6),("NeonRoundP",'Ψ',95,60,6)};
 
         IEnumerator CheckOutlook()
         {
@@ -225,7 +320,7 @@ namespace Midnight
             Application.targetFrameRate=-1;
             string only=ViewFilter();
             bool Want(string name)=>only=="" || System.Text.RegularExpressions.Regex.IsMatch(name,only);
-            var stops=Outlooks.Concat(Slopes).Concat(Shores).ToArray();
+            var stops=Outlooks.Concat(Slopes).Concat(Shores).Concat(Crests).Concat(Neons).ToArray();
             foreach(bool high in new[]{true,false})
             {
                 string tag=high?"High":"Low";
@@ -263,6 +358,14 @@ namespace Midnight
                     yield return new WaitForSecondsRealtime(.4f);
                     yield return Meter(tag+name);
                 }
+                foreach(var (name,node,eye,look) in Scenes().Concat(NeonScenes()))
+                {
+                    if(!Want(tag+name)) continue;
+                    Place(player,CityRoads.Node(node),Vector3.forward);
+                    studyEye=eye;studyTarget=look;study=true;
+                    yield return new WaitForSecondsRealtime(.6f);
+                    yield return Meter(tag+name);
+                }
             }
             // The harbour from the terraces of Ridge Heights, and one stop on every pass.
             Preferences.high=true;
@@ -291,7 +394,8 @@ namespace Midnight
 
         // Every kind of weather from the same places. A true at the end also takes the time of 120 frames.
         static readonly (string name,string way,float part,bool timed)[] Skies={("Docks","GD",.32f,true),("Market","DE",.40f,true),
-            ("Glass","EF",.36f,true),("Lantern","13",.30f,false),("Hill","5N",.47f,false),("Skyway","DF",.45f,false)};
+            ("Glass","EF",.36f,true),("Lantern","13",.30f,false),("Hill","5N",.47f,false),("Skyway","DF",.45f,false),
+            ("Falls","76",.433f,true),("Lake","79",.17f,false),("Maples","56",.24f,false)};
 
         IEnumerator CheckWeather()
         {
@@ -468,7 +572,7 @@ namespace Midnight
                 Garage();
                 yield return new WaitForSecondsRealtime(.4f);
                 yield return Meter(tag+"Bay");
-                foreach(string id in high?new[]{"DG","EF","GH","DF","GI","AB","JK","NO","ST","XW","13","25","5N"}:new[]{"DG","EF","GI","13","25"})
+                foreach(string id in high?new[]{"DG","EF","GH","DF","GI","AB","JK","NO","ST","XW","13","25","5N","56","67","79"}:new[]{"DG","EF","GI","13","25","67","79"})
                 {
                     var line=CityRoads.Between(id[0],id[1]).Line;
                     float m=id=="DF"?Mathf.Min(1250,line.Length-150):

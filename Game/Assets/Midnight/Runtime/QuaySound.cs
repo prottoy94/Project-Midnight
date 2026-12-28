@@ -168,8 +168,10 @@ namespace Midnight
             traffic.panStereo=Mathf.Clamp(side/10,-1,1);
             traffic.pitch=1.4f+fast;
             Level(traffic,menu?0:engine*.21f*Mathf.Clamp01(1-rivalDistance/37));
-            ambience.pitch=menu?.52f:zone==3?.84f:zone==0?1.34f:.67f;
-            Level(ambience,fx*(menu?.10f:zone==3?.145f:.045f));
+            // The Cyberpunk District hums like a room full of machines.
+            bool neon=zone==NightDistrict.Cyber;
+            ambience.pitch=menu?.52f:zone==3?.84f:zone==0?1.34f:neon?.41f:.67f;
+            Level(ambience,fx*(menu?.10f:zone==3?.145f:neon?.13f:.045f));
         }
         float calm;
         // Someone wants to get past. Large vehicles have deeper horns.

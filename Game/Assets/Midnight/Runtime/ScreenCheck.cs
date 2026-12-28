@@ -70,6 +70,26 @@ namespace Midnight
             Pick('Z');
             yield return Show("CityMap");
             ConfirmPoint();
+            OpenChart();
+            SetLayer(1);
+            yield return Show("CityRaces");
+            SetLayer(2);
+            yield return Show("CityPlaces");
+            BackFromChart();
+            foreach(var id in new[]{"start-GD","pass","tyres"})
+            {
+                var place=CityPlaces.All.Find(p=>p.Id==id);
+                Free();
+                Place(player,id=="start-GD"?place.At-place.Face*CityPlaces.Grid:place.At,id=="pass"?-place.Face:place.Face);
+                yaw=player.transform.eulerAngles.y;
+                yield return new WaitForSecondsRealtime(1.6f);
+                yield return Show("Street"+place.Kind);
+                if(shop!=null) LeaveShop();
+            }
+            destination=CityPlaces.All.Find(p=>p.Id=="pass").Goal;
+            Navigation(true);
+            yield return Show("GuideToMeet");
+            destination='E';
             Halt(true);
             yield return Show("PauseFree");
             Halt(false);

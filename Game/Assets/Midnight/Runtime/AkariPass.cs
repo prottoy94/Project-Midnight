@@ -357,7 +357,7 @@ namespace Midnight
                                 var dice=new Dice(i*1637+j*53+k*11);
                                 var p=land.Vertex(i,j)+new Vector3((k%3+dice.Next())*9.33f,0,(k/3+dice.Next())*9.33f);
                                 p.y=land.Elevation(p);
-                                if(p.y<26) continue;
+                                if(p.y<26 || CityLandscape.Lakeside(p) || Bare(p)) continue;
                                 float m=0;
                                 var road=nearby;
                                 float gap=about>reach+25?about:NearestRoad(p,out road,out m);
@@ -394,7 +394,7 @@ namespace Midnight
         // True for a tree that would stand in the view from a lookout.
         static bool Hides(Vector3 p,float tall)
         {
-            foreach(char node in "OPC5")
+            foreach(char node in "OPC56789")
             {
                 var c=CityRoads.Node(node);
                 float dx=p.x-c.x,dz=p.z-c.z;

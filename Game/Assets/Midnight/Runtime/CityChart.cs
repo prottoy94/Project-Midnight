@@ -20,6 +20,7 @@ namespace Midnight
         Mesh route;
         Course highlighted;
         string directions;
+        Goal target;
 
         public CityChart()
         {
@@ -35,11 +36,12 @@ namespace Midnight
         }
 
         // Keep only the points a drawn line needs. A straight road becomes one stroke.
-        public static List<Vector2> Outline(RoadLine path,float slack=2.5f)
+        public static List<Vector2> Outline(RoadLine path,float slack=2.5f)=>Outline(path,0,path.Length,slack);
+        static List<Vector2> Outline(RoadLine path,float from,float to,float slack)
         {
-            int n=Mathf.Max(2,Mathf.CeilToInt(path.Length/8));
+            int n=Mathf.Max(2,Mathf.CeilToInt((to-from)/8));
             var all=new Vector2[n+1];
-            for(int i=0;i<=n;i++) { var p=path.At(path.Length*i/n);all[i]=new Vector2(p.x,p.z); }
+            for(int i=0;i<=n;i++) { var p=path.At(Mathf.Lerp(from,to,i/(float)n));all[i]=new Vector2(p.x,p.z); }
             var kept=new List<Vector2>{all[0]};
             void Split(int a,int b)
             {
@@ -59,24 +61,39 @@ namespace Midnight
             return kept;
         }
 
-        static void Trace(RoadLine path,Color32 tone,List<Vector4> lines,List<Color32> tones)
+        static void Trace(RoadLine path,Color32 tone,List<Vector4> lines,List<Color32> tones)=>Trace(path,0,path.Length,tone,lines,tones);
+        static void Trace(RoadLine path,float from,float to,Color32 tone,List<Vector4> lines,List<Color32> tones)
         {
-            var points=Outline(path);
+            var points=Outline(path,from,to,2.5f);
             for(int i=1;i<points.Count;i++)
             { lines.Add(new Vector4(points[i-1].x,points[i-1].y,points[i].x,points[i].y));tones.Add(tone); }
         }
 
-        public void Highlight(Course course,string path)
+        public void Highlight(Course course,string path,Goal goal=null)
         {
-            if(highlighted==course && directions==path) return;
+            if(highlighted==course && directions==path && target==goal) return;
             highlighted=course;
             directions=path;
+            target=goal;
             if(route) Object.Destroy(route);
             route=null;
             var lines=new List<Vector4>();var tones=new List<Color32>();
             if(course!=null) Trace(course.Line,Sign.Route,lines,tones);
             else if(path!=null)
-                for(int i=1;i<path.Length;i++) Trace(CityRoads.Between(path[i-1],path[i]).Line,Sign.Route,lines,tones);
+            {
+                for(int i=1;i<path.Length;i++)
+                {
+                    var road=CityRoads.Between(path[i-1],path[i]);
+                    // The last road may end at a start line.
+                    bool part=i==path.Length-1 && goal?.Road==road,first=path[i-1]==road.Id[0];
+                    Trace(road.Line,part && !first?goal.Along:0,part && first?goal.Along:road.Line.Length,Sign.Route,lines,tones);
+                }
+                if(goal?.Place!=null && goal.Road==null)
+                {
+                    Vector3 a=CityRoads.Node(goal.Node),b=goal.Spot;
+                    lines.Add(new Vector4(a.x,a.z,b.x,b.z));tones.Add(Sign.Route);
+                }
+            }
             if(lines.Count>0) route=Sign.MapMesh(lines,tones);
         }
 
@@ -146,11 +163,19 @@ namespace Midnight
         public float Gap { get; private set; }
         public char Next { get; private set; }
         public bool AtJunction { get; private set; }
-        char lastGoal,lastFrom,lastNext;
+        // Within sight of a place beside the junction. Gap is then the way to it.
+        public bool Beside { get; private set; }
+        // On the right road, but driving away from the goal.
+        public bool Behind { get; private set; }
+        Goal lastGoal;
+        char lastFrom,lastNext;
+        bool lastHere;
         float afterTurn;
         string turn;
+        const float Reached=22;
 
-        public void Follow(Vector3 pos,Vector3 heading,char goal)
+        public void Follow(Vector3 pos,Vector3 heading,char goal)=>Follow(pos,heading,(Goal)goal);
+        public void Follow(Vector3 pos,Vector3 heading,Goal goal)
         {
             var road=CityRoads.Closest(pos,out float d);
             bool forward=Vector3.Dot(road.Line.Forward(d),heading)>=0;
@@ -165,16 +190,16 @@ namespace Midnight
                 from='-';
                 left=0;
             }
-            Arrived=next==goal && left==0;
-            if(next!=lastNext || from!=lastFrom || goal!=lastGoal)
+            bool here=goal.Road==road && from!='-';
+            if(next!=lastNext || from!=lastFrom || goal!=lastGoal || here!=lastHere)
             {
                 lastGoal=goal;
                 lastNext=next;
                 lastFrom=from;
-                string rest=CityRoads.Directions(next,goal,from);
+                lastHere=here;
+                string rest=here?""+next:goal.Road==null?CityRoads.Directions(next,goal.Node,from):To(goal,next,from);
                 Path=from=='-'?rest:from+rest;
-                afterTurn=0;
-                for(int i=1;i<rest.Length;i++) afterTurn+=CityRoads.Between(rest[i-1],rest[i]).Line.Length;
+                afterTurn=Cost(rest,goal);
                 turn="ARRIVE";
                 Turning=0;
                 if(rest.Length>1)
@@ -190,12 +215,58 @@ namespace Midnight
                     }
                 }
             }
+            Beside=Behind=false;
             Metres=left+afterTurn;
             Gap=left;
             AtJunction=from=='-';
             Next=AtJunction && Path.Length>1?Path[1]:next;
-            Cue=Arrived?(goal=='G'?"GARAGE   /   YELLOW MARKER":"ARRIVED   /   "+CityRoads.Name(goal)):
+            if(goal.Road!=null)
+            {
+                float off=(goal.Along-d)*(forward?1:-1);
+                Arrived=goal.Road==road && Mathf.Abs(goal.Along-d)<Reached;
+                if(here || Arrived) { Metres=Gap=Mathf.Abs(off);Behind=!Arrived && off<0; }
+            }
+            else
+            {
+                Arrived=next==goal.Node && left==0;
+                if(goal.Place!=null)
+                {
+                    float way=Vector3.Distance(pos,goal.Spot);
+                    if(Arrived) { Beside=true;Metres=Gap=way; }
+                    else Metres+=CityPlaces.Ring;
+                    Arrived&=way<Reached;
+                }
+            }
+            Cue=Arrived?(goal==(Goal)'G'?"GARAGE   /   YELLOW MARKER":"ARRIVED   /   "+goal.Name):
+                Behind?"TURN AROUND":Beside || here?$"AHEAD   {Gap:0} m":
                 from=='-'?turn:$"{turn}   {left:0} m    /    {CityRoads.Name(next)}";
+        }
+
+        // The rest of a path in metres, without the road that the car is on.
+        static float Cost(string path,Goal goal)
+        {
+            float sum=0;
+            for(int i=1;i<path.Length;i++)
+            {
+                var e=CityRoads.Between(path[i-1],path[i]);
+                sum+=i==path.Length-1 && goal.Road==e?(path[i-1]==e.Id[0]?goal.Along:e.Line.Length-goal.Along):e.Line.Length;
+            }
+            return sum;
+        }
+
+        // A point on a road can be reached from either end. Take the shorter way with legal turns.
+        static string To(Goal goal,char start,char previous)
+        {
+            string best=null;
+            float least=float.PositiveInfinity;
+            for(int end=0;end<2;end++)
+            {
+                char enter=goal.Road.Id[end],exit=goal.Road.Id[1-end];
+                string path=CityRoads.Directions(start,enter,previous,exit)+exit;
+                float cost=Cost(path,goal);
+                if(cost<least) { least=cost;best=path; }
+            }
+            return best;
         }
     }
 }

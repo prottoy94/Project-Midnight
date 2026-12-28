@@ -53,6 +53,7 @@ namespace Midnight
         public readonly char Start,End;
         public readonly float Length,First,Last,Limit;
         public readonly int Index;
+        public readonly int Group;       // which cars get their green light together, where there is one
         public readonly List<TrafficMove> Out=new List<TrafficMove>();
         readonly float[] pace;
 
@@ -61,6 +62,8 @@ namespace Midnight
             Road=road;Back=back;Index=index;
             Start=road.Id[back?1:0];End=road.Id[back?0:1];
             Length=road.Line.Length;
+            if(CrossingLayout.Is(End))
+                foreach(var exit in CrossingLayout.Exits(End)) if(exit.Road==road) Group=exit.Group;
             First=TrafficRoads.Rim(Start);Last=Length-TrafficRoads.Rim(End);
             Limit=road.Level!=Deck.Street?21:road.Line.HalfWidth(Length*.5f)<CityRoads.HalfWidth-1?13:
                 MarketRoad.TaperEnd(road)>Length*.6f && road.Id.IndexOf(MarketRoad.Node)>=0?11.5f:
@@ -102,7 +105,7 @@ namespace Midnight
     // Lanes and turns for the city's own traffic. Everybody keeps left. The open
     // junctions work as roundabouts: the outer lane takes the first exit, the inner lane
     // any later one, so only a car that joins the inner circle has to give way. At the
-    // Night Market cars cross one by one instead.
+    // Night Market cars cross one by one instead, and two great crossings have lights.
     internal sealed class TrafficRoads
     {
         public const float Lean=2.6f;    // sideways pull that drivers accept, metres a second squared
@@ -116,8 +119,9 @@ namespace Midnight
         public static void Prepare()=>work??=Task.Run(()=>new TrafficRoads());
         public static TrafficRoads Get() { Prepare();return work.Result; }
 
-        public static bool Square(char node)=>node==MarketRoad.Node;
-        public static float Rim(char node)=>Square(node)?MarketRoad.Seam:92;
+        public static bool Square(char node)=>node==MarketRoad.Node || CrossingLayout.Is(node);
+        public static float Rim(char node)=>node==MarketRoad.Node?MarketRoad.Seam:Edge;
+        const float Edge=92;
         public Vector2 Near(TrafficMove a,TrafficMove b)=>near[a.From.End][a.Index,b.Index];
         // The part of the second path that lies in the way of the first one until that has
         // joined the circle, and in Z where the first one gets there. X is below zero
@@ -167,15 +171,22 @@ namespace Midnight
                     void Add(int lane,List<Vector2> path,float hold,float free)
                     {
                         var move=new TrafficMove(a.In,b.Out,lane,lane,sweep){Index=moves.Count,Hold=hold,Free=free};
-                        Lay(move,path,centre,Square(node)?8:12);
+                        Lay(move,path,centre,node==MarketRoad.Node?8:12);
                         // The square is free once the car has left the crossing on the far side.
-                        move.Free=free>0?move.Length-(MarketRoad.Seam-free):move.Length;
+                        move.Free=free>0?move.Length-(Rim(node)-free):move.Length;
                         moves.Add(move);
                         a.In.Out.Add(move);
                     }
                     if(Square(node))
                     {
                         if(sweep<50 || sweep>300) continue;
+                        if(CrossingLayout.Is(node))
+                        {
+                            for(int lane=0;lane<2;lane++)
+                                if(lane==1?sweep<=200:sweep>=140)
+                                    Add(lane,Over(a.Bearing,b.Bearing,sweep,lane==0?3.25f:9.7f),Edge-CrossingLayout.Stop,CrossingLayout.Stop);
+                            continue;
+                        }
                         float before=Tangent(Mathf.Repeat(arms[(i+1)%n].Bearing-a.Bearing,360)),
                             after=Tangent(Mathf.Repeat(a.Bearing-arms[(i+n-1)%n].Bearing,360));
                         float leave=Mathf.Max(Tangent(Mathf.Repeat(arms[(i+k+1)%n].Bearing-b.Bearing,360)),
@@ -324,6 +335,18 @@ namespace Midnight
             var path=new List<Vector2>{Inward(a,rim,inside)};
             Curve(path,Inward(a,turn,inside),-Way(a),Outward(b,turn,outside),Way(b),sweep>220?.42f:.36f);
             path.Add(Outward(b,rim,outside));
+            return path;
+        }
+
+        // Over a crossing with lights: the same, on wide roads.
+        static List<Vector2> Over(float a,float b,float sweep,float offset)
+        {
+            if(sweep<130) return Fillet(a,sweep,offset,offset,CrossingLayout.Tangent,Edge);
+            float turn=sweep>220?34:44;
+            b=a+sweep;
+            var path=new List<Vector2>{Inward(a,Edge,offset)};
+            Curve(path,Inward(a,turn,offset),-Way(a),Outward(b,turn,offset),Way(b),sweep>220?.44f:.36f);
+            path.Add(Outward(b,Edge,offset));
             return path;
         }
 

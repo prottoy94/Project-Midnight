@@ -51,6 +51,12 @@ namespace Midnight
         // Expressway boards: bay shore, loop, exit and airport.
         public static readonly string[] Expressway={"湾岸","環状","出口","空港"};
 
+        // Cyberpunk District: cyberspace, future, dream, the city that never sleeps, city in the air.
+        // With these seven new characters the sheet is full.
+        public static readonly string[] Future={"電脳","未来","夢","不夜城","薬","酒場","音楽","ゲーム","ラーメン","ホテル","空中都市","カラオケ",
+            "電車","食堂","夜市","時計","写真","美容室","火","ビール"};
+        public static readonly string[] Synth={"SYNTH","CHROME","UPLINK","VOID","DREAM","MEMORY","DATA","OPEN","24H","ARCADE","LOUNGE"};
+
         static readonly Dictionary<char,int> slots=new Dictionary<char,int>();
         static readonly float[] advance=new float[Cells*Cells];
         static readonly int Sheet=Shader.PropertyToID("_SignSheet");
@@ -58,7 +64,7 @@ namespace Midnight
 
         static CitySigns()
         {
-            foreach(var list in new[]{Harbour,Lane,Latin,Towers,Boards,China,Guardians,Bends,Heights,Pass,Port,Expressway})
+            foreach(var list in new[]{Harbour,Lane,Latin,Towers,Boards,China,Guardians,Bends,Heights,Pass,Port,Expressway,Future,Synth})
                 foreach(string word in list)
                     foreach(char c in word)
                     {
@@ -99,6 +105,7 @@ namespace Midnight
             foreach(string word in new[]{Boards[0],Boards[1]}) foreach(char c in word) kana.Add(c);
             foreach(string word in Pass) foreach(char c in word) kana.Add(c);
             foreach(string word in Expressway) foreach(char c in word) kana.Add(c);
+            foreach(string word in Future) foreach(char c in word) kana.Add(c);
             foreach(string word in Harbour) foreach(char c in word) kana.Remove(c);
             foreach(string word in China) foreach(char c in word) kana.Remove(c);
             foreach(string word in Guardians) foreach(char c in word) kana.Remove(c);

@@ -1,5 +1,5 @@
-PROJECT MIDNIGHT    /    KEEP LEFT
-Windows x64    |    Phase 10 preview    |    Single player
+PROJECT MIDNIGHT    /    NEON TIDE
+Windows x64    |    Phase 11c preview    |    Single player
 
 Extract the whole ZIP to a writable folder. Keep Midnight.exe with its
 neighbouring files. Open Midnight.exe. No Unity installation is needed.
@@ -98,11 +98,88 @@ are final. You can finish the career without buying anything.
 QUICK RACE AND FREE DRIVE
 Press M from the main menu or garage to open every route. Quick races
 save personal bests without affecting career progress or credits.
-Press Tab or RB to cycle filters. Outer roads lists fifteen extra events.
+Press Tab or RB to cycle filters. Outer roads lists 22 extra events.
 From All events on a pad, press LB once to reach Outer roads. Try R13
 Silk Circuit in the Old Quarter or R18 Eastbound along the coast. R03,
-R06, R09, R16, R19, R22 and R25 are solo time trials. The twelve career
-events and their unlock requirements are unchanged.
+R06, R09, R16, R19, R22, R25, R29 and R34 are solo time trials. The
+twelve career events and their unlock requirements are unchanged.
+
+NEON TIDE    /    THE CYBERPUNK DISTRICT
+A new city lies in the sea in the south-west of the map, beyond
+Chinatown, behind a wall that keeps the water out. Choose Free drive,
+open the map with Tab and pick one of its four junctions. They carry
+Greek letters.
+
+   Floodgate       delta      The way in from Phoenix Gate at 4
+   Aurora Deck     lambda     The way in from Canal Steps at L
+   Reactor Quay    sigma      Docks, tanks and two golden fish of light
+   Static Heights  psi        A mountain of small homes, and the eye
+
+For the best first look, drive from 4 to Floodgate over the causeway.
+The skyline grows on your right, then the road passes through the gate.
+Go on to Reactor Quay along Neon Canyon, the street between the walls
+of signs, and through the great house that stands over the road.
+
+From Static Heights to Aurora Deck the road runs high above the streets,
+under arches of light. From Aurora Deck to Reactor Quay it follows the
+open sea past three great rings. The cable bridge from Aurora Deck leads
+back to Canal Steps.
+
+The towers here have shapes that stand nowhere else in the city. Some
+twist, some open like a flower, some float above their own foot, and
+some have a hole through the middle. Look up now and then: cars fly
+between them in lanes, and whales of light swim over Neon Canyon.
+Traffic, weather and the roads work as in the rest of the city.
+Everything beside the road is scenery behind the rail.
+
+Under Quick race, Outer roads now ends with three routes here: R32 Neon
+Canyon, R33 Electric Dream and the solo trial R34 Upper City. A new crew
+meets below Aurora Deck.
+
+
+SCRAMBLE    /    THE TWO GREAT CROSSINGS
+Neon Cross at E and Glass Mile at F are busy city crossings now, with
+striped crossings on every side and two more right over the middle.
+Choose Free drive, open the map with Tab and set E as the destination.
+
+The lights give each pair of roads a turn. Then all cars stop, and
+hundreds of people cross in every direction for 50 seconds. Stop behind
+the white line and enjoy the view, or go on: nothing stops you, and
+people step out of your way. Nobody can be hit. In the rain umbrellas
+go up. Low graphics shows fewer people.
+
+Wall-sized displays, shops and slim houses stand on the corners. Each
+crossing has a small garden with a bronze fox, a clock and trees. The
+paint shop at E and the meet at F lie behind it, so turn in from the
+side. Races close the roads: the lights blink amber, everybody waits on
+the pavement and the racing lines are the same as before.
+
+AFTER HOURS    /    RACES, MEETS AND SHOPS
+The city itself is the menu now. Choose Free drive and look for three
+kinds of place.
+
+Start lines    Two lit posts and a chequered band across the road mark
+               where a race begins. Every race has one.
+Meets          Eight crews park their cars under strings of lights. Each
+               meet offers all the races of its crew. A bay is kept free.
+Shops          Five workshops, each for its own parts: tyres and wheels,
+               paint and glow, engine and boost, brakes and springs, aero.
+
+Stop at a start line or in a meet and a card appears. Left and Right
+choose the race, C or D-pad Down changes rival pace, Enter or A starts.
+A career race pays as usual once it is open. Until then the card says
+what it needs and runs it as a quick race. When the race is over, choose
+Back to the street. Your car stands where you left it, facing the same
+way, and the traffic is back.
+
+Drive onto the lit plate of a shop and stop. Prices are the same as at
+Garage Quay, and the parts stay with the car. Esc, B or G puts the car
+back outside. The workshop at Garage Quay still sells everything.
+
+Meets and shops are for you to find. Until then the map shows a question
+mark and a hint. Drive near one and it is yours: the find is saved, and
+from then on you can set it as a destination. For the first one, take the
+road from Garage Quay to H. Pier Nine meets there, beside the water.
 
 KEEP LEFT    /    TRAFFIC
 The streets of free drive have traffic now: red, green and amber taxis,
@@ -128,13 +205,16 @@ junction. Press Enter or A to set your destination and resume. Tab or
 LB cancels the change. Your car is the pink arrow, the route is mint.
 Every district has its own line colour, listed below the map. The city
 map faces north. Directions update as you change roads.
-Follow the destination signs at each junction. The flyover above E and
-tunnel below H connect at their ends only.
+Q and E or RB switch between three lists: stops, races, and meets and
+shops. Follow the destination signs and the lit arrows on the road at
+each junction. If you drive past a start line, the sign says turn around.
+The flyover above E and tunnel below H connect at their ends only.
 
 Try O for Akari Pass, J for Old Town, T for Breakwater or V for Terminal
-One. All streets are open immediately. Start races from the garage or
-Quick race menu. Visit Garage Quay at G and stop by the workshop to
-enter, or use the garage shortcut. Destinations last for the session.
+One. All streets are open immediately. Start races from the garage, the
+Quick race menu or the street. Visit Garage Quay at G and stop by the
+workshop to enter, or use the garage shortcut. Destinations last for the
+session.
 
 FIVE WAYS    /    NIGHT MARKET
 Choose Free drive and go straight from Garage Quay towards D. For the
@@ -188,6 +268,26 @@ go down to Z for the tea house and its maples. Lay-bys with drinks
 machines line the way. They, the shrine and the car park are scenery
 behind the rail.
 
+NORTH CREST
+Behind Lantern Summit the roads lead into the mountains. In Free drive
+set 7 as the destination and leave Lantern Summit at 5 for Maple Rise
+at 6. The low road runs under red maples into a gorge and crosses it on
+a vermilion bridge in front of a waterfall. Then it follows the shore to
+Mirror Lake at 7, where a pavilion stands in the water.
+
+From 7 to 9 the road hangs above the lake. A stone gallery covers the
+middle of it and stays open on the side of the water. From 7 to 8 it
+climbs to Moon Terrace through tight bends. Slow down early for them.
+Moon Terrace looks over the lake on one side and the whole city on the
+other. The crest road from 6 past 8 to 9 is the fast way along the top.
+It ends at Crane Saddle, and Akari Pass lies one road farther on.
+
+Mist collects over the water and between the slopes. Drive from the lake
+to the crest to rise above it. Under Quick race, Outer roads now ends
+with four routes here: R28 Crest Line, R29 Falling Water, R30 Mirror
+Moon and R31 Ribbon of Light. The boats, the pavilion and the paths are
+scenery behind the rail.
+
 CHINATOWN    /    NINE BENDS
 Chinatown lies in the west of the map. Its junctions are 1, 2, 3 and 4.
 In Free drive choose 1 and arrive from M to pass under Azure Dragon
@@ -202,7 +302,7 @@ boards show which way a tight bend turns. Stop at the summit railing to
 look back over the city. The road from 5 to N follows blossom trees and
 an open ridge down to Akari Pass.
 
-Under Quick race, Outer roads now ends with five routes for the area:
+Under Quick race, Outer roads has five routes for the area:
 R23 Dragon Parade, R24 Lantern Street, R25 Nine Bends, R26 Up to the
 Summit and R27 Down to Dragon Gate.
 
@@ -211,7 +311,7 @@ Two districts have denser streets. In Free drive choose K for Tin Street
 and arrive from D, where the shop signs reach out over the road. Carry
 on to J to follow the tram line. Turn back through M and L for timber
 houses, corner shops and power lines. Choose E for Neon Cross with its
-wall-sized screens and painted crossing, then F for the office towers
+wall-sized screens and its great crossing, then F for the office towers
 and covered footbridges. High adds the small fittings close to the road.
 
 The trams, parked cars and shops are scenery behind the rail. The tram
@@ -259,6 +359,7 @@ Look for these district landmarks on the way into each junction.
    W to V    Airport            Terminal One and control tower
    1 to 3    Chinatown          Temple hall and festival dragon
    2 to 5    Lantern Hills      Seven-storey lantern tower
+   4 to delta  Cyberpunk        Floodgate and the needle tower
 
 High graphics adds a glow around bright signs. Use Reduce flashes to
 soften it or Low to turn it off. Landmarks are scenery viewed from
@@ -300,6 +401,6 @@ garage.pm.bak. If saving fails, check folder permissions and free space.
 Retry from the results screen before leaving.
 
 New career asks before replacing your progress. Back up PlayerData first.
-This preview includes three cars, 27 events, free drive with traffic, a
-test track and four songs. Decorative scenery is non-solid. There is no
-online mode.
+This preview includes three cars, 34 events, free drive with traffic, a
+test track, eight meets, five shops and four songs. Decorative scenery
+is non-solid. There is no online mode.

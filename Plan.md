@@ -1,6 +1,6 @@
 # Project Midnight | Game and production plan
 
-**Phase 9.6c · Salt and Steel** | 25 December 2026 | Working title | [Development instructions](CODEX.md)
+**Phase 9.8b · North Crest** | 26 December 2026 | Working title | [Development instructions](CODEX.md)
 
 [City sketch](#city-sketch) · [Race routes](#measured-event-book) · [Gameplay](#3-how-the-game-plays) · [Technical design](#4-technical-design) · [Phases](#5-phased-production) · [Tests](#repeatable-verification-matrix) · [Progress](#7-phase-ledger)
 
@@ -47,9 +47,9 @@ Use one road network for free driving, event selection, navigation, opponents an
 
 ### City sketch
 
-The current map extends the A–I core in the original sketch below. It has **83.137 km of unique centreline, 56 two-way roads and 31 junctions**. The original flyover D–F and tunnel G–I still skip E and H. Purple lines indicate those connections on the full map. Every other road joins at its two named endpoints. The final surveyed length supersedes the first P8 layout. P9.8a added nine roads and five junctions without moving an older one. The letters A to Z were used up, so new junctions take the digits 1 to 9.
+The current map extends the A–I core in the original sketch below. It has **92.42 km of unique centreline, 63 two-way roads and 35 junctions**. The original flyover D–F and tunnel G–I still skip E and H. Purple lines indicate those connections on the full map. Every other road joins at its two named endpoints. The final surveyed length supersedes the first P8 layout. P9.8a added nine roads and five junctions without moving an older one. The letters A to Z were used up, so new junctions take the digits 1 to 9.
 
-| Area | Junctions | Links added in P8 and P9.8a |
+| Area | Junctions | Links added in P8, P9.8a and P9.8b |
 | --- | --- | --- |
 | Old Quarter | J Old Town, K Tin Street, L Canal Steps, M Paper Mill | JK, KL, LM, MJ, MK, KD, JA, GL |
 | Akari Pass | N Quarry Bend, O Akari Pass, P Cloud Peak, Z Tea House | JN, NO, OP, PQ, NA, BZ, ZO, ZP, PC |
@@ -57,6 +57,7 @@ The current map extends the A–I core in the original sketch below. It has **83
 | Airport | V Terminal One, W Cargo Gate, X Hangar West, Y South Runway | LX, XW, WV, SV, XY, YV, YW |
 | Chinatown | 1 Dragon Gate, 2 Tortoise Gate, 3 Tiger Gate, 4 Phoenix Gate | M1, 12, 13, 14, 23, 34, 4L |
 | Lantern Hills | 5 Lantern Summit | 25, 5N |
+| North Crest | 6 Maple Rise, 7 Mirror Lake, 8 Moon Terrace, 9 Crane Saddle | 56, 67, 68, 79, 87, 89, 9O |
 
 In Free drive, press Tab or LB to open the map. Pick a letter or a name using arrows, D-pad or mouse. Enter or A sets the waypoint. Tab or LB cancels. The other roads stay open. The highlighted path uses the current road and heading, then follows legal exits. Distance counts from the car to the chosen junction, so a destination behind the driver may give a longer route until the car turns around. G is Garage Quay. Stop at the workshop to enter. Waypoints last until changing scenes.
 
@@ -126,7 +127,7 @@ Reverse paths, different lap counts and weather variants do not inflate the twel
 
 #### Outer roads · Quick Race
 
-R13 to R22 came with P8 and R23 to R27 with P9.8a. They share the free-drive network. Distances are from the Windows player's route logs. The new medal times are provisional.
+R13 to R22 came with P8, R23 to R27 with P9.8a and R28 to R31 with P9.8b. They share the free-drive network. Distances are from the Windows player's route logs. The new medal times are provisional.
 
 | ID | Event | Format | Junction order | km | Gold |
 | --- | --- | --- | --- | ---: | ---: |
@@ -145,6 +146,10 @@ R13 to R22 came with P8 and R23 to R27 with P9.8a. They share the free-drive net
 | R25 | Nine Bends | Time trial | 2–5–N | 5.871 | 240 s |
 | R26 | Up to the Summit | Sprint | M–1–2–5–N | 7.343 | — |
 | R27 | Down to Dragon Gate | Sprint | N–5–2–3–4–L | 9.516 | — |
+| R28 | Crest Line | Sprint | 5–6–8–9–O | 4.397 | — |
+| R29 | Falling Water | Time trial | 5–6–7–9–O | 4.888 | 179 s |
+| R30 | Mirror Moon | Circuit | 6–8–9–7–6 | 5.975 | — |
+| R31 | Ribbon of Light | Sprint | N–5–6–8–7–9–O | 7.476 | — |
 
 ### Building a route without duplicating a city
 
@@ -380,8 +385,8 @@ Each phase needs a separate request. These are working priorities. The scale of 
 | P9.5 | Weather | Plum Rain adds five kinds of weather with a setting for each and a reduced version. See the comparison viewer in the phase ledger. |
 | P9.6 | District variation | Give each neighbourhood its own Hong Kong or Tokyo character in three stages. See the realism programme. Retain garage access and both split levels. |
 | P9.7 | Graphics performance | Measure memory, frame times and transitions on both presets before introducing traffic. |
-| P10 | Traffic and activity | Add adjustable ambient drivers and junction behaviour. Check crossings, blocked lanes and race transitions. |
-| P11 | Overworld interaction | Extend the P8 map to drive-up race starts, meets, shop discovery and route guidance. Test departure and return on the same streets. |
+| P10 | Traffic and activity | Keep Left adds other drivers to free drive, with a setting for how many. See the comparison page in the phase ledger. |
+| P11 | Overworld interaction | Extend the P8 map to drive-up race starts, meets, shop discovery and route guidance. Test departure and return on the same streets. After Hours has a Windows preview with 27 start lines, seven meets and five shops. Scramble, P11b, turns two junctions into great city crossings with crowds. Neon Tide, P11c, adds the Cyberpunk District. |
 | P12 | Vehicles and customisation | New bodies arrive in P12a of the realism programme. Extend the fitting options later with handling and compatibility checks. |
 | P13 | Events and rivals | Prototype additional race rules and roaming challenges, verify scoring and retry behaviour. |
 | P14 | Career and story | Test crew invites, progression, save migration and rewards. Decide whether to gate new road access before implementing it. |
@@ -406,7 +411,7 @@ The user asked for a more realistic look. The city, routes, handling and saves s
 | 1 · preview ready | P9.4 · Real night light | One shared light model. Every street lamp, shop front and large sign lights the road, walls and cars around it. Cars cast shadows from each lamp. Wet asphalt reflects the actual scene. Corner shading, film-style exposure, neutral night sky and headlights that light what is ahead. | Lamp pools, shadows and reflections line up with their sources on High. Low keeps the same lamps without screen effects. Signs, lanes and all five approaches to D stay readable. All 22 routes still finish. 1080p High stays within 16.7 ms. |
 | 2 · preview ready | P12a · Car bodies | Redraw all three cars in the language of current production cars. Continuous curved panels, real wheel arches, slim lamps, light bars, flush handles, large wheels with visible brakes and a cabin behind the glass. Keep collision sizes, part indices and handling. | All three cars and every fitted part look right in the garage and at speed. |
 | 3 · preview ready | P9.6 · Two cities | Give every district its own character drawn from Hong Kong and Tokyo. Built in three stages, listed below. | Each district is recognisable from a still picture without its name. Each stage passes the same street survey, driving captures and frame-time target. |
-| 4 · first of two stages ready | P9.8 · Chinatown and the hill roads | A new district west of Paper Mill that shows Chinatown and its culture, and scenic mountain roads that climb out of its north gate. Built in two stages, listed below. | Chinatown and each scenic section are recognisable from a still picture without their names. New roads meet the road design rules, connect at both ends and carry at least one event each. Existing roads, routes and saves do not change. High stays within 16.7 ms. |
+| 4 · preview ready | P9.8 · Chinatown and the hill roads | A new district west of Paper Mill that shows Chinatown and its culture, and scenic mountain roads that climb out of its north gate. Built in two stages, listed below. | Chinatown and each scenic section are recognisable from a still picture without their names. New roads meet the road design rules, connect at both ends and carry at least one event each. Existing roads, routes and saves do not change. High stays within 16.7 ms. |
 | 5 · preview ready | P15a · Interface | Redesign the title, garage, car and parts screens, city map and racing display as one set. | Every screen works with keyboard and controller. Speed, position and turn cues read at a glance at 180 km/h. HUD size, reduced flashes and high-contrast options still apply. |
 | 6 · preview ready | P9.9 · Towers, skyline and trees | Added on 23 December 2026 after the user found the city too repetitive. Windows light up by company and by flat, towers differ in shape and facade, the far skyline has real depth and every tree grows branches and leaves. | Neighbouring towers rarely share a finish. Trees differ along one street. Frame times stay inside the target on both presets. |
 | 7 · preview ready | P9.5 · Weather and air | Rain, puddles, tyre spray, mist and light shafts, with a dry option and a reduced-effects setting. | Turn cues stay visible in the heaviest setting. |
@@ -430,7 +435,7 @@ Real places and cars are references for proportion, density and mood. Do not rep
 | P9.6c · preview ready | Skyway, D–F | Tokyo's elevated expressways | Noise walls, large overhead signs, office windows level with the deck, curves between towers |
 | P9.6c · preview ready | East Harbour and Airport, Q–Y | Hong Kong's waterfront estates, Tokyo Bay | Repeating housing blocks in painted colours, a promenade, a floodlit bridge, terminals and aprons |
 
-Night Market keeps its P9.3 design and gains lantern alleys and signs over the road in P9.6a. Parked taxis, minibuses, vending machines and convenience stores can appear in any stage. Moving traffic remains P10.
+Night Market keeps its P9.3 design and gains lantern alleys and signs over the road in P9.6a. Parked taxis, minibuses, vending machines and convenience stores can appear in any stage. Moving traffic follows in P10.
 
 **P9.8 · Chinatown and the hill roads**
 
@@ -440,7 +445,7 @@ The user asked for a Chinatown that represents the area and its culture, and for
 | --- | --- | --- | --- |
 | P9.8a · preview ready | Chinatown, junctions 1–4 | The compass-point gates and temple street of Yokohama, the curved eaves, painted balconies and lantern-hung lanes of San Francisco, the hillside tea houses of Jiufen | Painted ceremonial gates over the road. Lantern strings across every street. Tea houses with stacked curved roofs, roast-meat and herbal medicine shops, market stalls, association halls, walled gardens behind round gates. A temple at the end of the main street with a long paper dragon in front of it |
 | P9.8a · preview ready | Nine Bends, 2–5–N | Hairpin climbs near Nikko, forest toll roads above Hakone | A narrower road that climbs through bamboo, cedar and tea terraces to a lantern-lit tea house, with the lights of the whole city below. A ridge road lined with blossom trees leads down to Quarry Bend |
-| P9.8b | North Crest, junctions 6–9 | High mountain roads, gorges and lake shores | A waterfall bridge, a cliff gallery open on one side, a lake with a floating pavilion and a fast crest road from Lantern Summit to Akari Pass. Maple forest and mist banks |
+| P9.8b · preview ready | North Crest, junctions 6–9 | High mountain roads, gorges and lake shores | A waterfall bridge, a cliff gallery open on one side, a lake with a floating pavilion and a fast crest road from Lantern Summit to Akari Pass. Maple forest and mist banks |
 
 *Chinatown layout.* Four gates stand at the compass points, each named after its traditional guardian: Dragon in the east, Tortoise in the north, Tiger in the west and Phoenix in the south. Two streets carry most of the life. The street from Dragon Gate to Tiger Gate is the main one, with the temple at its far end. A canal-side road runs from Phoenix Gate back to the Old Quarter.
 
@@ -448,7 +453,7 @@ The user asked for a Chinatown that represents the area and its culture, and for
 
 *Rules for both.* Existing letters A–Z keep their meaning. New junctions use the digits 1 to 9. Shop names are everyday trades, never a real business. The gates, temple and dragon are original designs. Treat festival and temple details with respect: no comic figures, and no sacred images on the road surface.
 
-P9.8b needs three or four more junctions and about 8 km of road. Settle its route after the user has driven Nine Bends.
+P9.8b came out at four junctions and 9.28 km of road. The user asked for it before commenting on Nine Bends, so a comment on either road can still change both.
 
 **P15a · Interface** — One visual system built from night signage, instrument clusters and transit maps. Animated title, a turning car with lit stage in the garage, part changes shown on the car, comparison bars instead of number pairs, a transit-style city map and a compact speed cluster with a rev arc. Any font needs a licence that allows distribution, recorded in Credits.md.
 
@@ -551,15 +556,377 @@ Do not trade away offline play, a coherent city, enjoyable driving, reliable sav
 | P12a · Coachwork | Windows preview | New bodies, wheels, brakes, cabins and lamps for all three cars, influenced by current production cars. Second phase of the realism programme. |
 | P9.6a · Tin Street | Windows preview | New streets for the Old Quarter and Glass Mile, influenced by Hong Kong and Tokyo, plus signs over the road at Night Market. Third phase of the realism programme. |
 | P9.8a · Dragon Gate | Windows preview | Chinatown, the Nine Bends hill road, five junctions and five Quick Race events. Fourth phase of the realism programme. |
-| P9.8b · North Crest | Proposed | The remaining scenic mountain roads. Waits for the user's drive of Nine Bends. |
+| P9.8b · North Crest | Windows preview | Seven mountain roads with a waterfall bridge, a cliff gallery, a lake with a floating pavilion and a fast crest road, plus four Quick Race events. |
 | P15a · Night Line | Windows preview | One interface for the title, garage, workshop, events, city map, driving display, pause and results. Fifth phase of the realism programme. |
 | P9.9 · Living Skyline | Windows preview | Varied towers and lit windows, a deep far skyline, and trees with branches and leaves. Sixth phase of the realism programme. |
 | P9.5 · Plum Rain | Windows preview | Dry, wet, rainy, stormy and misty nights with puddles, spray, halos and beams, plus a fix for the crash on closing. Seventh phase of the realism programme. |
 | P9.7 · Slipstream | Windows preview | Motion blur, camera weight, lamps over Garage Quay, a loading picture, no freeze at the first start and evenly paced frames. Eighth phase of the realism programme. |
 | P9.6b · Stone and Cedar | Windows preview | Ridge Heights as a Hong Kong hillside and Akari Pass as a cedar forest road with a shrine and a tea house. Ninth phase of the realism programme. |
 | P9.6c · Salt and Steel | Windows preview | South Docks as a container port, the Skyway between towers, East Harbour with estates, promenade and bay bridge, and the Airport as an island. Tenth phase of the realism programme. |
-| P10 · Traffic and activity | Proposed | Test ambient drivers and interactions with races. |
-| P11–P17 · Further development and release | Proposed | See the sequence in section 5. Clean disconnected verification remains open. |
+| P10 · Keep Left | Windows preview | Eight kinds of vehicle in free drive that keep left, give way, pass a blocked lane and leave the roads for races. |
+| P11 · After Hours | Windows preview | 27 start lines for all 31 races, seven car meets and five shops out in the city, with guidance to each of them. |
+| P11b · Scramble | Windows preview | Neon Cross and Glass Mile are scramble crossings with lights, crowds and displays. |
+| P11c · Neon Tide | Windows preview | The Cyberpunk District on the sea: four junctions, seven roads on two levels, holograms, air traffic and three races. |
+| P12–P17 · Further development and release | Proposed | See the sequence in section 5. Clean disconnected verification remains open. |
+
+### P11c · Neon Tide · 28 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightNeonTide-20261227-185642-322/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. Choose Free drive, open the map with Tab and set Δ, Floodgate, as the destination. The way leads over a causeway from Phoenix Gate, 4. A cable bridge from Canal Steps, L, is the other way in. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder.
+
+**Review** — Open `LocalOnly/QA/20261227-234438-195/NeonTide.html`. Drive a marker around the map and see each street, turn the fourteen tower shapes, and compare the first version of the district with this one. The page contains its own pictures.
+
+**Request** — The user asked for a new Cyberpunk District: an ultra-futuristic, dystopian city in an appropriate place, good-looking and immersive to drive through. After seeing the first version, the user found the buildings too similar to those in other parts of the city and asked for a more futuristic design.
+
+**Design** — The district stands on a sea platform south-west of the city, where nothing was in the way and the skyline can be seen across the water. It has four junctions, seven roads and two levels.
+
+- **Neon Canyon** — A deep street between towers, from Floodgate, Δ, to Reactor Quay, Σ, with skybridges, night stalls, screens and wet asphalt full of colour.
+- **Sky deck** — A road 40 m above the sea from Static Heights, Ψ, to Aurora Deck, Λ, through arches of light.
+- **Docks, hives and sea road** — Reactor halls with glowing shafts on one side, stacked living capsules on another, and an open road along the water with a great ring over it.
+- **Holograms** — A planet, a jellyfish, two koi and an eye turn above the four junctions. Air traffic follows ten lanes, and a needle tower with a beam of light marks the district from far away.
+- **Buildings** — 1,439 plots with fourteen tower shapes: twisting, flaring, split, waisted, floating, sail-shaped and others. The walls are honeycomb glass, light walls, hull plates, capsules, circuits and reactor channels instead of rows of windows.
+
+Cyberpunk films and games are the reference for the mood only. Names, shapes, signs and holograms are original.
+
+**In the game** — Three new races: R32 Neon Canyon, R33 Electric Dream and R34 Upper City, a time trial with gold at 196 seconds. A new meet at Aurora Deck. The district has its own haze and sky colour, line colour and traffic share. No asset was downloaded, and there are no locks.
+
+**Implementation** — CyberLayout.cs is the plan: plots, skybridges, air lanes and rings from a fixed seed. CyberForms.cs builds the tower shapes, their bases and crowns. CyberDistrict.cs dresses the houses, CyberRoads.cs builds streets, bridges and junctions, and CyberMaterials.hlsl draws the walls. NeonAir.cs and NeonAir.shader draw holograms and air traffic. The four junctions use Greek capitals as labels. CyberTests.cs holds the new tests.
+
+**Corrected during the phase** — The first towers were boxes with rows of windows, like the rest of the city, so shapes and walls were designed again. A screen on a tower without a flat wall received an impossible position and stopped the game while loading. The walls below the four junctions rose 1.3 m above the road at every exit, which the road survey found. The menu check failed twice while the computer was in use, most likely because its test keys stop when another window is in front. They no longer depend on that.
+
+**Reproduce** — Close the editor and run these from the project root.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Outlook -Views HighNeon -Player 'LocalOnly\Builds\P1-20261227-184017-790\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -OnlyPreset High -HeavyRain -Player 'LocalOnly\Builds\P1-20261227-184017-790\Midnight.exe'
+.\Tools\Phase1.ps1 RoadChecks -Player 'LocalOnly\Builds\P1-20261227-184017-790\Midnight.exe'
+~~~
+
+**Evidence** — All paths are under `LocalOnly/QA`.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Edit Mode tests | 169 of 169 on the finished code | `20261228-004756-851` |
+| Road survey, clear roads and 34 races in free play | Passed, no recoveries. 78.0 million points of scenery checked | `20261227-233618-610` |
+| 73 pictures of the district on High | Passed. With the frame cap off, the slowest view took 9.84 ms in the middle and a p95 of 10.26 ms | `20261227-234438-195` |
+| 28 pictures of the district on Low | Passed on an earlier build with the same shapes and walls. The slowest view took 3.86 ms in the middle and a p95 of 3.98 ms | `20261227-231815-984` |
+| Interface screens at 720p and 1080p | Passed, 100 pictures. The map holds 39 stops | `20261227-234712-486` |
+| Race starts, meets, shops, crossings, guidance and return | Passed | `20261227-235420-028` |
+| Traffic: vehicle pictures, streets, drives, blocked lanes, bumps and the way into races | Passed on both presets | `20261228-000218-136` |
+| Every race car, stock | Passed | `20261228-000926-215` |
+| Moments at speed | Passed | `20261228-001105-205` |
+| All 34 events, High, own weather | Passed. 23 samples, p99 at most 14.52 ms | `20261228-001311-657` |
+| All 34 events, High, heavy rain | Passed. 23 samples, p99 at most 14.70 ms | `20261228-001906-534` |
+| All 34 events, Low, own weather | Every event finished. 22 of 23 samples had a p99 of at most 7.61 ms. R13 missed the target with 65.93 ms, see below | `20261228-002500-690` |
+| All 34 events, Low, heavy rain | Passed. 23 samples, p99 at most 8.16 ms | `20261228-003018-449` |
+| R32 to R34, six samples each, High, own weather and heavy rain | p99 at most 14.43 and 14.35 ms | `20261228-004323-985` and `20261228-004438-323` |
+| R32 to R34, six samples each, Low, own weather and heavy rain | p99 at most 7.39 and 7.46 ms | `20261228-004551-809` and `20261228-004654-046` |
+| R13 on Low, three repeats | p99 of 7.26, 7.13 and 7.11 ms | `20261228-004102-209` to `20261228-004241-954` |
+| Career journey and reload | Passed | `20261228-003539-965` |
+| Interface and road pictures | Passed | `20261228-005408-411` |
+| 0–100 km/h and braking | 12.4667 s and 67.09 m, unchanged at 30, 60 and 120 frames per second | `20261228-005128-trial` |
+| Package started from its extracted ZIP | Passed | `20261228-005631-993` |
+
+The tests ran in the editor. The interface and road pictures and the package made their own builds. The six samples of R32 to R34, the repeats of R13, the braking trials and the first start ran on `P1-20261227-184017-790`. It differs from `P1-20261227-173502-546`, which ran the other checks, only in the measuring points inside the new district. They exist only in development builds.
+
+**Races and district** — The target is a p99 under 16.6 ms. The checks hold High to 72 pictures a second on this laptop. All samples on High and all samples in the new district met the target. One sample did not: R13 in the Old Quarter on Low had a p99 of 65.93 ms and a longest picture of 73 ms. The cause was not found. The computer was in use during that evening, and three repeats took 7.11 to 7.26 ms.
+
+**First start** — With warm caches, 3 of 1,198 pictures came late, and the longest took 50 ms. In P11b it was 5 of 1,197, and 44 ms.
+
+**Packaging** — The ZIP holds 190 files in 50.4 MiB. It has no player data, logs or debug files. SHA-256 `0AE5CA4439802C1E1B2315C5362167D102CCF4DB92812F7AF97E53443001D29A`.
+
+**Limits and next step** — D: had 47.6 GiB free at the last check, against 48.1 GiB at the end of P11b. No downloads, spending, new dependencies or publication. The Scramble package is the recovery build. Nobody walks on the pavements of the district yet, the air traffic is scenery only, and on Low only the needle, its beam and the street lamps can be seen from far away. The next phase in the table is P12, which waits for the user.
+
+**Pending a person** — Whether the district feels like a place of its own, whether the light is comfortable over a long drive, and whether the three races are fun. Also driving feel, a controller, other PCs and screen shapes, and play without a network.
+
+### P11b · Scramble · 27 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightScramble-20261227-151602-539/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. Choose Free drive, open the map with Tab and set E, Neon Cross, as the destination. Glass Mile, F, is the next junction. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder.
+
+**Review** — Open `LocalOnly/QA/20261227-201933-220/Scramble.html`. Play one round of the lights on a plan of either crossing, compare Neon Cross before and after, and see it from the street. The page contains its own pictures.
+
+**Request** — The user finds that the city has very many junctions and asked to make one or two of them more like Shibuya Crossing.
+
+**Design** — Neon Cross and Glass Mile are neighbours in the densest part of the city, so both became scramble crossings. Shibuya is the reference for the idea only. The buildings, displays, names and the bronze fox are original.
+
+- **Crossing** — Each has four striped crossings around the sides and two more over the middle. New pavements follow the racing lines, which did not move.
+- **Lights** — One round takes 100 seconds. Each pair of roads gets 13 seconds of green, then all cars stand still and people walk for 50 seconds. The city's traffic obeys the lights. The player is free to drive on.
+- **People** — Up to about 400 people wait and walk at Neon Cross and about 330 at Glass Mile on High. Low shows fewer. They differ in clothes, bags and pace, and most open an umbrella in the rain. They stop or step aside for the player and cannot be hit.
+- **Corners** — Wall-sized displays, a glass block, a round tower, slim houses full of shop signs, and a garden with a bronze fox, a clock and trees. The paint shop at Neon Cross and the meet at Glass Mile stay behind the garden.
+- **Races** — A race closes the roads. The lights blink amber, everybody waits on the pavement, and the cars turn on the same lines as before.
+
+**Implementation** — CrossingLayout.cs is the one table of kerbs, crossings and the clock of the lights. ScrambleCrossing.cs builds the ground, CrossingBuildings.cs the corners. CrowdWalk.cs decides where each person walks, without a scene, so quick tests can run it. CrowdShapes.cs, CityCrowd.cs and Crowd.shader draw them. TrafficRoads.cs and TrafficFlow.cs read the same clock. CrossingCheck.cs exists only in development builds. CrossingTests.cs holds nine new tests. No asset was downloaded, and there are no new junctions, roads or locks.
+
+**Corrected during the phase** — A car behind another waiting car could reserve the next junction first, and the traffic at Night Market stood still. A slow lorry was still on the crossing when people set off, so the lights now leave seven seconds between the two. Posts, planters and low branches of the gardens reached over the edge of the road, and one house touched the Skyway beside it. The road survey found all of these.
+
+**Reproduce** — Close the editor and run these from the project root.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Places -Views Cross -Player 'LocalOnly\Builds\P1-20261227-141551-263\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -OnlyPreset High -HeavyRain -Player 'LocalOnly\Builds\P1-20261227-141551-263\Midnight.exe'
+.\Tools\Phase1.ps1 RoadChecks -Player 'LocalOnly\Builds\P1-20261227-141551-263\Midnight.exe'
+~~~
+
+**Evidence** — All paths are under `LocalOnly/QA`.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Edit Mode tests | 165 of 165 on the finished code | `20261227-201602-630` |
+| Both crossings, race starts, meets, shops, guidance and return | Passed. The test car drove through both crowds at 75 km/h and touched nobody. The smallest gap was 0.42 m | `20261227-201933-220` |
+| Traffic: vehicle pictures, streets, drives, blocked lanes, bumps and the way into races | Passed on both presets | `20261227-202717-730` |
+| Every race car, stock | Passed | `20261227-203421-120` |
+| Moments at speed | Passed | `20261227-203555-554` |
+| All 31 events, High, own weather | Passed. 23 samples, p99 at most 14.51 ms | `20261227-203758-650` |
+| All 31 events, High, heavy rain | Passed. 23 samples, p99 at most 14.43 ms | `20261227-204330-653` |
+| All 31 events, Low, own weather | Passed. 23 samples, p99 at most 7.61 ms | `20261227-204904-339` |
+| All 31 events, Low, heavy rain | Passed. 23 samples, p99 at most 7.49 ms | `20261227-205401-662` |
+| Interface screens at 720p and 1080p | Passed, 100 pictures | `20261227-205857-106` |
+| Career journey and reload | Passed | `20261227-210224-779` |
+| Road survey, clear roads and 31 races in free play | Passed, no recoveries. 72.8 million points of scenery checked | `20261227-210554-230` |
+| Interface and road pictures | Passed | `20261227-211337-037` |
+| 0–100 km/h and braking | 12.4667 s and 67.09 m, unchanged at 30, 60 and 120 frames per second | `20261227-211108-trial` |
+| Package started from its extracted ZIP | Passed | `20261227-211552-652` |
+
+The race car check, the interface and road pictures and the package made their own builds from the same code. The tests ran in the editor. All the others ran on `P1-20261227-141551-263`.
+
+**Races and crossings** — The target is a p99 under 16.6 ms, and every race sample met it. The checks hold High to 72 pictures a second on this laptop. With the frame cap off, the two crossings took 8.1 to 10.6 ms on High in the middle of the range, and 11.0 ms at worst, in the rain. Low took 3.0 to 3.1 ms, and 4.9 ms at worst.
+
+**One slow run** — An earlier complete check of this phase, `20261227-193050-691`, missed the target in heavy rain on High at two places far from the crossings. R18 near the estates had a p99 of 19.18 ms and R21 at the runway 17.99 ms. The cause was not found. The same races took 14.18 and 14.17 ms in the final check.
+
+**First start** — With warm caches, 5 of 1,197 pictures came late, and the longest took 44 ms. In P11 it was 2 of 1,200, and 50 ms.
+
+**Packaging** — The ZIP holds 190 files in 50.3 MiB. It has no player data, logs or debug files. SHA-256 `D2E79E6D5179D30FD4FD90419D5BBB8A2F2B903E80B8CF686F021FE02177A380`.
+
+**Limits and next step** — D: had 48.1 GiB free at the last check, against 52.7 GiB at the start of this work. Development builds take 1.4 GiB of it and evidence 2.4 GiB. No downloads, spending, new dependencies or publication. The After Hours package is the recovery build. People look simple from close up, they walk only at these two crossings, and the Skyway hides the upper floors at Neon Cross. The next phase in the table is P12, which waits for the user.
+
+**Pending a person** — Whether the crossings feel like a great city crossing, whether the wait at the lights is too long, and whether driving through a crowd that steps aside feels right. Also driving feel, a controller, other PCs and screen shapes, and play without a network.
+
+### P11 · After Hours · 27 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightAfterHours-20261227-114659-415/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. Choose Free drive and go to Ferry Pier, where the first crew is parked. Tab opens the city map, and Q and E switch between stops, races, and meets and shops. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder.
+
+**Review** — Open `LocalOnly/QA/20261227-165146-481/AfterHours.html`. Pick a race, a meet or a shop on the map and see the way there and how the place looks. The page contains its own pictures.
+
+**Request** — The user asked to start the next phase. The phase table describes it as drive-up race starts, meets, shop discovery and route guidance, with a test of departure and return on the same streets.
+
+**Design** — Everything that happens in the garage menus today gets a place in the city. One table, CityPlaces.cs, holds all of them, and the map, the round map, the signs and the streets read it.
+
+| Place | Where | What the driver does |
+| --- | --- | --- |
+| Race start | On the start line of each race. Races that share a road share a start | Stop between the lit posts, pick a race and press Enter |
+| Meet | Seven squares: Ferry Pier, Lookout, Glass Mile, Akari Pass, Terminal One, Dragon Gate and Moon Terrace | Pull up beside the parked cars and take one of the crew's races |
+| Shop | Five squares: Container Yard, Neon Cross, Hangar West, Quarry Bend and Breakwater | Drive in and stop. Each shop fits its own kinds of part |
+
+- **Return** — A race that began on the street ends on the street, at the spot where the driver accepted it. Races from the garage still return to the garage.
+- **Career** — An open career race pays when it starts from the street, exactly as it does from the board. A locked one can be driven as a quick race and says so. No new locks, prices or rewards.
+- **Discovery** — Meets and shops are unknown until the driver comes near. The round map shows a question mark, and the city map gives a hint. The save keeps them as records, so its format stays PM3.
+- **Guidance** — The city map gains lists for races, meets and shops. A route can end at a point on a road or on a square, and arrows on the road show the way out of a junction.
+- **Limits** — Parked cars, start posts and arrows belong to free drive. A race hides them. Only the meet nearest to the driver is drawn. Shops are part of the city and stand behind the 84 m circle that the road survey keeps clear.
+
+**Implementation** — CityPlaces.cs holds the table of places. CityStops.cs decides what happens when the player stops at one, keeps the finds and brings the driver back after a race. StreetPlaces.cs builds the start lines, meets, shops and arrows. CityRoads.cs can now plan a route whose last turn is a legal one. The garage stage serves as the inside of every shop, with the same prices and the same save operation. PlacesCheck.cs exists only in development builds, and PlaceTests.cs holds six new tests. No shader changed and no asset was downloaded. A web search found no company with the names of the shops.
+
+**Corrected during the phase** — The route to a start line could end with a turn the driver cannot make. A place that was found less than 20 seconds after another save was not stored until later. The arrows were hidden from an approaching driver, so they now begin 44 m before the junction and follow the line of the traffic round it. The arrows to Moon Terrace stopped a little before the meet and now reach it.
+
+**Reproduce** — Close the editor and run these from the project root.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Places -Player 'LocalOnly\Builds\P1-20261227-104942-161\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -OnlyPreset High -Player 'LocalOnly\Builds\P1-20261227-104942-161\Midnight.exe'
+.\Tools\Phase1.ps1 RoadChecks -Player 'LocalOnly\Builds\P1-20261227-104942-161\Midnight.exe'
+~~~
+
+**Evidence** — All paths are under `LocalOnly/QA`.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Edit Mode tests | 156 of 156 on the finished code | `20261227-165003-236` |
+| Places: departure and return, 27 starts, 12 meets and shops, guidance and speed | Passed. The car came back to the same spot and direction in both runs, with 0.00 m of difference | `20261227-165146-481` |
+| Traffic: vehicle pictures, streets, drives, blocked lanes, bumps and the way into races | Passed on both presets | `20261227-165818-626` |
+| Every race car, stock | Passed | `20261227-170521-418` |
+| Moments at speed | Passed | `20261227-170700-479` |
+| All 31 events, High, own weather | Passed. 23 samples, p99 at most 14.40 ms | `20261227-170905-097` |
+| All 31 events, High, heavy rain | Passed. 23 samples, p99 at most 14.38 ms | `20261227-171439-676` |
+| All 31 events, Low, own weather | Passed. 23 samples, p99 at most 7.49 ms | `20261227-172014-063` |
+| All 31 events, Low, heavy rain | Passed. 23 samples, p99 at most 7.47 ms | `20261227-172508-550` |
+| Interface screens at 720p and 1080p | Passed, 100 pictures | `20261227-173004-180` |
+| Career journey and reload | Passed | `20261227-173328-644` |
+| Road survey, clear roads and 31 races in free play | Passed, no recoveries. 72.6 million points of scenery checked | `20261227-173656-776` |
+| Interface and road pictures | Passed | `20261227-174436-280` |
+| 0–100 km/h and braking | 12.4667 s and 67.09 m, unchanged at 30, 60 and 120 frames per second | `20261227-174208-trial` |
+| Package started from its extracted ZIP | Passed | `20261227-174649-516` |
+
+The race car check, the interface and road pictures and the package made their own builds from the same code. The tests ran in the editor. All the others ran on `P1-20261227-104942-161`.
+
+**Races and places** — The target is a p99 under 16.6 ms, and every race sample met it. The checks hold High to 72 pictures a second on this laptop. With the frame cap off, the twelve meets and shops took 6.5 to 9.1 ms on High and 2.3 to 3.6 ms on Low in the middle of the range.
+
+**First start** — With warm caches, 2 of 1,200 pictures came late, and the longest took 50 ms.
+
+**Packaging** — The ZIP holds 190 files in 50.3 MiB. It has no player data, logs or debug files. SHA-256 `13A4664C2B4B189AF51853F7CB11437C39274D971B5E068FD267F6AE1552FCA3`.
+
+**Limits and next step** — D: had 52.8 GiB free at the last check, against 58 GiB at the start of this phase. Development builds take 0.8 GiB of it and evidence 0.9 GiB. The rest was not traced. No downloads, spending, new dependencies or publication. The North Crest package is the recovery build. Meets have parked cars and no people. Only the map, the signs and the arrows guide the driver, so there is no spoken guidance. The next phase in the table is P12, which waits for the user.
+
+**Pending a person** — Whether it is easy to stop in the right place, whether the arrows help or distract, and whether the meets feel alive. Also driving feel, a controller, other PCs and screen shapes, and play without a network.
+
+### P9.8b · North Crest · 26 and 27 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightNorthCrest-20261226-202322-180/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. Choose Free drive, open the map with Tab and pick Maple Rise. For a race, open Quick Race and go to the end of the list. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder.
+
+**Review** — Open `LocalOnly/QA/20261226-203935-073/NorthCrest.html`. Pull the scroll to drive the mountain roads, pick a race to see it on the map and change the weather at the falls. The page contains its own pictures.
+
+**Request** — The user asked to start North Crest right after Keep Left and to make the area very aesthetic. The user has not commented on Nine Bends yet, so the bends here follow the rules of that road.
+
+**The roads** — Seven new roads, 9.28 km in total, join Lantern Summit to Akari Pass through four new junctions. The city now has 92.42 km of streets, 63 roads and 35 junctions.
+
+| Road | km | What the driver sees |
+| --- | ---: | --- |
+| 5–6, Lantern Summit to Maple Rise | 0.90 | A forest of red and gold maples with stone lanterns and falling leaves |
+| 6–7, Maple Rise to Mirror Lake | 2.03 | The edge of the gorge, a red bridge of 128 m in front of the falls, and the way down to the lake |
+| 7–9, Mirror Lake to Crane Saddle | 1.25 | The lake shore and a gallery in the cliff, open on one side for 212 m |
+| 8–7, Moon Terrace to Mirror Lake | 1.41 | Hairpins of at least 44 m radius down to the water |
+| 6–8, Maple Rise to Moon Terrace | 1.50 | A fast road along the crest through silver grass, with the lights of the whole city below |
+| 8–9, Moon Terrace to Crane Saddle | 1.32 | Long bends on the ridge with a view on both sides |
+| 9–O, Crane Saddle to Akari Pass | 0.87 | Tall cedars |
+
+**The sights** — The falls drop 70 m in five strands into a pool, and the hillside in front of them is shaped like a bowl so that drivers see them from the road. A zigzag walkway leads to a pavilion that floats on the lake. From the shore the moon stands behind it and draws a path of light on the water. Moon Terrace has a round gate that frames the moon. Two stone cranes stand at Crane Saddle. Each junction has a painting in road paint that glows a little: a maple leaf, rings on water, the phases of the moon and a paper crane. Banks of mist drift over the lake. In the mountains the sky is darker and shows more stars, because the street light is far away. All of it is an original design.
+
+**Races** — Four Quick Race events, R28 to R31. Existing races, medal times, career and saves are unchanged. The test driver finished R29 in 174.67 s, so its gold time of 179 s is a starting point for a human driver. A little traffic uses the new roads in free drive.
+
+**Implementation** — NorthLand.cs shapes the mountains, the gorge, the bowl and the lake. NorthCrest.cs builds the roads, rails, planting, the bridge and the gallery. NorthWaters.cs builds the lake, the falls, the shore, the terraces and the woods. CrestArt.cs holds the paintings. NorthWater.hlsl draws water, falls and valley mist, and NightLight.hlsl the mountain sky. Falling leaves and mist sheets are part of CityWeather.cs and NightAir.shader. Both surface lists were recorded again. No asset was downloaded.
+
+**A stricter road survey** — The road check used to look for scenery in the way only at the harbour and the airport. It now looks at everything that is drawn anywhere in the city, and measures from the nearest point of the road, so that it also works on a climb. Branches may reach over a road from 3.3 m up, which is above the camera, and leaves may brush the last 1.8 m beside the edge. The five-way market keeps its own test. The survey of the finished build looked at 72 million points.
+
+**Corrected during the phase** — Some pixels on the falls were broken and shone white, because the front and the back of the water shared their corners and cancelled out. Moonlight reached the mountains only on dry nights and now also shines on wet streets. The older forest of Akari Pass had planted cedars on the cliff and in the pool. Trees blocked the view of the falls from the road. Two older landmarks stood in the way of the new roads: the relay tower at Akari Pass and Lantern Hall at Lantern Summit. A test found the tower, a search for the same fault found the hall, and each has a new place beside its junction. The survey then showed maple branches that hung as low as 3.1 m over the lanes, so these maples now fork higher. One part of the traffic check failed now and then: its driver raced at a standing car without steering, and in about one of 200 runs the car wandered into the kerb rail before it got there. The traffic itself was right. The test driver now holds the lane, and 200 of 200 repeats reached the car.
+
+**Graphics memory** — A comparison with the Keep Left build, in turns, showed city views that took up to twice as long, although nothing of North Crest was in the picture. The cause was a full graphics card. Two test games that stopped responding during Keep Left still held 1.85 GB of its 4 GB, and the new mountains needed 300 MiB more. When the card is full while the city goes up, Windows puts one stretch of the scenery into the memory of the computer, where the card reads it about six times slower. Which stretch depends on the order of building, so the slow place moved from build to build and also explains the slow places of Keep Left. Two things follow. Every corner of the scenery now takes 20 to 28 bytes instead of 24 to 36, and most index lists are half as long, so the game needs about 1,100 MiB of graphics memory again, the same as before North Crest. And the new development flag `-midnightFetch` reads all scenery in the order it was built and counts the slow groups. With a second game open beside it, the slow stretch began at group 23 instead of 64 of 107. With room on the card, none was slow, and three places in High took 10.3, 10.2 and 9.7 ms: the tea-house village, the start of R01 and its market. Before, the village had taken up to 18.7 ms and the start up to 17.7 ms. Reserving memory before the building was tried and did not help, so it is not in the game. The last comparison in turns, with room on the card, is in `20261227-023000-memory`. The 28 views that both builds share averaged 6.40 and 6.46 ms on Keep Left and 6.45 and 6.54 ms on North Crest.
+
+**A test that listened to the mouse** — The menu check presses arrow keys. When a hand moved the real mouse over the window at that moment, the highlight jumped to the row below it and the check failed, twice this evening. While a check presses keys, the menus now ignore the mouse. The published game is unchanged in this.
+
+**Reproduce** — Close the editor and run these from the project root.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Outlook -Views 'North' -Player 'LocalOnly\Builds\P1-20261226-193155-411\Midnight.exe'
+.\Tools\Phase1.ps1 Weather -Views '(Falls|Lake|Maples)$' -Player 'LocalOnly\Builds\P1-20261226-193155-411\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -OnlyPreset High -Player 'LocalOnly\Builds\P1-20261226-193155-411\Midnight.exe'
+.\Tools\Phase1.ps1 RoadChecks -Player 'LocalOnly\Builds\P1-20261226-193155-411\Midnight.exe'
+~~~
+
+**Evidence** — All paths are under `LocalOnly/QA`.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Edit Mode tests | 150 of 150 on the finished code | `20261227-013208-796` |
+| Traffic: vehicle pictures, streets, drives, blocked lanes, bumps and the way into races | Passed on both presets, 64 pictures | `20261227-013402-063` |
+| Every race car, stock | Passed | `20261227-014120-409` |
+| Moments at speed | Passed | `20261227-014305-008` |
+| All 31 events, High, own weather | Passed, no recoveries. 23 samples, p99 at most 14.44 ms | `20261227-014510-764` |
+| All 31 events, High, heavy rain | Passed, no recoveries. 23 samples, p99 at most 14.34 ms | `20261227-015045-346` |
+| All 31 events, Low, own weather | Passed, no recoveries. 23 samples, p99 at most 7.63 ms | `20261227-015619-564` |
+| All 31 events, Low, heavy rain | Passed, no recoveries. 23 samples, p99 at most 7.48 ms | `20261227-020116-635` |
+| Interface screens at 720p and 1080p | Passed | `20261227-020614-584` |
+| Career journey and reload | Passed | `20261227-020929-738` |
+| Road survey, clear roads and 31 races in free play | Passed, no recoveries. 72.4 million points of scenery checked | `20261227-021302-627` |
+| Interface and road pictures | Passed | `20261227-022048-925` |
+| 0–100 km/h and braking | 12.4667 s and 67.09 m, unchanged at 30, 60 and 120 frames per second | `20261227-021818-trial` |
+
+All of these except the tests, the interface pictures and the package ran on `P1-20261226-193155-411`, built from the finished code.
+
+**Races** — The target is a p99 under 16.6 ms. All 31 events finished on both presets, in their own weather and in heavy rain, without a recovery. For the first time every sample met the target on High as well, with 14.44 ms as the highest. Low stayed at 7.63 ms or less. The checks hold High to 72 pictures a second on this laptop, whose screen runs at 60 Hz.
+
+**First start** — With an empty shader cache, 15 of 1,189 pictures came late, and the longest took 34 ms.
+
+**Pictures** — The page shows pictures of `P1-20261226-142931-743`, which has the same streets and scenery but not the smaller vertex format. The same views of the finished code are in `20261227-022634-219` and look the same.
+
+**Packaging** — The ZIP holds 190 files in 50.3 MiB and matches its folder. It has no player data, logs or debug files. SHA-256 `B3DAEB3D10C10C1820419322C2E6D9E9353E7FEDDE9A14637356E2CD21342727`.
+
+**Limits and next step** — D: had 50.1 GiB free at the last check, after 59.1 GiB at the end of P10. Most of the difference is development builds and evidence from this phase. No downloads, spending, new asset or publication. The Keep Left package is the recovery build. While preparing offline checks, the .NET tools created a development certificate in the user's Windows account. The game does not use it. The two hung test games are still listed by Windows and go away with the next restart. The planned map is now complete, so the next phase is for the user to choose.
+
+**Pending a person** — A drive of all seven roads in both directions: whether the bends feel right, whether the views come at the right moment, and whether the gold time of R29 is fair. Also controller, other PCs and screen shapes, and play without a network.
+
+### P10 · Keep Left · 26 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightKeepLeft-20261226-123308-113/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. Choose Free drive and leave the garage. Settings has a new row, Traffic, with Normal, Busy, Light and Off. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder.
+
+**Review** — Open `LocalOnly/QA/20261226-174733-422/KeepLeft.html`. Drag across a street to compare it empty and busy, look at each vehicle, and leave a car on a small road to see how the others get past. The page contains its own pictures.
+
+**Request** — On 25 December the user asked to start moving traffic. On 26 December the user asked to finish it and then start North Crest.
+
+**On the road** — Eight kinds of vehicle drive around the player: taxi, saloon, compact, people carrier, van, minibus, lorry and double-decker. Each district has its own mix. The most at one time is 54 on Busy, 34 on Normal and 16 on Light, or 36, 22 and 11 on the Low preset. All of them are original designs with invented operators.
+
+**How they drive** — Everybody keeps left. Open junctions work as roundabouts, where a car that joins the inner circle gives way. At Neon Market cars cross one by one. Drivers keep a gap, slow down for bends, brake for the player and move aside for a car that comes towards them on the wrong side. A car left in a lane makes the first driver wait for space in the next lane and then pass. After a bump a vehicle slides with its real weight, waits a moment and drives on.
+
+**Races** — Traffic belongs to free drive only. The streets are cleared for the garage, the grid, the race and its result, and fill again on the first step back in free drive. Routes, medal times, rivals and saves are unchanged.
+
+**Implementation** — TrafficRoads.cs draws lanes and turns for every street and junction. TrafficFlow.cs decides where each vehicle drives and knows nothing about scenes, so quick tests can run it. TrafficCar.cs gives each one a body with weight. TrafficShapes.cs builds the vehicles and a light version for the distance. TrafficLights.cs draws lamps, light on the road and shadows in one call. CityTraffic.cs joins them to the game. NightTraffic.shader and a traffic finish in CarMaterials.hlsl are new, and both surface lists were recorded again. TrafficCheck.cs exists only in development builds. No asset was downloaded.
+
+**Corrected during the phase** — A driver that steered round the player at the mouth of the Skyway could touch the car in the next lane. Drivers now return only into a free gap and wait before a junction. A driver in the kerb lane swerved for a player who only passed close by. A van could reach a saloon that was still pulling in. Three lines in the check itself were wrong and reported faults that did not exist.
+
+**A slower screen** — The laptop screen was set to 60 Hz during these checks, against 144 Hz before. At 60 Hz every picture waits 16.7 ms for the screen, which hides the real time. The race check now turns that wait off on screens below 72 Hz and says so in its log. The race times below are therefore free-running and cannot be compared one to one with P9.6c.
+
+**Reproduce** — Close the editor and run these from the project root.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Traffic -Player 'LocalOnly\Builds\P1-20261226-114716-280\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -OnlyPreset High -Player 'LocalOnly\Builds\P1-20261226-114716-280\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -OnlyPreset High -HeavyRain -Player 'LocalOnly\Builds\P1-20261226-114716-280\Midnight.exe'
+.\Tools\Phase1.ps1 RoadChecks -Player 'LocalOnly\Builds\P1-20261226-114716-280\Midnight.exe'
+~~~
+
+**Evidence** — All paths are under `LocalOnly/QA`.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Edit Mode tests | 141 of 141 on the finished code | `20261226-174527-731` |
+| Traffic: vehicle pictures, streets, drives, blocked lanes, bumps and the way into races | Passed on both presets, 64 pictures | `20261226-174733-422` |
+| Every race car, stock | Passed | `20261226-175506-639` |
+| Moments at speed | Passed | `20261226-175641-666` |
+| All 27 events, High, own weather | Passed, no recoveries. 20 samples, p99 at most 16.22 ms apart from 4 slow, see below | `20261226-175900-708` |
+| All 27 events, High, heavy rain | Passed, no recoveries. 20 samples, p99 at most 16.32 ms apart from 1 slow, see below | `20261226-180346-310` |
+| All 27 events, Low, own weather | Passed, no recoveries. 20 samples, p99 at most 8.01 ms | `20261226-180833-667` |
+| All 27 events, Low, heavy rain | Passed, no recoveries. 20 samples, p99 at most 6.71 ms | `20261226-181249-936` |
+| Interface screens at 720p and 1080p | Passed | `20261226-181654-245` |
+| Career journey and reload | Passed | `20261226-181949-916` |
+| Road survey, clear roads and 27 races in free play | Passed, no recoveries. 7.8 million points of scenery checked | `20261226-182308-337` |
+| Interface and road pictures | Passed | `20261226-182939-940` |
+| 0–100 km/h and braking | 12.4667 s and 67.09 m, unchanged at 30, 60 and 120 frames per second | `20261226-182721-trial` |
+
+All of these except the tests, the interface pictures and the package ran on `P1-20261226-114716-280`, built from the finished code.
+
+
+**Races** — The target is a p99 under 16.6 ms. All 27 events finished on both presets in both kinds of weather without a recovery. Low stayed far below the target, at 8.01 ms or less. High missed it at four places in its own weather, with 19.62 ms as the highest, and at one in heavy rain. A repeat at a steady 72 pictures a second, in `20261226-183556-166`, missed it at two places, both on R01 by the market. That run counts as incomplete in its own log only because the event list had already grown for the next phase.
+
+**A warm laptop** — Traffic is not on the road in a race, so the earlier build was measured again beside this one, in turns, in `20261226-184600-heat`. In the second pass the 28 views averaged 10.48 ms on Salt and Steel and 10.45 ms on Keep Left. The slowest view, the start grid, took 17.84 and 17.78 ms. So the slowdown since P9.6c does not come from traffic. At first heat looked like the cause, since the graphics chip stood at 88 °C. P9.8b found a better explanation: two test games that had stopped responding still held 1.85 GB of graphics memory during both measurements.
+
+**What traffic costs** — Standing at the same spot with the frame cap off, without and with traffic on Normal, in milliseconds.
+
+| View | Empty | With traffic |
+| --- | --- | --- |
+| High, Neon Market | 9.87 | 10.24 |
+| High, Garage Quay | 13.05 | 13.65 |
+| High, Neon Market in rain | 10.60 | 11.09 |
+| Low, Neon Market | 5.24 | 5.60 |
+| Low, Garage Quay | 4.22 | 4.65 |
+
+**Many drives without a picture** — The same driving code also ran outside the game, where a drive takes seconds. All 112 lanes of the city, 126.7 km in total, passed without a touch. So did 192 cases of a blocked lane and 24 of a parked player. When the player raced through at far more than the limit, 1 of 10 drives ended in a bump ahead of the player.
+
+**Packaging** — The ZIP holds 190 files in 50.2 MiB and matches its folder. It has no player data, logs or debug files. SHA-256 `EEDB4BC90B9FFE79C5873D30A3838DD4C10089630A888E8B36327C936871FE70`.
+
+**Limits and next step** — D: had 59.1 GiB free at the last check. No downloads, spending, new dependencies or publication. The Salt and Steel package is the recovery build. The original music folder now also holds Last_Exit_to_Summer and Midnight_Light, added by the user. They are untouched and the game does not play them yet. Two development players that stopped responding are still listed by Windows and hold ten files of old test builds. They go away with the next restart. Next is P9.8b North Crest, which the user has asked for.
+
+**Pending a person** — How the traffic feels to drive through, whether Normal is the right amount, how engines and horns sound, plus controller, other PCs and screen shapes, and play without a network.
+
+### Storage cleanup · 26 December 2026
+
+At the user's request, 12.5 GB was freed on D:, which left 61.4 GB free. The user approved the list first. It is kept in `LocalOnly/Temp/space/CleanUpList.txt`.
+
+- 58 older development builds went. These remain: `P1-20261222-125923-974` for Dragon Gate, `P1-20261222-144015-602` for Night Line, `P1-20261222-192130-968` for Living Skyline, `P1-20261222-190528-457` as evidence for the crash on closing, `P1-20261223-145805-356` for Plum Rain, `P1-20261225-062553-053` and `P1-20261225-063123-928` for Stone and Cedar, and `P1-20261225-092807-185` for Salt and Steel. Older entries name players that no longer exist.
+- 3,028 test pictures went that no page or note uses. Every log, result and comparison page stayed.
+- Five unpacked previews went after a file-by-file comparison with their ZIPs: Living Skyline, Night Line, Plum Rain, Slipstream, and Stone and Cedar. Extract the ZIP to play one of them.
+- Scratch pictures and caches of finished phases went from `LocalOnly/Temp`.
+- Afterwards all 21 ZIPs, 18 comparison pages, the Git history and the original music were checked and intact.
 
 ### Storage cleanup · 22 December 2026
 

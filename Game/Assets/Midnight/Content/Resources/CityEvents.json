@@ -28,6 +28,13 @@
     {"id":"R24","title":"Lantern Street","path":"L4132","format":"Sprint","laps":1,"rivals":3,"gold":0,"sky":"Rain"},
     {"id":"R25","title":"Nine Bends","path":"25N","format":"Trial","laps":1,"rivals":0,"gold":240,"sky":"Dry"},
     {"id":"R26","title":"Up to the Summit","path":"M125N","format":"Sprint","laps":1,"rivals":3,"gold":0,"sky":"Wet"},
-    {"id":"R27","title":"Down to Dragon Gate","path":"N5234L","format":"Sprint","laps":1,"rivals":3,"gold":0,"sky":"Rain"}
+    {"id":"R27","title":"Down to Dragon Gate","path":"N5234L","format":"Sprint","laps":1,"rivals":3,"gold":0,"sky":"Rain"},
+    {"id":"R28","title":"Crest Line","path":"5689O","format":"Sprint","laps":1,"rivals":3,"gold":0,"sky":"Dry"},
+    {"id":"R29","title":"Falling Water","path":"5679O","format":"Trial","laps":1,"rivals":0,"gold":179,"sky":"Dry"},
+    {"id":"R30","title":"Mirror Moon","path":"68976","format":"Circuit","laps":1,"rivals":3,"gold":0,"sky":"Dry"},
+    {"id":"R31","title":"Ribbon of Light","path":"N56879O","format":"Sprint","laps":1,"rivals":3,"gold":0,"sky":"Mist"},
+    {"id":"R32","title":"Neon Canyon","path":"4ΔΣΨΛL","format":"Sprint","laps":1,"rivals":3,"gold":0,"sky":"Wet"},
+    {"id":"R33","title":"Electric Dream","path":"ΔΣΛΨΔ","format":"Circuit","laps":1,"rivals":3,"gold":0,"sky":"Rain"},
+    {"id":"R34","title":"Upper City","path":"LΛΨΔ4","format":"Trial","laps":1,"rivals":0,"gold":196,"sky":"Dry"}
   ]
 }

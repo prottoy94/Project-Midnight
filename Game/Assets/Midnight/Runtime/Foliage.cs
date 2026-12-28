@@ -246,6 +246,8 @@ namespace Midnight
             // A vase of rising limbs, a round evergreen, a broad fig, a slim young
             // tree, a cherry and a maple.
             static readonly Habit Avenue=new Habit(2.5f,7.6f,2.7f,1.15f,1.55f,6,LeafSheet.Broad,LeafSheet.BroadB,0x6E6256,0x5C7F3C,0x6B8B42,0x537638,0x7A9448);
+            // The same tree with its lower limbs cut, so that cars pass beside it.
+            static readonly Habit Pruned=new Habit(3.9f,8.6f,1.9f,1.35f,1.35f,6,LeafSheet.Broad,LeafSheet.BroadB,0x6E6256,0x5C7F3C,0x6B8B42,0x537638,0x44693A);
             static readonly Habit Evergreen=new Habit(2.2f,6.3f,2.7f,.85f,1.45f,6,LeafSheet.Fine,LeafSheet.Broad,0x5E5348,0x44693A,0x3D6236,0x55753C);
             static readonly Habit Fig=new Habit(1.9f,7.0f,4.3f,.55f,1.95f,8,LeafSheet.Fine,LeafSheet.Fine,0x675B4E,0x40643A,0x4A6E3C,0x385A34);
             static readonly Habit Young=new Habit(2.3f,5.6f,1.45f,1.5f,1.15f,5,LeafSheet.BroadB,LeafSheet.Broad,0x7A7062,0x7C9A48,0x8AA24A,0x6D8E44);

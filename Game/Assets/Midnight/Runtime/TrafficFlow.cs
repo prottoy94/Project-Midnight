@@ -25,7 +25,8 @@ namespace Midnight
             new byte[]{14,30,14,20,8,8,3,3},new byte[]{34,12,12,8,14,10,8,2},new byte[]{28,30,6,18,6,4,2,6},
             new byte[]{12,12,8,6,20,4,36,2},new byte[]{18,30,8,16,12,4,10,2},new byte[]{22,22,8,12,12,6,10,8},
             new byte[]{30,14,16,8,12,10,4,6},new byte[]{8,30,24,16,12,6,4,0},new byte[]{10,16,10,8,18,2,36,0},
-            new byte[]{34,22,4,16,8,8,4,4},new byte[]{30,12,16,8,18,10,5,1},new byte[]{8,28,28,14,12,6,4,0}};
+            new byte[]{34,22,4,16,8,8,4,4},new byte[]{30,12,16,8,18,10,5,1},new byte[]{8,28,28,14,12,6,4,0},
+            new byte[]{6,34,32,14,6,6,2,0},new byte[]{26,24,18,6,12,6,8,0}};
         public static int Pick(string road,float roll)
         {
             var share=shares[NightDistrict.Zone(road)];
@@ -67,13 +68,14 @@ namespace Midnight
     {
         public bool Here;
         public Vector3 Car,Facing,Velocity,Eye,Look;
+        public float Lights;                  // clock of the traffic lights. The traffic uses its own when it is zero
     }
 
     // Decides where every car of the city drives. It knows nothing about scenes or
     // physics, so the same code runs in the game and in quick tests.
     internal sealed class TrafficFlow
     {
-        public const int Most=44;
+        public const int Most=58;
         public const float Reach=480;
         const int Beat=6;                     // each driver looks around every sixth step
         const float Blink=Beat/60f;
@@ -88,6 +90,8 @@ namespace Midnight
         float clock;
         long tickets;
         int tick;
+        Street here;                          // the road the player is on
+        float turned;                         // when somebody last made room for others
 
         public TrafficFlow(TrafficRoads roads,int seed)
         {
@@ -113,6 +117,7 @@ namespace Midnight
         public void Fill(in TrafficView now)
         {
             view=now;
+            Locate();
             for(int i=0;i<Goal*5 && Count<Goal;i++) Arrive(true);
         }
 
@@ -123,6 +128,7 @@ namespace Midnight
             tick++;
             if(tick%Beat==0)
             {
+                if(tick%30==0) Locate();
                 Leave();
                 if(Count<Goal) Arrive(false);
             }
@@ -149,9 +155,22 @@ namespace Midnight
             return far<700 && Vector3.Dot(to,view.Look)>far*.55f;
         }
 
+        // Most of the traffic belongs on the road in front of the player.
+        void Locate()
+        {
+            float best=1e9f;
+            foreach(var spot in spots)
+            {
+                float far=(spot.At-view.Car).sqrMagnitude;
+                if(far<best) { best=far;here=ways[spot.Way].Road; }
+            }
+        }
+
         void Leave()
         {
             int spare=Count-Goal;
+            TrafficDriver idle=null;
+            float most=170;
             foreach(var d in Drivers)
             {
                 if(!d.Active) continue;
@@ -159,7 +178,10 @@ namespace Midnight
                 bool seen=Visible(d.Position);
                 if(gap>Reach+70 || !seen && gap>70 && (d.Wait>20 || d.Knocked && d.Wait>6) || d.Wait>60 && gap>140) d.Active=false;
                 else if(spare>0 && !seen && gap>90) { d.Active=false;spare--; }
+                else if(!seen && gap>most && d.Way.Road!=here && Vector3.Dot(d.Facing,view.Car-d.Position)<0) { most=gap;idle=d; }
             }
+            // Out of sight on another road and on its way out: the place is better used elsewhere.
+            if(idle!=null && Count>=Goal && clock-turned>.8f) { idle.Active=false;turned=clock; }
         }
 
         bool Arrive(bool first)
@@ -174,6 +196,7 @@ namespace Midnight
                 if(!first && far<400*400 && (far<130*130 || Visible(spots[i].At))) continue;
                 // At speed the road ahead matters and the road behind does not.
                 float share=speed>12 && Vector3.Dot(to,view.Velocity)<0?.12f:1;
+                if(ways[spots[i].Way].Road==here) share*=first && Vector3.Dot(to,view.Look)>0?5:3;
                 total+=share;
                 if(dice.Next()*total<share) pick=i;
             }
@@ -184,6 +207,10 @@ namespace Midnight
             float nerve=dice.Between(.88f,1.1f),headway=dice.Between(1.05f,1.6f);
             var size=TrafficKind.All[kind];
             var at=way.At(m,way.Offset(lane,m));
+            float gone=(at-view.Car).sqrMagnitude;
+            if(gone<42*42) return false;
+            // The place itself counts, not only the spot it was picked from.
+            if(!first && gone<400*400 && (gone<130*130 || Visible(at))) return false;
             foreach(var x in Drivers)
                 if(x.Active && (x.Position-at).sqrMagnitude<Mathf.Pow(x.Size.Front+size.Front+13,2)) return false;
             var d=Put(kind,colour,way,lane,m);
@@ -244,9 +271,38 @@ namespace Midnight
             Sense(d);
             GiveWay(d);
             if(d.Speed<.4f) d.Wait+=Blink; else if(d.Speed>2) d.Wait=0;
+            // Nobody loses patience in front of a red light.
+            if(Red(d)) d.Wait=Mathf.Min(d.Wait,1);
             if(d.Blocked && d.Wait>2.4f && clock-d.Horn>5+d.Nerve*4) { d.Horn=clock;d.Honk=true; }
             Lamps(d);
         }
+
+        float Lights=>view.Lights>0?view.Lights:clock;
+        bool Red(TrafficDriver d)
+        {
+            if(d.Knocked || CrossingLayout.Light(d.Way.End,d.Way.Group,Lights)==2) return false;
+            // The path over the junction begins before the stop line.
+            if(d.Crossing) return CrossingLayout.Is(d.Move.From.End) && d.S+d.Size.Front<d.Move.Hold+.6f;
+            return CrossingLayout.Is(d.Way.End) && d.Way.Last-d.M<170;
+        }
+#if UNITY_EDITOR
+        // For the tests: who or what holds somebody up at a square.
+        internal string Why(TrafficDriver d)
+        {
+            var move=d.Move;
+            if(move==null) return "no move";
+            string s=Full(d,move)?"full ":"";
+            float at=d.Crossing?d.S:d.M-d.Way.Last;
+            foreach(var x in Drivers)
+            {
+                if(x==d || !x.Active || x.Move==null || x.Move.From.End!=move.From.End || x.Move.From==move.From) continue;
+                var them=roads.Near(x.Move,move);
+                if(them.x<0 || !x.Granted && x.Wait<1) continue;
+                s+=$"[{x.Size.Name} {x.Move.From.Start}>{x.Move.To.End} s={(x.Crossing?x.S:x.M-x.Way.Last):F0} near={them} v={x.Speed:F1} wait={x.Wait:F0} ticket={x.Ticket} line={x.Line:F0} room={x.Room:F0} granted={x.Granted} knocked={x.Knocked}]";
+            }
+            return s;
+        }
+#endif
 
         // Straight on is the most usual, turning back nearly never happens.
         TrafficMove Choose(TrafficDriver d,int lane)
@@ -259,7 +315,7 @@ namespace Midnight
                 float share=move.Sweep>300?.04f:move.Sweep>120 && move.Sweep<240?1:.62f;
                 // Long vehicles stay out of very tight corners.
                 if(d.Size.Front>3 && move.Sweep<45) share*=.02f;
-                if(d.Kind==7 && NightDistrict.Zone(move.To.Road.Id)==NightDistrict.Pass) share*=.05f;
+                if(d.Kind==7 && (NightDistrict.Zone(move.To.Road.Id)==NightDistrict.Pass || NightDistrict.Zone(move.To.Road.Id)==NightDistrict.Crest)) share*=.05f;
                 total+=share;
                 if(dice.Next()*total<share) best=move;
             }
@@ -276,7 +332,7 @@ namespace Midnight
                 return;
             }
             float left=d.Way.Last-d.M;
-            if(d.Settled>4) d.Dodge=0;
+            if(d.Dodge!=0 && d.Settled>4 && Open(d,d.Lane,0)) d.Dodge=0;
             if(d.Move==null) return;
             if(d.Move.Lane!=d.Lane && left<42) d.Move=Choose(d,d.Lane)??d.Move;
             int want=d.Lane;
@@ -410,6 +466,12 @@ namespace Midnight
                 var size=x.Size;
                 var velocity=x.Knocked?Vector3.zero:x.Velocity;
                 Look(d,x.Position,x.Facing,size.Half,size.Front,size.Rear,velocity,x.Knocked,0,ref score);
+                // Somebody ahead who is still pulling into this lane counts as if they were in it already.
+                if(d.Crossing || x.Crossing || x.Knocked || x.Way!=d.Way || x.Lane!=d.Lane || Mathf.Abs(Beside(x))<.4f) continue;
+                float room=x.M-size.Rear-d.M-d.Size.Front;
+                if(room<0 || room+x.Speed*1.3f>=score) continue;
+                score=room+x.Speed*1.3f;
+                d.Room=room;d.Lead=x.Speed;d.Blocked=false;
             }
             if(!view.Here) return;
             var gap=view.Car-d.Position;
@@ -420,7 +482,7 @@ namespace Midnight
             if(pace>4 && Vector3.Dot(view.Velocity,d.Facing)<pace*.75f)
                 Look(d,view.Car,view.Facing,.95f,2.25f,2.25f,view.Velocity,false,1,ref score);
             float closing=-Vector3.Dot(view.Velocity,d.Facing);
-            if(closing>5 && d.Room<closing*1.5f+d.Speed*1.5f+10 && d.Lead<1 && !d.Crossing && d.Dodge==0)
+            if(closing>5 && Facing(d,gap) && d.Room<closing*1.5f+d.Speed*1.5f+10 && d.Lead<1 && !d.Crossing && d.Dodge==0)
             {
                 // The player comes the wrong way down this lane. Move aside, away from their line.
                 float at=d.Left-Vector3.Dot(gap,Right(d.Facing));
@@ -429,6 +491,16 @@ namespace Midnight
                 d.Settled=0;
                 if(clock-d.Horn>3) { d.Horn=clock;d.Honk=true; }
             }
+        }
+
+        // Does the player really come down this lane? A queue in front or a car on its own side
+        // is no reason to swerve, and close to a junction there is no room to come back.
+        bool Facing(TrafficDriver d,Vector3 gap)
+        {
+            float m=d.M+Vector3.Dot(gap,d.Facing);
+            if(d.Crossing || m>d.Way.Last-70) return false;
+            var off=view.Car-d.Way.At(m,0);
+            return Mathf.Abs(off.y)<3 && Mathf.Abs(-Vector3.Dot(off,Right(d.Way.Forward(m)))-d.Way.Offset(d.Lane,m))<2.3f;
         }
 
         void Look(TrafficDriver d,Vector3 at,Vector3 f,float half,float front,float rear,Vector3 velocity,bool still,float ahead,ref float score)
@@ -472,17 +544,49 @@ namespace Midnight
         {
             d.Line=1000;
             var move=d.Move;
-            if(move==null || move.Hold<0 || d.Granted) return;
+            if(move==null || move.Hold<0) return;
             float at=d.Crossing?d.S:d.M-d.Way.Last,left=move.Hold-at-d.Size.Front;
-            if(left<-.6f || left>40) return;
-            bool square=TrafficRoads.Square(move.From.End);
+            if(left<-.6f || left>62) return;
+            char node=move.From.End;
+            if(CrossingLayout.Is(node))
+            {
+                int light=CrossingLayout.Light(node,move.From.Group,Lights);
+                float need=d.Speed*d.Speed;
+                // Amber: whoever can still stop without a jolt does, and nobody sets off any more.
+                // This also takes back a turn that somebody got while the light was green.
+                if(light==0 && (!d.Granted || left>need/9) || light==1 && (left>need/6 || d.Speed<7))
+                {
+                    d.Line=Mathf.Max(0,left);
+                    d.Ticket=0;
+                    d.Granted=false;
+                    return;
+                }
+            }
+            if(d.Granted) return;
+            if(left>40) return;
+            bool square=TrafficRoads.Square(node);
             if(square)
             {
                 if(left>24) return;
+                if(Queues(d,move,at)) { d.Line=Mathf.Max(0,left);return; }
                 if(d.Ticket==0) d.Ticket=++tickets;
             }
             if(Full(d,move) || square && !Turn(d,move,at) || !square && !Gap(d,move,at) || PlayerNear(d,move,at)) d.Line=Mathf.Max(0,left);
             else if(square) d.Granted=true;
+        }
+
+        // Somebody in front still waits for a turn. Whoever stands behind must not get one first:
+        // everybody else would wait for a car that cannot move.
+        bool Queues(TrafficDriver d,TrafficMove move,float at)
+        {
+            foreach(var x in Drivers)
+            {
+                if(x==d || !x.Active || x.Granted || x.Move==null || x.Move.From!=move.From) continue;
+                if((x.Crossing?x.Move.Lane:x.Lane)!=(d.Crossing?move.Lane:d.Lane)) continue;
+                float place=x.Crossing?x.S:x.M-x.Way.Last;
+                if(place>at && place+x.Size.Front<x.Move.Hold+.6f) return true;
+            }
+            return false;
         }
 
         // Nobody enters a junction when there is no space behind it.
@@ -589,6 +693,8 @@ namespace Midnight
             if(d.Crossing) return d.Move.Speed(d.S)*Mathf.Lerp(1,d.Nerve,.5f);
             float v=d.Way.Speed(d.M)*d.Nerve;
             if(d.Move==null) return Mathf.Min(v,Mathf.Sqrt(2*1.5f*Mathf.Max(0,d.Way.Last-d.M)));
+            // Whoever has swerved waits for a space in the lane before the junction.
+            if(d.Dodge!=0) v=Mathf.Min(v,Mathf.Sqrt(3*Mathf.Max(0,d.Way.Last-d.M-14)));
             float enter=d.Move.Pace[0];
             return Mathf.Min(v,Mathf.Sqrt(enter*enter+2*1.5f*Mathf.Max(0,d.Way.Last-d.M)));
         }

@@ -103,8 +103,20 @@ namespace Midnight
                     list.Add(new Roof{A=a+lift,B=b+lift,Half=deep?14.3f:14.7f,Deep=deep});
                 }
             }
+            // The gallery in the cliff at the lake.
+            var gallery=CityRoads.Between('7','9').Line;
+            var shed=QuayStreets.Shed;
+            int parts=Mathf.CeilToInt((shed.y-shed.x)/24);
+            for(int i=0;i<parts;i++)
+            {
+                var a=gallery.Lane(Mathf.Lerp(shed.x,shed.y,(float)i/parts),-1);var b=gallery.Lane(Mathf.Lerp(shed.x,shed.y,(i+1f)/parts),-1);
+                list.Add(new Roof{A=a+Vector3.up*QuayStreets.ShedHeight,B=b+Vector3.up*QuayStreets.ShedHeight,Half=11.2f});
+            }
             var canopy=QuayStreets.Bay+new Vector3(-1,5,0);
             list.Add(new Roof{A=canopy+Vector3.back*9.5f,B=canopy+Vector3.forward*9.5f,Half=5});
+            foreach(var place in CityPlaces.All)
+                if(place.Kind==PlaceKind.Shop)
+                    list.Add(new Roof{A=place.At+Vector3.up*5.2f-place.Face*5,B=place.At+Vector3.up*5.2f+place.Face*4.7f,Half=7.7f});
             return list;
         }
 
@@ -144,7 +156,7 @@ namespace Midnight
 
         static int Id(string name)=>Shader.PropertyToID(name);
         static readonly int WetId=Id("_MidnightWet"),AirId=Id("_MidnightAir"),SkyId=Id("_MidnightSky"),RainId=Id("_MidnightRain"),
-            PaceId=Id("_MidnightPace"),HaloId=Id("_MidnightHalo"),TunnelId=Id("_MidnightTunnel"),VapourId=Id("_MidnightVapour"),RoofA=Id("_RoofA"),RoofB=Id("_RoofB"),RoofCount=Id("_RoofCount");
+            PaceId=Id("_MidnightPace"),HaloId=Id("_MidnightHalo"),TunnelId=Id("_MidnightTunnel"),VapourId=Id("_MidnightVapour"),RoofA=Id("_RoofA"),RoofB=Id("_RoofB"),RoofCount=Id("_RoofCount"),ValeId=Id("_MidnightVale");
         const float OpenSky=100000;
 
         // Scenes without weather keep damp streets and clear air.
@@ -158,14 +170,16 @@ namespace Midnight
             Shader.SetGlobalVector(PaceId,Vector4.zero);
             Shader.SetGlobalVector(TunnelId,Vector4.zero);
             Shader.SetGlobalFloat(RoofCount,0);
+            Shader.SetGlobalVector(ValeId,Vector4.zero);
+            Shader.SetGlobalFloat(LeafId,0);
         }
 
         const int Drops=15000,Nearby=12,Each=64,Cars=4,Quads=Cars*(Each+1);
         // The share of the headlights that wet air sends back in each metre.
         const float WeakestGlow=3.2f,Sheet=.0020f;
         readonly Mesh drops,lights,cloud;
-        readonly Material[] paint=new Material[3];
-        readonly MeshRenderer rain,halos,spray;
+        readonly Material[] paint=new Material[4];
+        readonly MeshRenderer rain,halos,spray,veils;
         readonly GameObject root;
         readonly List<Roof> roofs=Roofs();
         readonly Vector4[] ends=new Vector4[Nearby],others=new Vector4[Nearby];
@@ -180,7 +194,7 @@ namespace Midnight
         int warm=4;
         float clock,shelter,soaked;
         Vector3 last,pace;
-        int shown=-1;
+        int shown=-1,drawn=-1;
 
         [StructLayout(LayoutKind.Sequential)]
         struct Corner { public Vector3 At; public Vector4 Shape,Tone; public float Ground; }
@@ -192,7 +206,7 @@ namespace Midnight
         readonly System.Random dice=new System.Random(7);
         float Roll(float from=0,float to=1)=>from+(to-from)*(float)dice.NextDouble();
 
-        public CityWeather(Transform parent,IReadOnlyList<CityLamps.Lamp> lamps)
+        public CityWeather(Transform parent,IReadOnlyList<CityLamps.Lamp> lamps,IReadOnlyList<(Vector3 at,float size,float thick,float drift)> vapours=null)
         {
             root=new GameObject("Weather");
             root.transform.SetParent(parent,false);
@@ -203,8 +217,8 @@ namespace Midnight
                 paint[i].SetFloat("_Part",i);
                 owned.Add(paint[i]);
             }
-            // Lamps first, then spray in front of them, then the rain nearest to the eye.
-            paint[1].renderQueue=3010;paint[2].renderQueue=3020;paint[0].renderQueue=3030;
+            // Mist far away, then lamps, then spray in front of them, then the rain nearest to the eye.
+            paint[3].renderQueue=3005;paint[1].renderQueue=3010;paint[2].renderQueue=3020;paint[0].renderQueue=3030;
             MeshRenderer Show(string name,Mesh mesh,Material material)
             {
                 var item=new GameObject(name);
@@ -224,6 +238,7 @@ namespace Midnight
             rain=Show("Rain",drops=Scatter(),paint[0]);
             halos=Show("Lamp glow",lights=Lanterns(lamps),paint[1]);
             spray=Show("Spray",cloud=Billows(),paint[2]);
+            if(vapours!=null && vapours.Count>0) veils=Show("Mist",Veils(vapours),paint[3]);
             var vapour=Vapour();
             owned.Add(vapour);
             Shader.SetGlobalTexture(VapourId,vapour);
@@ -294,6 +309,59 @@ namespace Midnight
 #endif
             return Make("Lamp glow",at,shape,tone);
         }
+
+        // Sheets of mist over the lake and at the foot of the falls. The Performance preset draws every second one.
+        Mesh Veils(IReadOnlyList<(Vector3 at,float size,float thick,float drift)> vapours)
+        {
+            var at=new List<Vector3>();
+            var shape=new List<Vector4>();
+            var tone=new List<Vector4>();
+            var dice=new Dice(5607);
+            for(int i=0;i<Fall;i++)
+            {
+                var place=new Vector3(dice.Next(),dice.Next(),dice.Next());
+                float id=(i+.5f)/Fall;
+                foreach(var c in Square) { at.Add(place);shape.Add(new Vector4(c.x,c.y,id,0));tone.Add(new Vector4(2,0,0,0)); }
+            }
+            for(int half=0;half<2;half++)
+                for(int i=half;i<vapours.Count;i+=2)
+                    foreach(var c in Square)
+                    {
+                        at.Add(vapours[i].at);
+                        shape.Add(new Vector4(c.x,c.y,vapours[i].size,vapours[i].thick));
+                        tone.Add(new Vector4(vapours[i].drift,i*.618f%1,0,0));
+                    }
+            sheets=vapours.Count+Fall;
+            return veil=Make("Mist",at,shape,tone);
+        }
+        Mesh veil;
+        int sheets;
+
+        // Leaves drift down below the maples: along the road to Maple Rise and through the gorge.
+        const int Fall=260;
+        static readonly int LeafId=Shader.PropertyToID("_MidnightLeaves");
+        static Vector3[] maples;
+        public static float Leaves(Vector3 eye)
+        {
+            if(eye.z<1900 || eye.x>700) return 0;
+            if(maples==null)
+            {
+                var all=new List<Vector3>{CityRoads.Node('6')};
+                foreach(var (id,from,to) in new[]{("56",.10f,1f),("67",0f,.72f)})
+                {
+                    var line=CityRoads.Between(id[0],id[1]).Line;
+                    for(float m=line.Length*from;m<line.Length*to;m+=60) all.Add(line.At(m));
+                }
+                maples=all.ToArray();
+            }
+            float best=float.MaxValue;
+            foreach(var p in maples) best=Mathf.Min(best,(p-eye).sqrMagnitude);
+            return 1-Mathf.SmoothStep(0,1,(Mathf.Sqrt(best)-70)/90);
+        }
+
+        // How thick the mist over the lake is for an eye at this height. It lies like a sea
+        // below the crest road and gives way to a driver on the shore.
+        public static float Vale(Vector3 eye)=>eye.z<2700?0:Mathf.Lerp(.0011f,.0195f,Mathf.SmoothStep(0,1,(eye.y-CityLandscape.LakeLevel-24)/80));
 
         // A small tile of torn cloud (red) and threads of water (green) for the spray.
         static Texture2D Vapour()
@@ -381,16 +449,21 @@ namespace Midnight
             // Inside the tunnel the air is the same in every weather.
             float haze=1/Mathf.Lerp(1/Now.Haze,1/760f,shelter);
             view.farClipPlane=Mathf.Min(o.high?1650:780,Mathf.Clamp(haze*2.7f,780,1650));
-            Shader.SetGlobalFloat(WetId,Now.Wet);
+            // Water drips from every pipe in the Cyberpunk District, so its streets never dry out.
+            float neon=CyberLayout.Inside(eye);
+            Shader.SetGlobalFloat(WetId,Mathf.Max(Now.Wet,.64f*neon));
             // Hill roads stay below the cloud.
             Shader.SetGlobalVector(AirId,new Vector4(haze,Mathf.Lerp(Now.Shine,1,shelter),
                 Now.Base>Air.NoCloud-1?OpenSky:Mathf.Max(Now.Base,eye.y+60),o.still?0:Now.Banks*(1-shelter)));
-            Shader.SetGlobalVector(SkyId,new Vector4(Now.Clear,Now.Cloud,Mathf.Clamp01((760-Now.Haze)/330),0));
+            Shader.SetGlobalVector(SkyId,new Vector4(Now.Clear,Now.Cloud,Mathf.Clamp01((760-Now.Haze)/330),neon));
             float fall=Now.Rain>.004f?Now.Rain:0;
             Shader.SetGlobalVector(RainId,new Vector4(fall,clock,soaked,fall*(o.mild?0:o.still?.35f:1)*Mathf.Min(1,.55f+Now.Rain)));
             Shader.SetGlobalVector(PaceId,pace);
             Shader.SetGlobalVector(HaloId,new Vector4(Now.Halo*(1-.7f*shelter)*.0052f,o.still?.7f:1,1,0));
             Shelters(eye);
+            Shader.SetGlobalFloat(LeafId,o.still || parked?0:Leaves(eye)*(o.high?1:.45f)*(o.mild?.5f:1));
+            var hall=CityLandscape.Pavilion;
+            Shader.SetGlobalVector(ValeId,new Vector4(CityLandscape.LakeLevel,Vale(eye)*(o.mild?.8f:1),hall.x,hall.z));
 
             // The graphics card prepares each part when it is first drawn. That happens in the first frames
             // after a start or a change of preset, and not in the middle of the first shower.
@@ -399,6 +472,16 @@ namespace Midnight
             if(!ready) warm--;
             rain.enabled=!ready || fall>0 && shelter<.99f;
             halos.enabled=!ready || Now.Halo>.01f;
+            if(veils)
+            {
+                veils.enabled=!ready || eye.z>1900 || neon>0;
+                int most=o.high && !o.mild?sheets:Fall+(sheets-Fall+1)/2;
+                if(most!=drawn)
+                {
+                    drawn=most;
+                    veil.SetSubMesh(0,new SubMeshDescriptor(0,most*6){bounds=Everywhere,vertexCount=sheets*4},MeshUpdateFlags.DontRecalculateBounds);
+                }
+            }
             int count=o.high && !o.mild?Drops:Drops/3;
             if(count!=shown)
             {

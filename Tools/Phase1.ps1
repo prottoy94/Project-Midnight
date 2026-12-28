@@ -1,7 +1,7 @@
 # Run in a fresh PowerShell process. Only child processes inherit these cache paths.
 [CmdletBinding()]
 param(
-    [ValidateSet('Check','Prepare','Test','Build','Smoke','Verify','Handling','Race','RaceSoak','City','Playtest','PlayerChecks','Preview','Fleet','Look','Screens','Glance','Tour','Outlook','Weather','Speed','Traffic','Night','PresetChecks','RoadChecks','CareerChecks','Open')]
+    [ValidateSet('Check','Prepare','Test','Build','Smoke','Verify','Handling','Race','RaceSoak','City','Playtest','PlayerChecks','Preview','Fleet','Look','Screens','Glance','Tour','Outlook','Weather','Speed','Traffic','Places','Night','PresetChecks','RoadChecks','CareerChecks','Open')]
     [string]$Action = 'Check',
     [string]$Editor,
     [string]$Player,
@@ -15,7 +15,7 @@ if ($OnlyPreset -and $Action -ne 'PresetChecks') {
     throw '-OnlyPreset is for PresetChecks. Night always checks both settings.'
 }
 if ($HeavyRain -and $Action -ne 'PresetChecks') { throw '-HeavyRain is for PresetChecks.' }
-if ($Views -and $Action -notin 'Weather','Outlook','Traffic') { throw '-Views is for Weather, Outlook and Traffic. It takes only the parts whose names match.' }
+if ($Views -and $Action -notin 'Weather','Outlook','Traffic','Places') { throw '-Views is for Weather, Outlook, Traffic and Places. It takes only the parts whose names match.' }
 if ($Routes -and $Action -ne 'PresetChecks') { throw '-Routes is for PresetChecks. It drives only the events whose IDs match.' }
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -156,7 +156,7 @@ try {
         if ($tests.result -ne 'Passed' -or [int]$tests.passed -lt 24 -or [int]$tests.failed -ne 0) { throw "Check $xml" }
     }
     # Glance can repeat its views on an existing development player.
-    if ($Action -in 'Build','Preview','Fleet','Look','Verify','Handling','Race','RaceSoak','City','Playtest','Night' -or ($Action -in 'Glance','Tour','Outlook','Weather','Speed','Traffic','Screens' -and !$Player)) {
+    if ($Action -in 'Build','Preview','Fleet','Look','Verify','Handling','Race','RaceSoak','City','Playtest','Night' -or ($Action -in 'Glance','Tour','Outlook','Weather','Speed','Traffic','Places','Screens' -and !$Player)) {
         $method = if ($Action -eq 'Preview') { 'Preview' } else { 'Build' }
         Invoke-EditorStage Build @('-executeMethod',"Midnight.Editor.PhaseOneBuild.$method",'-quit') 'MIDNIGHT BUILD PASS'
         $line = (Select-String "$qa\Build.log" -Pattern 'MIDNIGHT BUILD PASS (.+?\.exe)' | Select-Object -Last 1)
@@ -175,7 +175,7 @@ try {
     if ($Action -eq 'Preview') {
         # Only package fresh Unity output. Never include a previous player profile or a debug folder.
         $base = Split-Path -Parent $Player
-        $id = 'MidnightSaltAndSteel-' + (Split-Path -Leaf $base).Substring(3)
+        $id = 'MidnightNeonTide-' + (Split-Path -Leaf $base).Substring(3)
         $zip = "$local\Builds\$id.zip"
         $target = "$local\Builds\$id"
         if ((Test-Path -LiteralPath $zip) -or (Test-Path -LiteralPath $target)) { throw 'Build ID is in use.' }
@@ -256,7 +256,7 @@ try {
         Invoke-CheckedProcess $Player @('-midnightLook','-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$log) $log 'MIDNIGHT LOOK PASS' 300
         Select-String -LiteralPath $log -CaseSensitive -Pattern '^MIDNIGHT ' | ForEach-Object { $_.Line }
     }
-    if ($Action -in 'Glance','Tour','Outlook','Weather','Speed','Traffic','Screens','PresetChecks','RoadChecks','CareerChecks') {
+    if ($Action -in 'Glance','Tour','Outlook','Weather','Speed','Traffic','Places','Screens','PresetChecks','RoadChecks','CareerChecks') {
         if (!$Player) { throw 'Specify the development build with -Player.' }
         $Player = (Resolve-Path -LiteralPath $Player).Path
         if ($Player -notlike "$local\Builds\P1-*\Midnight.exe") { throw 'Use the local development player.' }
@@ -310,6 +310,14 @@ try {
         Invoke-CheckedProcess $Player (@('-midnightTraffic','-screen-fullscreen','0','-screen-width','1920','-screen-height','1080','-logFile',$log) + $some) $log 'MIDNIGHT TRAFFIC PASS' 720
         Select-String -LiteralPath $log -Pattern '^MIDNIGHT (GLANCE|TRAFFIC)' | ForEach-Object { $_.Line }
     }
+    if ($Action -eq 'Places') {
+        # Race starts, meets, shops and route guidance on the streets, with the way back after a race.
+        # -Views takes some of Return, Starts, Stops, Way and Pace.
+        $log = "$qa\Places.log"
+        $some = if ($Views) { @('-midnightViews',$Views) } else { @() }
+        Invoke-CheckedProcess $Player (@('-midnightPlaces','-screen-fullscreen','0','-screen-width','1920','-screen-height','1080','-logFile',$log) + $some) $log 'MIDNIGHT PLACES PASS' 900
+        Select-String -LiteralPath $log -Pattern '^MIDNIGHT (GLANCE|PLACES)' | ForEach-Object { $_.Line }
+    }
     if ($Action -in 'Night','PresetChecks') {
         # Every route in its own weather, or all of them in the heaviest rain with -HeavyRain.
         $storm = @(if ($HeavyRain) { '-midnightHeavy' })
@@ -319,7 +327,7 @@ try {
             $log = "$qa\$preset.log"
             $w,$h = if ($preset -eq 'Low') { '1280','720' } else { '1920','1080' }
             Invoke-CheckedProcess $Player (@("-midnight$preset",'-screen-fullscreen','0','-screen-width',$w,'-screen-height',$h,'-logFile',$log) + $storm) $log "MIDNIGHT $preset PASS" 1400
-            $specs = (Get-Content "$game\Assets\Midnight\Content\Resources\CityEvents.json" -Raw | ConvertFrom-Json).events | Where-Object { !$Routes -or $_.id -match $Routes }
+            $specs = (Get-Content "$game\Assets\Midnight\Content\Resources\CityEvents.json" -Raw -Encoding UTF8 | ConvertFrom-Json).events | Where-Object { !$Routes -or $_.id -match $Routes }
             $specs = @($specs)
             $checks = @(Select-String -LiteralPath $log -Pattern '^MIDNIGHT ROUTE ')
             if ($checks.Count -ne $specs.Count) { throw "Incomplete $preset route set" }
@@ -347,7 +355,7 @@ try {
         $log = "$qa\QuayCheck.log"
         Invoke-CheckedProcess $Player @('-quayCheck','-screen-fullscreen','0','-screen-width','960','-screen-height','540','-logFile',$log) $log 'QUAY CHECK PASS' 4000
         $finished = @(Select-String -LiteralPath $log -Pattern 'QUAY FINISH run=\d+ seconds=[0-9.,]+ recoveries=0')
-        $events = (Get-Content "$game\Assets\Midnight\Content\Resources\CityEvents.json" -Raw | ConvertFrom-Json).events
+        $events = (Get-Content "$game\Assets\Midnight\Content\Resources\CityEvents.json" -Raw -Encoding UTF8 | ConvertFrom-Json).events
         if ($finished.Count -ne $events.Count) { throw "Expected $($events.Count) clean races. Review $log" }
         foreach ($spec in $events) {
             if (!($finished.Line -match (" id=" + [regex]::Escape($spec.id) + " .* rivals=" + $spec.rivals + " "))) {

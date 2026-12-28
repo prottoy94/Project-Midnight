@@ -105,9 +105,10 @@ namespace Midnight
             }
             Finish();
             foreach(char node in DistrictLayout.Rims+"HI"+(titleOnly?"":"5QRSTUVWXY"))
-                if(!titleOnly || CityRoads.Index(node)<=8) HangingLamps(node,b);
+                if((!titleOnly || CityRoads.Index(node)<=8) && !CrossingLayout.Is(node)) HangingLamps(node,b);
             Finish();
-            Scramble('E');
+            foreach(char node in CrossingLayout.Nodes)
+                foreach(int step in ScrambleCorners(node,b,Finish)) yield return step;
             if(!titleOnly) TramCrossing();
             Flush(streets,world);
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
@@ -200,37 +201,6 @@ namespace Midnight
                 Lamps.Street(lamps[i]-Up*.1f,centre.y,NodeLamp(node),310,66);
             }
             for(int i=0;i<6;i++) b.Wire(lamps[i]+Up*.5f,lamps[(i+1)%6]+Up*.5f);
-        }
-
-        // Stripes along four sides and both diagonals. Paint only.
-        void Scramble(char node)
-        {
-            var centre=CityRoads.Node(node)+Up*.036f;
-            var road=CityRoads.Between('E','F');
-            var f=road.From(node,100)-centre;f.y=0;f.Normalize();
-            var r=Vector3.Cross(Up,f);
-            var paint=Paint(RoadWhite,Lining);
-            void Band(Vector3 from,Vector3 to,float width)
-            {
-                var along=(to-from).normalized;
-                var side=Vector3.Cross(Up,along)*(width*.5f);
-                float length=Vector3.Distance(from,to);
-                for(float d=.45f;d+.8f<length;d+=1.7f)
-                {
-                    var p=from+along*d;var q=p+along*.85f;
-                    paint.Quad(p-side,q-side,q+side,p+side,true);
-                }
-            }
-            const float half=25;
-            Vector3 P(float x,float z)=>centre+r*x+f*z;
-            for(int s=-1;s<=1;s+=2)
-            {
-                Band(P(-half,s*half),P(half,s*half),6.4f);
-                Band(P(s*half,-half),P(s*half,half),6.4f);
-                // Leave the middle open where the diagonals cross.
-                Band(P(-s*20.5f,-20.5f),P(-s*3.4f,-3.4f),5.2f);
-                Band(P(s*3.4f,3.4f),P(s*20.5f,20.5f),5.2f);
-            }
         }
 
         // Rails across Tin Street, with a turning loop at both ends of the line.

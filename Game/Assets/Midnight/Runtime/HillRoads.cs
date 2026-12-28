@@ -129,12 +129,14 @@ namespace Midnight
         }
 
         // Parts of the climb, by distance from its lower end.
-        enum Scenery { Verge, Bamboo, Cedar, Tea, Village, Blossom, Ridge, Maple, Forest, Frame, Crest, Wood, Autumn }
+        enum Scenery { Verge, Bamboo, Cedar, Tea, Village, Blossom, Ridge, Maple, Forest, Frame, Crest, Wood, Autumn,
+            Momiji, Pampas, Pines, Bends, Gorge, Shore }
         static Scenery Along(Street road,float m)
         {
             float t=m/road.Line.Length;
             if(road.Id=="25") return t<.052f?Scenery.Verge:t<.28f?Scenery.Bamboo:t<.60f?Scenery.Cedar:t<.835f?Scenery.Tea:Scenery.Village;
             if(NightDistrict.Zone(road.Id)==NightDistrict.Pass) return PassScene(road.Id,t);
+            if(NightDistrict.Zone(road.Id)==NightDistrict.Crest) return CrestScene(road.Id,t);
             if(road.Id=="5N") return t<.065f?Scenery.Verge:t<.37f?Scenery.Blossom:t<.60f?Scenery.Ridge:t<.92f?Scenery.Maple:Scenery.Verge;
             return Scenery.Verge;
         }
@@ -456,7 +458,7 @@ namespace Midnight
                         var p=land.Vertex(i,j)+new Vector3((k%2+dice.Next())*14,0,(k/2+dice.Next())*14);
                         p.y=land.Elevation(p);
                         float gap=NearestRoad(p,out var road,out float m);
-                        if(gap<38 || CityLandscape.Reserved(p,7) || NightDistrict.Zone(road.Id)==NightDistrict.Pass) continue;
+                        if(gap<38 || CityLandscape.Reserved(p,7) || NightDistrict.Zone(road.Id)==NightDistrict.Pass || NightDistrict.Zone(road.Id)==NightDistrict.Crest) continue;
                         if(NightDistrict.Zone(road.Id)!=NightDistrict.Hills && gap<72) continue;
                         bool clear=true;
                         foreach(char id in road.Id) clear&=(CityRoads.Node(id)-p).sqrMagnitude>132*132;
@@ -495,6 +497,11 @@ namespace Midnight
                 case 'C':return degrees>88 && degrees<164;
                 case 'O':return degrees>176 && degrees<240;
                 case 'P':return degrees>134 && degrees<184;
+                // The terraces of North Crest: the maple gorge, the lake, and Moon Terrace on both sides.
+                case '6':return degrees>116 && degrees<166;
+                case '7':return degrees<64 || degrees>338;
+                case '8':return degrees<66 || degrees>344 || degrees>122 && degrees<216;
+                case '9':return degrees>324 && degrees<358;
                 default:return false;
             }
         }

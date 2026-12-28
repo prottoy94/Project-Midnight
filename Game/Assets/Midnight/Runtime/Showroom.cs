@@ -11,7 +11,11 @@ namespace Midnight
         int slot,option,previewCar,previewBits;
         string shopNotice="";
         int LastSlot=>GarageBook.Aero+Data.Active;
-        int ShopRow=>showCars?previewCar:Mathf.Min(slot,GarageBook.Aero);
+        // A shop in the city fits its own kinds of part. The garage fits all of them.
+        static readonly int[] Everything={0,1,2,3,4,5,6,7,8};
+        int[] Shelf=>shop!=null?shop.Slots:Everything;
+        int ShopRow=>showCars?previewCar:System.Array.IndexOf(Shelf,Mathf.Min(slot,GarageBook.Aero));
+        int SlotAt(int row)=>Shelf[row]==GarageBook.Aero?LastSlot:Shelf[row];
         bool Incompatible=>!showCars && !GarageBook.Fits(Data.Active,slot,option);
         bool Fitted=>showCars?Data.Active==previewCar:GarageBook.Level(Data.Build(Data.Active),slot)==option;
         int Price=>PriceOf(showCars?previewCar:option);
@@ -23,7 +27,7 @@ namespace Midnight
             stage=Stage.Workshop;
             showCars=cars;
             previewCar=Data.Active;
-            slot=0;
+            slot=cars?0:SlotAt(0);
             option=GarageBook.Level(Data.Build(Data.Active),slot);
             Preview();
         }
@@ -33,8 +37,8 @@ namespace Midnight
             if(showCars) previewCar=(previewCar+row+step+3)%3;
             else if(row!=0)
             {
-                int index=(ShopRow+row+9)%9;
-                slot=index==GarageBook.Aero?LastSlot:index;
+                int n=Shelf.Length;
+                slot=SlotAt((ShopRow+row+n)%n);
                 option=GarageBook.Level(Data.Build(Data.Active),slot);
             }
             else
@@ -186,14 +190,14 @@ namespace Midnight
             Sign.Alpha=open;
             Sign.Shift((open-1)*40,0);
             Sign.Panel(32,32,392,656,16);
-            Sign.Text(60,74,showCars?"My cars":"Customise",38,Sign.White,-1,5.8f);
+            Sign.Fit(60,74,shop!=null?shop.Name:showCars?"My cars":"Customise",38,336,Sign.White,-1,5.8f);
             Sign.Text(60,112,current.Model.name,18,Sign.Mist);
             Wallet(396,111,24);
-            int rows=showCars?3:9;
+            int rows=showCars?3:Shelf.Length;
             float high=showCars?58:44,gap=showCars?66:50;
             for(int i=0;i<rows;i++)
             {
-                int key=i==GarageBook.Aero?LastSlot:i;
+                int key=showCars?i:SlotAt(i);
                 float y=140+i*gap;
                 bool hit=Sign.Row(54,y,348,high,i==ShopRow,(showCars?200:220)+i,out var text,out var value);
                 Sign.Text(74,y+high*.5f,showCars?Catalog.cars[i].name:Catalog.slots[key].name,showCars?25:21,text,-1,5.2f);
@@ -210,7 +214,14 @@ namespace Midnight
             if(showCars) Compared(60,368,336,current,proposed,40);
             float k=Hint(60,showCars?624:612,showCars?"Up Down":"Up Down","D-pad",showCars?"Choose":"Part",Sign.Mist,16);
             if(!showCars) Hint(k,612,"Left Right","Left Right","Option",Sign.Mist,16);
-            Hint(60,showCars?656:650,"G","Y","Garage",Sign.Mist,16);
+            Hint(60,showCars?656:650,shop!=null?"Esc":"G",shop!=null?"B":"Y",shop!=null?"Back to the street":"Garage",Sign.Mist,16);
+            if(shop!=null)
+            {
+                float y=160+rows*gap;
+                Sign.Box(60,y,336,2,1,Sign.Fade(Sign.White,.25f));
+                Sign.Text(60,y+30,"Same prices as in your garage.",17,Sign.White);
+                Sign.Text(60,y+56,"Parts stay with the car.",17,Sign.Mist);
+            }
             Sign.Rest();
 
             if(!showCars && slot<GarageBook.Paint)

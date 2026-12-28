@@ -11,7 +11,7 @@ namespace Midnight
     {
         static bool Flag(string name) => Array.IndexOf(Environment.GetCommandLineArgs(),name) >= 0;
         static readonly bool ReloadCheck=Flag("-midnightReload");
-        public static readonly bool Journey=Flag("-midnightJourney") || Flag("-midnightFleet") || Flag("-midnightLook") || Flag("-midnightOutlook") || Flag("-midnightWeather") || Flag("-midnightFirst") || Flag("-midnightSpeed") || Flag("-midnightTraffic") || Flag("-midnightCosts") || Flag("-midnightTrace") || Flag("-midnightGlance") || Flag("-midnightTour") || Flag("-midnightScreens") || Flag("-midnightLow") || Flag("-midnightHigh") || ReloadCheck;
+        public static readonly bool Journey=Flag("-midnightJourney") || Flag("-midnightFleet") || Flag("-midnightLook") || Flag("-midnightOutlook") || Flag("-midnightWeather") || Flag("-midnightFirst") || Flag("-midnightSpeed") || Flag("-midnightTraffic") || Flag("-midnightPlaces") || Flag("-midnightCosts") || Flag("-midnightFetch") || Flag("-midnightTrace") || Flag("-midnightGlance") || Flag("-midnightTour") || Flag("-midnightScreens") || Flag("-midnightLow") || Flag("-midnightHigh") || ReloadCheck;
         string Evidence => Path.GetDirectoryName(Application.consoleLogPath);
         bool picture;
         bool captureRace;
@@ -105,7 +105,7 @@ namespace Midnight
         {
             // Picture checks keep the streets wet and the rain away, so that they compare with older ones.
             // A race check with -midnightHeavy runs every route in the heaviest rain.
-            bool fixedLook=Array.Exists(new[]{"Look","Screens","Glance","Tour","Outlook","Speed","Traffic"},n=>Flag("-midnight"+n));
+            bool fixedLook=Array.Exists(new[]{"Look","Screens","Glance","Tour","Outlook","Speed","Traffic","Places"},n=>Flag("-midnight"+n));
             Preferences.weather=fixedLook?1+(int)Sky.Wet:Flag("-midnightHeavy")?1+(int)Sky.Heavy:0;
             streets.Weather.Cut();
             yield return new WaitForSecondsRealtime(1);
@@ -120,7 +120,9 @@ namespace Midnight
             if(Flag("-midnightFirst")) { yield return CheckFirst();yield break; }
             if(Flag("-midnightSpeed")) { yield return CheckSpeed();yield break; }
             if(Flag("-midnightTraffic")) { yield return CheckTraffic();yield break; }
+            if(Flag("-midnightPlaces")) { yield return CheckPlaces();yield break; }
             if(Flag("-midnightCosts")) { yield return CheckCosts();yield break; }
+            if(Flag("-midnightFetch")) { yield return CheckFetch();yield break; }
             if(Flag("-midnightTrace")) { yield return TraceSurfaces();yield break; }
             if(Flag("-midnightFleet")) { yield return CheckFleet();yield break; }
             if(ReloadCheck)

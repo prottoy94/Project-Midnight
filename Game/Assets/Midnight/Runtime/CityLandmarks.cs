@@ -50,7 +50,7 @@ namespace Midnight
             void Block(string tint,float x,float y,float z,float w,float h,float d,int kind=0)
                 =>Solid(tint,At(x,y,z),f,w,h,d,kind);
             float bottom=p.y+34;
-            Tier(At(0,-bottom),f,site.Radius-.3f,site.Radius-2,bottom+1,16,"213047",16);
+            Tier(At(0,-bottom),f,site.Radius-.3f,site.Radius-2,bottom+1,16,site.Name=="Relay"?"5E5B55":"213047",16);
             if(site.Name=="MoonGate")
             {
                 for(int step=0;step<7;step++)

@@ -32,8 +32,9 @@ namespace Midnight
             {
                 case 1:case 6:return "FF8566";
                 case NightDistrict.Chinatown:return "FF6A4A";
-                case 0:case 5:case 7:case NightDistrict.Hills:return Honey;
+                case 0:case 5:case 7:case NightDistrict.Hills:case NightDistrict.Crest:return Honey;
                 case 2:case 4:case 8:return "64D5FF";
+                case NightDistrict.Cyber:return "FF2E88";
                 default:return Mint;
             }
         }

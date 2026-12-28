@@ -59,6 +59,10 @@ namespace Midnight
             return list[kind];
         }
 
+        // Where the lenses of the right side sit, front and rear, for the glow in front of them.
+        static readonly Vector3[] headlamp=new Vector3[8],taillamp=new Vector3[8];
+        public static Vector3 Lens(int kind,bool front)=>(front?headlamp:taillamp)[kind];
+
         static Vector2 V(float x,float y)=>new Vector2(x,y);
         static Func<float,Vector2> Line(float x0,float y0,float x1,float y1)=>u=>V(Mathf.Lerp(x0,x1,u),Mathf.Lerp(y0,y1,u));
 
@@ -75,8 +79,9 @@ namespace Midnight
             var car=new CarShape(Lines(kind));
             var l=car.L;
             bool big=kind>=5;
-            if(fine) car.Skin(big?52:kind<2?44:58,big?22:20,big?.12f:kind<2?.085f:.062f);
-            else car.Skin(16,big?7:8,big?.42f:.28f);
+            float ends=l.End-l.Core;
+            if(fine) car.Wrap(big?52:kind<2?44:56,Mathf.CeilToInt(ends*2/(big?.12f:kind<2?.085f:.065f))+(big?44:40),true);
+            else car.Wrap(16,Mathf.CeilToInt(ends*2/(big?.42f:.28f))+15,false);
             if(!fine) car.Rise=3;
             if(kind==6) car.Trim(p=>p.z-1.42f);
             if(kind==7) Sweep(car,fine);
@@ -285,6 +290,7 @@ namespace Midnight
             float x0=x1-(kind==2?.20f:.27f),tall=kind==2?.13f:kind==1?.055f:.095f;
             if(fine) car.Sheet(Coat.Gloss,Face.Front,Line(x0-.03f,h-.02f,x1+.01f,h-.012f),Line(x0-.03f,h+tall+.02f,x1+.01f,h+tall+.026f),6,2,.003f);
             car.Sheet(Coat.White,Face.Front,Line(x0,h,x1-.09f,h+.004f),Line(x0,h+tall,x1-.09f,h+tall+.004f),fine?5:2,2,.007f);
+            headlamp[kind]=car.Hit(Face.Front,V((x0+x1-.09f)*.5f,h+tall*.5f));
             car.Sheet(Coat.Blinker,Face.Front,Line(x1-.075f,h+.004f,x1,h+.01f),Line(x1-.075f,h+tall+.004f,x1,h+tall+.01f),2,2,.007f);
             // Grille and lower intake.
             float low=kind==1?-.03f:.0f;
@@ -296,6 +302,7 @@ namespace Midnight
             float inner=kind==1?.30f:x1-(kind==0?.27f:.15f);
             if(fine) car.Sheet(Coat.Gloss,Face.Rear,Line(kind==1?0:inner-.02f,t-.02f,x1+.015f,t-.02f),Line(kind==1?0:inner-.02f,t+up+.02f,x1+.015f,t+up+.02f),kind==1?12:5,3,.003f);
             car.Sheet(Coat.Brake,Face.Rear,Line(inner,t+up*.30f,x1,t+up*.30f),Line(inner,t+up,x1-.005f,t+up),fine?6:2,2,.007f);
+            taillamp[kind]=car.Hit(Face.Rear,V(kind==1?x1-.12f:(inner+x1)*.5f,t+up*.65f));
             car.Sheet(Coat.Blinker,Face.Rear,Line(kind==1?x1-.16f:inner,t,x1,t),Line(kind==1?x1-.16f:inner,t+up*.26f,x1,t+up*.26f),fine?4:2,2,.0085f);
             if(kind==1) car.Band(Coat.Red,Face.Rear,.013f,.0075f,V(0,t+up-.008f),V(inner,t+up-.008f));
             float py=kind==0?.24f:kind==1?.26f:kind==2?.30f:.34f;
@@ -356,8 +363,8 @@ namespace Midnight
             car.Sheet(Coat.Glass,Face.Front,Line(0,1.00f,.88f,1.02f),Line(0,1.84f,.82f,1.82f),fine?9:4,fine?6:3,.007f);
             car.Sheet(Coat.Gloss,Face.Front,Line(0,1.98f,.70f,1.98f),Line(0,2.25f,.68f,2.25f),fine?6:3,2,.004f);
             car.Sheet(Coat.Glass,Face.Rear,Line(0,1.12f,.80f,1.12f),Line(0,1.80f,.78f,1.80f),fine?7:3,fine?4:2,.006f);
-            Front(car,.30f,.90f,.44f,.20f,fine);
-            Rear(car,.42f,.93f,.54f,.52f,.30f,fine);
+            Front(car,5,.30f,.90f,.44f,.20f,fine);
+            Rear(car,5,.42f,.93f,.54f,.52f,.30f,fine);
             Mirrors(car,1.12f,1.34f,3.12f,1.5f);
             if(!fine) return;
             car.Band(Coat.Matte,Face.Right,.012f,.004f,V(2.30f,.06f),V(2.30f,1.0f));
@@ -367,20 +374,22 @@ namespace Midnight
         }
 
         // Lamps of the big vehicles: middle of the front lamp and its half size.
-        static void Front(CarShape car,float inner,float outer,float y,float tall,bool fine)
+        static void Front(CarShape car,int kind,float inner,float outer,float y,float tall,bool fine)
         {
             float a=Mathf.Max(inner,outer-.34f);
             car.Sheet(Coat.Gloss,Face.Front,Line(a-.05f,y-.04f,outer+.02f,y-.04f),Line(a-.05f,y+tall+.03f,outer+.02f,y+tall+.03f),fine?5:2,2,.004f);
             car.Sheet(Coat.White,Face.Front,Line(a,y,outer-.10f,y),Line(a,y+tall*.62f,outer-.10f,y+tall*.62f),fine?4:2,2,.008f);
+            headlamp[kind]=car.Hit(Face.Front,V((a+outer-.10f)*.5f,y+tall*.31f));
             car.Sheet(Coat.Blinker,Face.Front,Line(outer-.085f,y,outer,y),Line(outer-.085f,y+tall*.62f,outer,y+tall*.62f),2,2,.008f);
             car.Sheet(Coat.Matte,Face.Front,Line(0,.0f,outer-.12f,.0f),Line(0,.22f,outer-.12f,.22f),fine?7:3,2,.004f);
             Plate(car,.30f,car.L.Nose[.30f]+.014f,fine);
         }
-        static void Rear(CarShape car,float y,float outer,float tall,float plate,float bumper,bool fine)
+        static void Rear(CarShape car,int kind,float y,float outer,float tall,float plate,float bumper,bool fine)
         {
             float a=outer-.14f;
             car.Sheet(Coat.Gloss,Face.Rear,Line(a-.02f,y-.02f,outer+.01f,y-.02f),Line(a-.02f,y+tall+.02f,outer+.01f,y+tall+.02f),2,2,.004f);
             car.Sheet(Coat.Brake,Face.Rear,Line(a,y+tall*.42f,outer-.01f,y+tall*.42f),Line(a,y+tall,outer-.01f,y+tall),2,2,.008f);
+            taillamp[kind]=car.Hit(Face.Rear,V((a+outer)*.5f,y+tall*.71f));
             car.Sheet(Coat.Blinker,Face.Rear,Line(a,y,outer-.01f,y),Line(a,y+tall*.36f,outer-.01f,y+tall*.36f),2,2,.008f);
             car.Sheet(Coat.Matte,Face.Rear,Line(0,.03f,outer-.07f,.03f),Line(0,bumper,outer-.05f,bumper),fine?8:3,2,.006f);
             Plate(car,plate,-car.L.Tail[plate]-.014f,fine);
@@ -424,6 +433,7 @@ namespace Midnight
             foreach(int i in new[]{-1,0,1}) if(fine) Slab(car,Coat.Matte,new Vector3(.95f,.32f,i*1.2f),new Vector3(.02f,.27f,.03f));
             Slab(car,Coat.Matte,new Vector3(0,.16f,-3.60f),new Vector3(1.0f,.09f,.05f));
             car.Block(Coat.Brake,new Vector3(.82f,.42f,-3.69f),new Vector3(.13f,.07f,.03f),10,null,fine?5:3);
+            taillamp[6]=new Vector3(.82f,.42f,-3.72f);
             car.Block(Coat.Blinker,new Vector3(.62f,.42f,-3.69f),new Vector3(.06f,.07f,.03f),10,null,fine?5:3);
             Slab(car,Coat.Matte,new Vector3(.74f,.42f,-3.65f),new Vector3(.24f,.10f,.03f));
             Plate(car,.42f,-3.67f,fine);
@@ -435,7 +445,7 @@ namespace Midnight
             car.Sheet(Coat.Gloss,Face.Right,Line(1.98f,1.00f,3.24f,.96f),Line(2.02f,1.70f,2.98f,1.70f),fine?8:4,fine?4:2,.004f);
             car.Sheet(Coat.Glass,Face.Right,Line(2.04f,1.05f,3.18f,1.01f),Line(2.06f,1.66f,2.95f,1.66f),fine?8:4,fine?4:2,.008f);
             car.Sheet(Coat.Gloss,Face.Front,Line(0,.56f,.62f,.56f),Line(0,.86f,.66f,.86f),fine?6:2,2,.004f);
-            Front(car,.30f,.90f,.26f,.24f,fine);
+            Front(car,6,.30f,.90f,.26f,.24f,fine);
             Mirrors(car,1.13f,1.30f,3.14f,1.7f);
             if(!fine) return;
             for(int i=0;i<3;i++) car.Block(Coat.Metal,new Vector3(0,.62f+.09f*i,l.Nose[.7f]+.012f),new Vector3(.56f,.012f,.012f),8,null,4);
@@ -503,8 +513,8 @@ namespace Midnight
             car.Sheet(Coat.Saloon,Face.Rear,Line(0,2.68f,.98f,2.68f),Line(0,3.32f,.94f,3.32f),fine?7:3,fine?4:2,.009f);
             car.Sheet(Coat.Gloss,Face.Rear,Line(0,2.14f,.46f,2.14f),Line(0,2.52f,.46f,2.52f),fine?4:2,2,.005f);
             car.Sheet(Coat.Matte,Face.Rear,Line(0,.72f,.82f,.72f),Line(0,1.55f,.82f,1.55f),fine?6:2,fine?4:2,.004f);
-            Front(car,.62f,1.10f,.36f,.26f,fine);
-            Rear(car,.62f,1.17f,.72f,.42f,.30f,fine);
+            Front(car,7,.62f,1.10f,.36f,.26f,fine);
+            Rear(car,7,.62f,1.17f,.72f,.42f,.30f,fine);
             car.Block(Coat.Gloss,new Vector3(1.36f,2.02f,5.32f),new Vector3(.11f,.20f,.07f),4,null,fine?6:4);
             car.Block(Coat.Gloss,new Vector3(1.20f,2.22f,5.26f),new Vector3(.16f,.03f,.04f),4,null,fine?5:3);
             if(!fine) return;
