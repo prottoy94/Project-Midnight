@@ -34,11 +34,20 @@ namespace Midnight
             new Shot(0,.62f,0,46,5.4f,18,9,212,-90),            // Paint
             new Shot(.8f,.42f,0,8,4.5f,8,4,212,-90),            // Wheels
             new Shot(0,.42f,0,30,5.2f,14,3,212,-84),            // Underglow
-            new Shot(0,.95f,-1.7f,-46,3.5f,-8,13,212,-90)};     // Rear aero
+            new Shot(0,.90f,-1.7f,-46,4.2f,-8,13,52,-90),       // Rear aero
+            new Shot(0,.62f,0,38,5.0f,20,11,212,-90),           // Finish
+            new Shot(.8f,.42f,0,8,4.5f,8,4,212,-90),            // Wheel design
+            new Shot(.1f,.30f,1.75f,58,3.5f,12,6,52,-90),       // Front
+            new Shot(.6f,.30f,.1f,24,4.1f,10,5,212,-90),        // Side skirts
+            new Shot(0,.55f,.2f,44,5.6f,20,29,212,-90),         // Livery
+            new Shot(0,.55f,.2f,44,5.6f,20,29,212,-90),         // Livery colour
+            new Shot(0,.60f,0,Welcome,7.6f,18,8,52,-84)};       // Weight
+        // Six cars and their figures need more of the sheet, so the camera steps back.
+        static readonly Shot Lined=new Shot(0,.60f,0,Welcome,7.9f,18,8,52,-84);
         Shot shot;
         float table=Welcome;
         bool framed;
-        Shot Wanted=>stage==Stage.Workshop && !showCars?Views[Mathf.Min(slot,GarageBook.Aero)]:Whole;
+        Shot Wanted=>stage!=Stage.Workshop?Whole:showCars?Lined:Views[slot];
         bool OnShow=>stage!=Stage.Workshop || showCars;
 
         void StageStep(float dt)

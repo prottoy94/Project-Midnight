@@ -13,7 +13,7 @@ namespace Midnight
     internal static class CarMeshes
     {
         public const int Kind=25;
-        static readonly Task<CarShape>[] bodies=new Task<CarShape>[3];
+        static readonly Task<CarShape>[] bodies=new Task<CarShape>[GarageBook.Fleet];
         static readonly Dictionary<string,Mesh> ready=new Dictionary<string,Mesh>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -27,14 +27,36 @@ namespace Midnight
         static Mesh Get(string id,Func<CarShape> shape,bool paint,int model)
         {
             if(ready.TryGetValue(id,out var mesh) && mesh) return mesh;
-            return ready[id]=Pack(id,shape(),paint,model);
+            mesh=Pack(id,shape(),paint,model);
+            // A kit without painted pieces is asked for only once.
+            if(!mesh) missing.Add(id);
+            return ready[id]=mesh;
         }
         public static Mesh Body(int model,bool paint)=>Get((paint?"Coachwork ":"Fittings ")+model,()=>Start(model).Result,paint,model);
-        public static Mesh Aero(int model,bool paint)=>Get((paint?"Aero paint ":"Aero ")+model,()=>CarDesigns.Aero(model),paint,model);
-        public static Mesh Wheel(int model,bool left)=>Get((left?"Left wheel ":"Right wheel ")+model,
-            ()=>left?CarWheel.Build(model).Flip():CarWheel.Build(model),false,model);
+        // The front, side and rear kits.
+        public static Mesh Bolted(int slot,int model,int option,bool paint)
+        {
+            string id=$"Kit {slot} {model} {option}{(paint?" paint":"")}";
+            return missing.Contains(id)?null:Get(id,()=>slot==GarageBook.Front?CarDesigns.Front(model,option):
+                slot==GarageBook.Sides?CarDesigns.Sides(model,option):CarDesigns.Aero(model,option),paint,model);
+        }
+        static readonly HashSet<string> missing=new HashSet<string>();
+        public static Mesh Wheel(int design,bool left)=>Get((left?"Left wheel ":"Right wheel ")+design,
+            ()=>left?CarWheel.Build(design).Flip():CarWheel.Build(design),false,0);
         public static Mesh Brake(bool left)=>Get(left?"Left brake":"Right brake",
             ()=>left?CarWheel.Brakes().Flip():CarWheel.Brakes(),false,0);
+
+        // Builds everything a car is made of, for cars that appear while somebody drives.
+        public static void Ready(int model,ulong bits)
+        {
+            foreach(bool paint in new[]{true,false})
+            {
+                Body(model,paint);
+                foreach(int slot in new[]{GarageBook.Front,GarageBook.Sides,GarageBook.Aero})
+                    if(GarageBook.Level(bits,slot)>0) Bolted(slot,model,GarageBook.Level(bits,slot),paint);
+            }
+            foreach(bool left in new[]{true,false}) { Wheel(GarageBook.Rim(model,bits),left);Brake(left); }
+        }
 
         // All four wheels and brakes of a car that never moves.
         public static Mesh Parked(int model)=>Get("Parked wheels "+model,()=>
@@ -57,7 +79,9 @@ namespace Midnight
             var normal=new List<Vector3>();
             var finish=new List<Color32>();
             var index=new List<int>();
-            float roof=model==0?.98f:model==1?.815f:1.05f,seat=model==0?-.20f:model==1?-.42f:-.14f;
+            var c=GarageBook.Current.cars[model];
+            var inside=new Color32((byte)Mathf.RoundToInt(c.roof*200),(byte)Mathf.RoundToInt((c.seat+1)*127),(byte)(c.rows>1?255:0),0);
+            var plate=new Color32((byte)Mathf.RoundToInt(c.plate*500),(byte)model,0,0);
             for(int k=0;k<shape.Parts.Length;k++)
             {
                 if((k==(int)Coat.Paint)!=paint) continue;
@@ -72,9 +96,9 @@ namespace Midnight
                         at.Add(part.At[i]);
                         normal.Add(part.Normal[i]);
                         // Glass carries the cabin layout. Plates carry their height and number.
-                        finish.Add(k==(int)Coat.Plate?new Color32((byte)(model==0?170:model==1?150:190),(byte)model,0,(byte)k):
-                            new Color32((byte)Mathf.RoundToInt(roof*200),(byte)Mathf.RoundToInt((seat+1)*127),
-                            (byte)(model==1?0:255),(byte)k));
+                        var told=k==(int)Coat.Plate?plate:inside;
+                        told.a=(byte)k;
+                        finish.Add(told);
                         map[i]=at.Count;
                     }
                     index.Add(map[i]-1);

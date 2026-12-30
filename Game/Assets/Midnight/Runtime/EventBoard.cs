@@ -83,7 +83,7 @@ namespace Midnight
                 Sign.Box(48,y+7,44,24,6,shut?Sign.Fade(LineOf(c.Spec.path),.5f):LineOf(c.Spec.path));
                 Sign.Text(70,y+19,c.Spec.id,15,Sign.Ink,0,6);
                 Sign.Fit(106,y+19,c.Spec.title,20,196,text);
-                string kind=crew && !quick?"Crew race":c.Trial?"Time trial":c.Spec.format;
+                string kind=crew && !quick?"Crew race":RuleName(c);
                 Sign.Text(312,y+20,kind,16,value);
                 Sign.Text(498,y+20,(c.Circuit?c.Spec.laps+" x ":"")+Km(c.Length),16,value,1);
                 float mark=542;
@@ -105,13 +105,13 @@ namespace Midnight
             Sign.Text(640,461,s.id,18,Sign.Ink,0,6);
             Sign.Fit(682,461,s.title,32,330,Sign.White,-1,5.6f);
             int best=Data.Best(s.RecordKey);
-            float bw=Sign.Text(1216,462,best>0?TimeLabel(best):"No time yet",19,best>0?Sign.Amber:Sign.Mist,1);
+            float bw=Sign.Text(1216,462,best>0?Result(s,best):s.Points?"No score yet":"No time yet",19,best>0?Sign.Amber:Sign.Mist,1);
             if(best>0) Sign.Text(1208-bw,462,"Best",16,Sign.Mist,1);
             Diagram(chosen,632,503,560,-1,12);
 
             Climb(chosen,614,528,250,52);
             Sign.Text(614,598,chosen.Altitude<1?"Level all the way":$"{chosen.Altitude:0} m of climb",16,Sign.Mist);
-            string shape=chosen.Trial?"Time trial":s.format=="Circuit"?(s.laps==1?"1 lap":s.laps+" laps"):"Sprint";
+            string shape=chosen.Trial?RuleName(chosen):s.format=="Circuit"?(s.laps==1?"1 lap":s.laps+" laps"):"Sprint";
             Sign.Text(888,540,$"{shape}, {Km(chosen.Total)}",20,Sign.White);
             Sign.Text(1216,540,NightOptions.Name(Preferences.weather>0?(Sky)(Preferences.weather-1):s.Weather),19,Sign.Mist,1);
             if(chosen.Trial)
@@ -123,7 +123,7 @@ namespace Midnight
                     Sign.Disc(mx,572,6.5f,i==0?Sign.Amber:i==1?Sign.Mist:Sign.Lines[11]);
                     Sign.Text(mx+13,572,TimeLabel((int)(s.gold*(1000+(i==0?0:i==1?100:250)))).Substring(0,8),16,Sign.White);
                 }
-                Sign.Text(888,598,"Run alone against the clock.",16,Sign.Mist);
+                Sign.Text(888,598,s.Rule==RaceRule.Countdown?"Run alone. The clock counts down.":"Run alone against the clock.",16,Sign.Mist);
             }
             else
             {
@@ -139,7 +139,7 @@ namespace Midnight
             }
             bool crewRace=selected%4==3;
             int reward=Data.Qualified(selected)?0:crewRace?Catalog.crewBonus:Catalog.firstClear;
-            string goal=quick?"Start from "+CityRoads.Name(s.path[0])+" and follow the signs.":locked!=""?locked:
+            string goal=quick && s.Rule!=RaceRule.Race?RuleHelp[(int)s.Rule]:quick?"Start from "+CityRoads.Name(s.path[0])+" and follow the signs.":locked!=""?locked:
                 reward==0?$"Replay for {book.prizes[3]} to {book.prizes[0]} credits.":
                 (crewRace?"Win":chosen.Trial?"Take bronze or better":"Reach the podium")+$" for {reward} extra credits.";
             Sign.Fit(614,636,goal,18,380,locked==""?Sign.White:Sign.Alert);

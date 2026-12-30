@@ -62,6 +62,9 @@ namespace Midnight
         {
             loading=true;
             NightMenu.Begin(testing);
+            // Exercise both lighting paths in the extracted preview, without
+            // reading or writing the driver's preferences.
+            if(smoke && !returned) NightOptions.Current.timeOfDay=3;
             if(!Curtain.Up) Curtain.Raise(false);
             var view=GetComponent<Camera>();
             int seen=view.cullingMask;
@@ -177,6 +180,15 @@ namespace Midnight
             }
             if (!atTrack)
             {
+                float day=Shader.GetGlobalVector("_HarbourSun").w;
+                if(!Mathf.Approximately(day,returned?0:1))
+                {
+                    Debug.LogError("MIDNIGHT SMOKE FAILED: unexpected sunlight on the title");
+                    switching=true;
+                    Farewell.Leave(2);
+                    return;
+                }
+                Debug.Log("MIDNIGHT SKY "+(returned?"Night":"Day"));
                 if (!returned) { Switch(); return; }
                 Debug.Log("MIDNIGHT SMOKE PASS");
                 switching = true;

@@ -1,21 +1,97 @@
 {
   "cars": [
-    {"id":"kite","name":"Kite RS","body":"Compact hatch","drive":"FWD","price":0,"mass":1220,"torque":1060,"brake":2020,"front":1.18,"rear":1.25,"spring":37500,"axle":2.61,"track":1.64,"length":4.18,"height":0.99,"exhaust":1.0},
-    {"id":"veil","name":"Veil S2","body":"Sport coupe","drive":"RWD","price":2400,"mass":1280,"torque":1190,"brake":2160,"front":1.26,"rear":1.13,"spring":41000,"axle":2.67,"track":1.68,"length":4.47,"height":0.82,"exhaust":1.19},
-    {"id":"sumit","name":"Sumit GT","body":"Turbo saloon","drive":"AWD","price":4200,"mass":1540,"torque":1450,"brake":2310,"front":1.24,"rear":1.36,"spring":47500,"axle":2.86,"track":1.70,"length":4.76,"height":1.05,"exhaust":0.86}
+    {"id":"kite","name":"Kite RS","body":"Compact hatch","drive":"FWD","price":0,"mass":1220,"torque":1060,"brake":2020,"front":1.18,"rear":1.25,"spring":37500,"axle":2.61,"track":1.64,"length":4.18,"height":0.99,"exhaust":1.0,"cabin":1.95,"back":-0.19,"balance":0.04,"roof":0.98,"seat":-0.2,"rows":2,"plate":0.17,"electric":false,"wing":"Roof blade","note":"Light and predictable. Front wheels pull through the turn."},
+    {"id":"veil","name":"Veil S2","body":"Sport coupe","drive":"RWD","price":2400,"mass":1280,"torque":1190,"brake":2160,"front":1.26,"rear":1.13,"spring":41000,"axle":2.67,"track":1.68,"length":4.47,"height":0.82,"exhaust":1.19,"cabin":1.95,"back":-0.38,"balance":-0.04,"roof":0.815,"seat":-0.42,"rows":1,"plate":0.15,"electric":false,"wing":"Ducktail","note":"Rear drive rewards a gentle throttle on exits."},
+    {"id":"sumit","name":"Sumit GT","body":"Turbo saloon","drive":"AWD","price":4200,"mass":1540,"torque":1450,"brake":2310,"front":1.24,"rear":1.36,"spring":47500,"axle":2.86,"track":1.7,"length":4.76,"height":1.05,"exhaust":0.86,"cabin":2.2,"back":-0.19,"balance":0.04,"roof":1.05,"seat":-0.14,"rows":2,"plate":0.19,"electric":false,"wing":"Touring wing","note":"Heavier body. All four wheels share the launch."},
+    {"id":"inro","name":"Inro E","body":"Electric city car","drive":"RWD","price":1500,"mass":1120,"torque":930,"brake":1900,"front":1.24,"rear":1.27,"spring":34000,"axle":2.44,"track":1.58,"length":3.72,"height":1.13,"exhaust":1.5,"cabin":2.35,"back":-0.25,"balance":0.02,"roof":1.12,"seat":-0.14,"rows":2,"plate":0.185,"electric":true,"wing":"Sun visor","note":"Tiny and quiet. It turns on a coin and slips through gaps."},
+    {"id":"tarn","name":"Tarn X","body":"Electric crossover","drive":"AWD","price":5600,"mass":1980,"torque":1890,"brake":3000,"front":1.2,"rear":1.3,"spring":58000,"axle":2.92,"track":1.7,"length":4.7,"height":1.29,"exhaust":1.32,"cabin":2.7,"back":-0.4,"balance":0.0,"roof":1.27,"seat":-0.16,"rows":2,"plate":0.36,"electric":true,"wing":"Roof wing","note":"Tall and heavy, with a strong, silent shove from low speed."},
+    {"id":"nacre","name":"Nacre R","body":"Mid-engined hypercar","drive":"AWD","price":9800,"mass":1390,"torque":1580,"brake":2700,"front":1.36,"rear":1.42,"spring":52000,"axle":2.72,"track":1.74,"length":4.58,"height":0.78,"exhaust":1.34,"cabin":1.8,"back":-0.1,"balance":-0.05,"roof":0.765,"seat":-0.18,"rows":1,"plate":0.085,"electric":false,"wing":"Tail blade","note":"The engine sits behind you. Very low, very quick, very direct."}
   ],
   "slots": [
-    {"name":"Tyres","a":"Sport","b":"Track","one":600,"two":1100,"mask":7,"note":"More grip makes slides harder to start."},
-    {"name":"Brakes","a":"Vented","b":"Race","one":450,"two":880,"mask":7,"note":"Firmer pedal and more bite under braking."},
-    {"name":"Engine","a":"Street","b":"Club","one":850,"two":1650,"mask":7,"note":"Extra torque can break traction on corner exits."},
-    {"name":"Suspension","a":"Sport","b":"Coilovers","one":550,"two":990,"mask":7,"note":"Stiffer springs give a firmer ride over crests."},
-    {"name":"Boost","a":"Pulse","b":"Surge","one":700,"two":1350,"mask":7,"note":"Hold Shift on straights. Lift to recharge."},
-    {"name":"Paint","a":"Rose","b":"Lagoon","one":0,"two":0,"mask":7,"note":"Body colour only. No change to handling."},
-    {"name":"Wheels","a":"Bronze","b":"Graphite","one":280,"two":380,"mask":7,"note":"Light alloy finish. Tyre radius stays fixed."},
-    {"name":"Underglow","a":"Ice","b":"Violet","one":350,"two":400,"mask":7,"note":"Illuminated sills and light under the chassis."},
-    {"name":"Rear aero","a":"Roof blade","b":"","one":420,"two":0,"mask":1,"note":"Roof mounts for the Kite RS only."},
-    {"name":"Rear aero","a":"Ducktail","b":"","one":460,"two":0,"mask":2,"note":"Tailgate lip for the Veil S2 only."},
-    {"name":"Rear aero","a":"Touring wing","b":"","one":520,"two":0,"mask":4,"note":"Boot mounts for the Sumit GT only."}
+    {"name":"Tyres","stock":"Stock","tone":"","note":"More grip makes slides harder to start.","options":[
+      {"name":"Sport","price":600},
+      {"name":"Track","price":1100}]},
+    {"name":"Brakes","stock":"Stock","tone":"","note":"Firmer pedal and more bite under braking.","options":[
+      {"name":"Vented","price":450},
+      {"name":"Race","price":880}]},
+    {"name":"Engine","stock":"Stock","tone":"","note":"Extra torque can break traction on corner exits.","options":[
+      {"name":"Street","price":850},
+      {"name":"Club","price":1650}]},
+    {"name":"Suspension","stock":"Stock","tone":"","note":"Stiffer springs give a firmer ride over crests.","options":[
+      {"name":"Sport","price":550},
+      {"name":"Coilovers","price":990}]},
+    {"name":"Boost","stock":"Stock","tone":"","note":"Hold Shift on straights. Lift to recharge.","options":[
+      {"name":"Pulse","price":700},
+      {"name":"Surge","price":1350}]},
+    {"name":"Paint","stock":"Amber","tone":"FF9836","note":"Body colour only. No change to handling.","options":[
+      {"name":"Rose","price":0,"tone":"F03676"},
+      {"name":"Lagoon","price":0,"tone":"46DFC9"},
+      {"name":"Cobalt","price":0,"tone":"1F4FD8"},
+      {"name":"Crimson","price":0,"tone":"C4161C"},
+      {"name":"Snow","price":0,"tone":"EEF1F5"},
+      {"name":"Midnight","price":0,"tone":"12151D"},
+      {"name":"Silver","price":0,"tone":"B9C2CC"},
+      {"name":"Lime","price":0,"tone":"C8F02E"},
+      {"name":"Violet","price":0,"tone":"7A3FF2"},
+      {"name":"Gold","price":0,"tone":"E5B22E"},
+      {"name":"Cedar","price":0,"tone":"1E5A3C"}]},
+    {"name":"Wheel colour","stock":"Silver","tone":"C3C8CE","note":"Light alloy finish. Tyre radius stays fixed.","options":[
+      {"name":"Bronze","price":280,"tone":"B97F42"},
+      {"name":"Graphite","price":380,"tone":"4A5058"},
+      {"name":"White","price":240,"tone":"F0F3F6"},
+      {"name":"Black","price":240,"tone":"1B1E24"},
+      {"name":"Gold","price":420,"tone":"E8B53A"},
+      {"name":"Crimson","price":380,"tone":"B3181C"},
+      {"name":"Lagoon","price":380,"tone":"38C9B8"}]},
+    {"name":"Underglow","stock":"None","tone":"0A1026","note":"Illuminated sills and light under the chassis.","options":[
+      {"name":"Ice","price":350,"tone":"35FFF2"},
+      {"name":"Violet","price":400,"tone":"B05AFF"},
+      {"name":"Rose","price":400,"tone":"FF3F9E"},
+      {"name":"Amber","price":350,"tone":"FFA22E"},
+      {"name":"Emerald","price":350,"tone":"3DFF86"},
+      {"name":"Moon","price":350,"tone":"DCE8FF"}]},
+    {"name":"Rear aero","stock":"None","tone":"","note":"The track wing presses the rear tyres down. The other is for looks.","options":[
+      {"name":"Own kit","price":420},
+      {"name":"Track wing","price":980}]},
+    {"name":"Finish","stock":"Gloss","tone":"","note":"How the paint catches the lamps. Colour stays the same.","options":[
+      {"name":"Metallic","price":300},
+      {"name":"Pearl","price":650},
+      {"name":"Satin","price":500},
+      {"name":"Chrome","price":1200}]},
+    {"name":"Wheel design","stock":"Original","tone":"","note":"A new pattern of spokes. Weight and tyres stay the same.","options":[
+      {"name":"Five blade","price":450,"cars":62},
+      {"name":"Split seven","price":450,"cars":61},
+      {"name":"Ten vane","price":480,"cars":59},
+      {"name":"Slot disc","price":420,"cars":55},
+      {"name":"Fork","price":520,"cars":47},
+      {"name":"Turbine","price":760,"cars":31},
+      {"name":"Mesh","price":680},
+      {"name":"Deep dish","price":820}]},
+    {"name":"Front","stock":"None","tone":"","note":"The splitter presses the front tyres down. The blade is for looks.","options":[
+      {"name":"Blade","price":240},
+      {"name":"Splitter","price":620}]},
+    {"name":"Side skirts","stock":"None","tone":"","note":"Low blades between the wheels. No change to handling.","options":[
+      {"name":"Slim","price":260},
+      {"name":"Wide","price":540}]},
+    {"name":"Livery","stock":"None","tone":"","note":"Cut film over the paint, in a second colour.","options":[
+      {"name":"Twin stripes","price":350},
+      {"name":"Side slash","price":320},
+      {"name":"Two tone","price":420},
+      {"name":"Hex fade","price":600},
+      {"name":"Harbour wave","price":600},
+      {"name":"Offset stripe","price":350}]},
+    {"name":"Livery colour","stock":"White","tone":"F2F4F7","note":"The second colour of a livery.","options":[
+      {"name":"Midnight","price":0,"tone":"12151D"},
+      {"name":"Crimson","price":0,"tone":"C4161C"},
+      {"name":"Gold","price":0,"tone":"E5B22E"},
+      {"name":"Cobalt","price":0,"tone":"1F4FD8"},
+      {"name":"Lime","price":0,"tone":"C8F02E"},
+      {"name":"Rose","price":0,"tone":"F03676"},
+      {"name":"Lagoon","price":0,"tone":"46DFC9"},
+      {"name":"Amber","price":0,"tone":"FF9836"}]},
+    {"name":"Weight","stock":"Stock","tone":"","note":"Less weight helps the launch, the brakes and every turn.","options":[
+      {"name":"Street","price":900},
+      {"name":"Race","price":1900}]}
   ],
   "crews":["Pier Nine","Scarlet Ridge","Crown Transit"],
   "firstClear":300,

@@ -1,5 +1,5 @@
-PROJECT MIDNIGHT    /    NEON TIDE
-Windows x64    |    Phase 11c preview    |    Single player
+PROJECT MIDNIGHT    /    LIVING SKIES
+Windows x64    |    Phase 13.5 preview    |    Single player
 
 Extract the whole ZIP to a writable folder. Keep Midnight.exe with its
 neighbouring files. Open Midnight.exe. No Unity installation is needed.
@@ -7,7 +7,7 @@ A picture of the tram line shows how far the city is built. The first
 start on a PC takes longer, because the graphics card prepares the city
 once. Later starts are quicker.
 
-YOUR FIRST NIGHT
+YOUR FIRST DRIVE
 Press Enter to visit Garage Quay, Enter for Career and Enter to start
 Quay Lights. Drive two laps through the gates. The sign at the top of the
 screen shows the next turn and how far away it is. It lights up when the
@@ -39,6 +39,17 @@ turn symbols, high contrast and driving assists. High contrast makes
 every sign solid with a stronger outline. Steady camera and Reduce
 flashes also stop the garage turntable. Steering and braking assists use the
 marked route during races. You are always in control of the accelerator.
+
+Time of day sets the light in the title, garage, free drive and races.
+Choose Night, Sunrise, Morning, Day, Golden hour, Sunset or Twilight to
+hold the light there. Cycle starts just after dawn and runs through a
+day and night in 24 minutes. Pausing your drive stops the clock.
+Fresh settings start in Day. Earlier settings keep Night until changed.
+
+Volumetric lighting shows light passing through the air. Try Golden hour
+in Dry weather, or drive in Mist at Night to see the headlights. Auto
+uses Full on High and Soft on Low. Choose Soft for fewer samples or Off
+to keep the shadows and skip the beams.
 
 Weather picks what falls from the sky. Changing, the usual choice, gives
 every event its own weather and lets free drive move from one kind to
@@ -85,24 +96,86 @@ mark per route adds 300. The first win per crew challenge adds 650.
 After the finale, replay any race, build your collection or drive home.
 
 MY CARS AND CUSTOMISE
-Start in the front-drive Kite RS. Under My cars, preview the rear-drive
-Veil S2 or all-wheel-drive Sumit GT. Press Enter to buy and drive.
-Select Customise to tune your active car. Up and Down select a category.
-Left and Right preview options. The car turns to show the part, and the
-bars compare your car now with the car after the change. White is what
-you have, mint is a gain and pink is a loss. Enter buys and fits the part.
-G discards any unconfirmed preview. Choose Stock or Amber to restore the
-original. Owned parts stay with each car and are free to refit. Purchases
-are final. You can finish the career without buying anything.
+You start in the Kite RS. Five more cars wait under My cars:
+
+   Kite RS     Front drive        Yours from the start
+   Inro E      Rear drive         1,500    Small, electric, very nimble
+   Veil S2     Rear drive         2,400    Coupe that likes to slide
+   Sumit GT    All-wheel drive    4,200    Calm and quick everywhere
+   Tarn X      All-wheel drive    5,600    Tall, heavy, electric, strong
+   Nacre R     All-wheel drive    9,800    Engine in the middle, most grip
+
+Pick a car to see it on the turntable. The bars compare it with the car
+you drive. Press Enter to buy and drive. The electric cars have one gear
+and hum instead of roar.
+
+Select Customise to change your active car. Tab or RB turns between three
+shelves. Up and Down select a part, Left and Right preview its options.
+
+   Power    Tyres, brakes, engine, suspension, boost, weight
+   Body     Front, side skirts, rear aero, wheel design
+   Style    Paint, finish, livery, livery colour, wheel colour, underglow
+
+White bars show what you have, mint is a gain and pink is a loss. Enter
+buys and fits the part. G discards an unconfirmed preview. The first
+option always restores the original. Owned parts stay with each car and
+are free to refit. Purchases are final. You can finish the career without
+buying anything.
+
+A splitter and a track wing press the car onto the road, and more so the
+faster you go. They cost a little top speed. Two pairs belong together
+or do not fit: the track wing needs the splitter, because a tall wing
+alone makes the nose light, and race brakes are too large for deep dish
+wheels. The line under the options says so before you pay. All other
+body parts, finishes and liveries are for looks only.
+
+An older save opens as it is. A car with the former street kit keeps it
+as its own rear wing and front blade.
 
 QUICK RACE AND FREE DRIVE
 Press M from the main menu or garage to open every route. Quick races
 save personal bests without affecting career progress or credits.
-Press Tab or RB to cycle filters. Outer roads lists 22 extra events.
-From All events on a pad, press LB once to reach Outer roads. Try R13
+Press Tab or RB to cycle filters. Outer roads lists 28 extra events.
+From All events on a pad, press LB twice to reach Outer roads. Try R13
 Silk Circuit in the Old Quarter or R18 Eastbound along the coast. R03,
-R06, R09, R16, R19, R22, R25, R29 and R34 are solo time trials. The
+R06, R09, R16, R19, R22, R25, R29 and R34 are solo time trials.
+Special rules lists the six events that are scored in another way. The
 twelve career events and their unlock requirements are unchanged.
+
+HIGH BEAM    /    RIVALS, DUELS AND SPEED CAMERAS
+The nine drivers of the three crews are out on the streets now, each in
+their own car with their own parts and colours. Choose Free drive and
+look for a red dot on the round map. Two of them are about at a time.
+
+Drive up close and flash your lights: Enter, or D-pad Down on a pad. If
+the hazard lights answer, the duel is on. It starts on the road where
+you met and leads somewhere new every time, two to four kilometres.
+
+   You win by finishing first, or by pulling 200 metres ahead.
+   The bar at the top left shows who leads and by how much.
+   Afterwards you are back where you called them out.
+
+A duel uses the cars as they are, so parts count. Nori and Kai are the
+easy ones, Sol, Kei and Rin the hard ones. Wins are saved. Duels pay no
+credits and cost none.
+
+Twelve speed cameras hang over long straights, on slim gantries with a
+mint line on the road. Drive through in either direction. 110, 140 and
+170 km/h give one, two and three stars, and your best speed is saved.
+
+Open the city map with Tab and press Q for the fourth list, Rivals. It
+shows who you have beaten and your best speed at every camera.
+
+Six events play by new rules. Find them under Quick race, Special rules,
+or at their start lines and meets in the city.
+
+   Knockout        R35 Gate Crashers, R36 Glass Cut
+                   After every lap the last car is out.
+   Countdown       R37 Borrowed Time, R38 Last Boarding Call
+                   The clock runs down. Every junction adds seconds.
+   Speed cameras   R39 Say Cheese, R40 Skyway Portrait
+                   Five cameras. The highest total wins, not the first
+                   car home.
 
 NEON TIDE    /    THE CYBERPUNK DISTRICT
 A new city lies in the sea in the south-west of the map, beyond
@@ -132,7 +205,7 @@ between them in lanes, and whales of light swim over Neon Canyon.
 Traffic, weather and the roads work as in the rest of the city.
 Everything beside the road is scenery behind the rail.
 
-Under Quick race, Outer roads now ends with three routes here: R32 Neon
+Under Quick race, Outer roads has three routes here: R32 Neon
 Canyon, R33 Electric Dream and the solo trial R34 Upper City. A new crew
 meets below Aurora Deck.
 
@@ -162,8 +235,8 @@ Start lines    Two lit posts and a chequered band across the road mark
                where a race begins. Every race has one.
 Meets          Eight crews park their cars under strings of lights. Each
                meet offers all the races of its crew. A bay is kept free.
-Shops          Five workshops, each for its own parts: tyres and wheels,
-               paint and glow, engine and boost, brakes and springs, aero.
+Shops          Five workshops, each for its own parts. Together they sell
+               everything that Garage Quay sells.
 
 Stop at a start line or in a meet and a card appears. Left and Right
 choose the race, C or D-pad Down changes rival pace, Enter or A starts.
@@ -205,10 +278,11 @@ junction. Press Enter or A to set your destination and resume. Tab or
 LB cancels the change. Your car is the pink arrow, the route is mint.
 Every district has its own line colour, listed below the map. The city
 map faces north. Directions update as you change roads.
-Q and E or RB switch between three lists: stops, races, and meets and
-shops. Follow the destination signs and the lit arrows on the road at
-each junction. If you drive past a start line, the sign says turn around.
-The flyover above E and tunnel below H connect at their ends only.
+Q and E or RB switch between four lists: stops, races, meets and shops,
+and rivals. Follow the destination signs and the lit arrows on the road
+at each junction. If you drive past a start line, the sign says turn
+around. The flyover above E and tunnel below H connect at their ends
+only.
 
 Try O for Akari Pass, J for Old Town, T for Breakwater or V for Terminal
 One. All streets are open immediately. Start races from the garage, the
@@ -283,8 +357,8 @@ other. The crest road from 6 past 8 to 9 is the fast way along the top.
 It ends at Crane Saddle, and Akari Pass lies one road farther on.
 
 Mist collects over the water and between the slopes. Drive from the lake
-to the crest to rise above it. Under Quick race, Outer roads now ends
-with four routes here: R28 Crest Line, R29 Falling Water, R30 Mirror
+to the crest to rise above it. Under Quick race, Outer roads has
+four routes here: R28 Crest Line, R29 Falling Water, R30 Mirror
 Moon and R31 Ribbon of Light. The boats, the pavilion and the paths are
 scenery behind the rail.
 
@@ -375,6 +449,7 @@ R                 Recover at the last checkpoint
 T                 Restart the event
 P or Esc          Pause. The menu can restart, open the map or leave.
 F                 Leave the event and drive freely
+Enter             Flash your lights at a rival in free drive
 G                 Return to Garage Quay
 F3                Toggle racing line and checkpoint details
 Esc               One screen back. On the title screen it quits.
@@ -383,9 +458,9 @@ On a gamepad, steer with the left stick, use the triggers for pedals and
 the bottom face button for handbrake or confirmation. Use the D-pad to
 choose garage options. The top face button recovers the car on the road
 or closes a preview. The right shoulder button activates boost. On the
-road D-pad Up opens the garage, Left changes songs, and Right toggles the
-racing line. Start or B pauses. X restarts. In menus B goes back one
-screen.
+road D-pad Up opens the garage, Down flashes the lights at a rival, Left
+changes songs, and Right toggles the racing line. Start or B pauses. X
+restarts. In menus B goes back one screen.
 
 HANDLING LAB
 Press H on the main menu. Drive clockwise between the coloured lines.
@@ -401,6 +476,7 @@ garage.pm.bak. If saving fails, check folder permissions and free space.
 Retry from the results screen before leaving.
 
 New career asks before replacing your progress. Back up PlayerData first.
-This preview includes three cars, 34 events, free drive with traffic, a
-test track, eight meets, five shops and four songs. Decorative scenery
+This preview includes six cars, 40 events, nine rivals to duel, twelve
+speed cameras, free drive with traffic, a test track, eight meets, five
+shops and four songs. Decorative scenery
 is non-solid. There is no online mode.

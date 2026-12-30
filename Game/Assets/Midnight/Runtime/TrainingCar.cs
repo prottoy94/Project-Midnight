@@ -13,13 +13,14 @@ namespace Midnight
         [Range(.1f,.8f)] public float suspensionTravel = .22f;
         public float springRate = 37500, damping = 4800;
         public bool Slide { get; private set; }
-        public float ForwardSpeed => Vector3.Dot(body.linearVelocity, transform.forward);
-        public float Speed => body.linearVelocity.magnitude;
-        public Vector3 Velocity => body.linearVelocity;
-        public float SlipAngle => Mathf.Atan2(Vector3.Dot(body.linearVelocity, transform.right),
+        public float ForwardSpeed => Vector3.Dot(Velocity, transform.forward);
+        public float Speed => Velocity.magnitude;
+        public Vector3 Velocity => carried?drift:body.linearVelocity;
+        public float SlipAngle => Mathf.Atan2(Vector3.Dot(Velocity, transform.right),
             Mathf.Max(1, Mathf.Abs(ForwardSpeed))) * Mathf.Rad2Deg;
         public int Gear => drive.Gear;
-        public float Rev => drive.Rev(ForwardSpeed);
+        // An electric car has one gear, so its gauge follows the road speed.
+        public float Rev => Electric?Mathf.Clamp01(Mathf.Abs(ForwardSpeed)/62):drive.Rev(ForwardSpeed);
         public int ContactCount { get; private set; }
 
         Rigidbody body;
@@ -70,10 +71,49 @@ namespace Midnight
         }
 
         public void TogglePreset() => Slide = !Slide;
-        public Vector3 Centre => body.position;
+        public Vector3 Centre => carried?transform.position:body.position;
         public void ResetCar() => Place(TrainingGround.Grid,Quaternion.identity);
+        // A driver of the city's traffic carries the car: no springs, no engine and nothing to bump into.
+        // The wheels turn with the road and hang as low as those of a car that stands on its springs.
+        bool carried,slowing;
+        Vector3 drift;
+        float spin,lock_;
+        static float hang=-.07f;
+        public bool Carried=>carried;
+        internal void Carry(bool on)
+        {
+            if(carried==on) return;
+            carried=on;
+            if(on) { body.linearVelocity=body.angularVelocity=drift=Vector3.zero; }
+            body.isKinematic=on;
+            body.interpolation=on?RigidbodyInterpolation.None:RigidbodyInterpolation.Interpolate;
+            lower.enabled=upper.enabled=!on;
+            foreach(var tyre in tyres) tyre.enabled=!on;
+        }
+        internal void Ride(Vector3 road,Quaternion turn,Vector3 velocity,float steer,bool braking,float dt)
+        {
+            drift=velocity;
+            slowing=braking;
+            lock_=steer*Mathf.Rad2Deg;
+            spin=Mathf.Repeat(spin+Vector3.Dot(velocity,turn*Vector3.forward)*dt/Radius*Mathf.Rad2Deg,360);
+            transform.SetPositionAndRotation(road+turn*Vector3.up*(Radius-hang),turn);
+            HangWheels();
+            UpdateLamps();
+        }
+        void HangWheels()
+        {
+            for(int i=0;i<4;i++)
+            {
+                var at=tyres[i].transform.localPosition;
+                at.x-=(i%2==0?-1:1)*CarDesigns.Inset;at.y=hang;
+                wheels[i].SetPositionAndRotation(transform.TransformPoint(at),
+                    transform.rotation*Quaternion.Euler(0,i<2?lock_:0,0)*Quaternion.Euler(spin,0,0));
+            }
+        }
+
         public void Place(Vector3 position,Quaternion rotation)
         {
+            Carry(false);
             body.position = position;
             body.rotation = rotation;
             body.linearVelocity = Vector3.zero;
@@ -119,6 +159,7 @@ namespace Midnight
         public void Apply(DriverCommand cmd, bool stop)
         {
             if(loose) Loose(false);
+            Press();
             drive.Step(cmd,ForwardSpeed,Time.fixedDeltaTime);
             held=stop;
             Boosting=!stop && cmd.Boost && !cmd.Handbrake && drive.Drive>.05f &&
@@ -146,16 +187,30 @@ namespace Midnight
             }
         }
 
+        // Large blades press the car down as it gains speed and hold it back a little.
+        // Cars without them feel no extra force at all.
+        void Press()
+        {
+            if(tune.Drag<=0 || ContactCount<2) return;
+            Vector3 v=body.linearVelocity,down=-transform.up;
+            float speed=ForwardSpeed,push=speed>0?speed*speed:0,half=tune.Model.axle*.5f;
+            if(tune.PressFront>0) body.AddForceAtPosition(down*(tune.PressFront*push),transform.TransformPoint(0,-.1f,half));
+            if(tune.PressRear>0) body.AddForceAtPosition(down*(tune.PressRear*push),transform.TransformPoint(0,-.1f,-half));
+            body.AddForce(v*(-tune.Drag*v.magnitude));
+        }
+
         void LateUpdate()
         {
             UpdateFootprint();
-            for(int i=0;i<4;i++)
+            if(carried) HangWheels();
+            else for(int i=0;i<4;i++)
             {
                 tyres[i].GetWorldPose(out Vector3 pos, out Quaternion rot);
                 // The tyre stands just inside the wing it belongs to.
                 pos-=transform.right*((i%2==0?-1:1)*CarDesigns.Inset);
                 wheels[i].SetPositionAndRotation(pos,rot);
             }
+            if(hero && ContactCount==4 && Speed<.2f) hang=transform.InverseTransformPoint(wheels[0].position).y;
             UpdateLamps();
         }
     }

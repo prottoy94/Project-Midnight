@@ -11,6 +11,54 @@ namespace Midnight.Tests
     {
         static readonly Sky[] All=(Sky[])Enum.GetValues(typeof(Sky));
 
+        [Test]
+        public void TimeAndLightSettingsRoundTripAndKeepOldNights()
+        {
+            string old=JsonUtility.ToJson(new NightOptions{weather=3})
+                .Replace(",\"timeOfDay\":0","").Replace(",\"volumetrics\":0","");
+            StringAssert.DoesNotContain("timeOfDay",old);
+            var o=NightOptions.Parse(old);
+            Assert.AreEqual("Night",NightOptions.Times[o.timeOfDay]);
+            Assert.AreEqual(3,o.weather);
+            Assert.AreEqual(20,o.Samples);
+            o.high=false;
+            Assert.AreEqual(8,o.Samples);
+            for(int i=0;i<NightOptions.Times.Length;i++)
+                for(int j=0;j<NightOptions.Volumes.Length;j++)
+                {
+                    o.timeOfDay=i;
+                    o.volumetrics=j;
+                    var read=NightOptions.Parse(JsonUtility.ToJson(o));
+                    Assert.AreEqual(i,read.timeOfDay);
+                    Assert.AreEqual(j,read.volumetrics);
+                    Assert.AreEqual(j==3?0:j==1?20:8,read.Samples);
+                }
+            Assert.IsNull(NightOptions.Parse(JsonUtility.ToJson(new NightOptions{timeOfDay=8})));
+            Assert.IsNull(NightOptions.Parse(JsonUtility.ToJson(new NightOptions{volumetrics=-1})));
+        }
+
+        [Test]
+        public void FixedSunAndContinuousDailyOrbit()
+        {
+            var o=new NightOptions();
+            for(int i=0;i<NightOptions.Times.Length-1;i++)
+            {
+                o.timeOfDay=i;
+                float hour=Daylight.Hour(o,0);
+                Assert.AreEqual(hour,Daylight.Hour(o,300));
+                var direction=Daylight.Direction(hour);
+                Assert.AreEqual(1,direction.magnitude,.00001f);
+                Assert.AreEqual(i>=1 && i<=5,direction.y>0);
+            }
+            o.timeOfDay=7;
+            float start=Daylight.Hour(o,0);
+            Assert.AreEqual(start+1,Daylight.Hour(o,60),.001f);
+            Assert.AreEqual(start,Daylight.Hour(o,1380),.001f);
+            Assert.Less(Vector3.Distance(Daylight.Direction(24),Daylight.Direction(0)),.0001f);
+            Assert.Greater(Daylight.Direction(7).x,0);
+            Assert.Less(Daylight.Direction(17).x,0);
+        }
+
         // Every picture taken before this phase shows these numbers.
         [Test]
         public void WetStreetsKeepTheEarlierLook()

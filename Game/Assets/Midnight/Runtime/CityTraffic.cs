@@ -59,7 +59,11 @@ namespace Midnight
         public void Step(float dt,int level,bool high,in TrafficView now)
         {
             int goal=Amount(level,high);
-            if(goal==0) { Close();return; }
+            if(goal==0 && !Guests) { Close();return; }
+            // Traffic that is turned off leaves at once. Only the rivals stay.
+            if(goal==0 && flow.Goal>0 && Open)
+                foreach(var car in cars)
+                    if(car.Driver.Active && car.Driver.Guest<0) { car.Driver.Active=false;car.Hide(); }
             flow.Goal=goal;
             view=now;
             if(!Open)
@@ -87,6 +91,19 @@ namespace Midnight
             lights.Hide();
             for(int i=0;i<3;i++) { slot[i]=-1;shine[i]=0;Nearest[i]=default;spans[i]=Vector4.zero; }
             Shader.SetGlobalVectorArray(spanId,spans);
+        }
+
+        // Rivals drive among the traffic, also when there is no other. Slot names the car that is drawn.
+        public bool Guests;
+        public TrafficCar Invite(int slot)
+        {
+            var driver=flow.Invite(slot);
+            return driver==null?null:cars[driver.Index];
+        }
+        public void Dismiss()
+        {
+            foreach(var car in cars)
+                if(car.Driver.Active && car.Driver.Guest>=0) { car.Driver.Active=false;car.Hide(); }
         }
 
         // Room for a car that is put back on the road.

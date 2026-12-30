@@ -37,7 +37,7 @@ namespace Midnight.Tests
         public void ShopsCoverEveryPartOnce()
         {
             var parts=Places.Where(p=>p.Kind==PlaceKind.Shop).SelectMany(p=>p.Slots).OrderBy(x=>x).ToArray();
-            CollectionAssert.AreEqual(Enumerable.Range(0,GarageBook.Aero+1),parts);
+            CollectionAssert.AreEqual(Enumerable.Range(0,GarageBook.Kinds),parts);
             foreach(var place in Places.Where(p=>p.Kind!=PlaceKind.Start))
             {
                 // The city's own signs carry capitals only.

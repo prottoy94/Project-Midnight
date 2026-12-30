@@ -1,6 +1,6 @@
 # Project Midnight | Game and production plan
 
-**Phase 9.8b · North Crest** | 26 December 2026 | Working title | [Development instructions](CODEX.md)
+**Phase 13.5 · Living Skies** | 30 December 2026 | Working title | [Development instructions](CODEX.md)
 
 [City sketch](#city-sketch) · [Race routes](#measured-event-book) · [Gameplay](#3-how-the-game-plays) · [Technical design](#4-technical-design) · [Phases](#5-phased-production) · [Tests](#repeatable-verification-matrix) · [Progress](#7-phase-ledger)
 
@@ -387,8 +387,9 @@ Each phase needs a separate request. These are working priorities. The scale of 
 | P9.7 | Graphics performance | Measure memory, frame times and transitions on both presets before introducing traffic. |
 | P10 | Traffic and activity | Keep Left adds other drivers to free drive, with a setting for how many. See the comparison page in the phase ledger. |
 | P11 | Overworld interaction | Extend the P8 map to drive-up race starts, meets, shop discovery and route guidance. Test departure and return on the same streets. After Hours has a Windows preview with 27 start lines, seven meets and five shops. Scramble, P11b, turns two junctions into great city crossings with crowds. Neon Tide, P11c, adds the Cyberpunk District. |
-| P12 | Vehicles and customisation | New bodies arrive in P12a of the realism programme. Extend the fitting options later with handling and compatibility checks. |
-| P13 | Events and rivals | Prototype additional race rules and roaming challenges, verify scoring and retry behaviour. |
+| P12 | Vehicles and customisation | New bodies arrived in P12a of the realism programme. Six Keys adds three cars, sixteen kinds of part and checks for parts that depend on each other. |
+| P13 | Events and rivals | High Beam adds three race rules, nine rivals in free drive and twelve speed cameras, with scoring and retry checked. |
+| P13.5 | Living Skies | Selectable daylight, sunrise and sunset, an optional moving clock and volumetric lighting. |
 | P14 | Career and story | Test crew invites, progression, save migration and rewards. Decide whether to gate new road access before implementing it. |
 | P15 | Presentation | The interface moves forward as P15a of the realism programme. Assess cinematics against visibility and performance. |
 | P16 | Audio, balancing and optimisation | Tune the mix, handling, targets and performance after playtesting. |
@@ -567,7 +568,190 @@ Do not trade away offline play, a coherent city, enjoyable driving, reliable sav
 | P11 · After Hours | Windows preview | 27 start lines for all 31 races, seven car meets and five shops out in the city, with guidance to each of them. |
 | P11b · Scramble | Windows preview | Neon Cross and Glass Mile are scramble crossings with lights, crowds and displays. |
 | P11c · Neon Tide | Windows preview | The Cyberpunk District on the sea: four junctions, seven roads on two levels, holograms, air traffic and three races. |
-| P12–P17 · Further development and release | Proposed | See the sequence in section 5. Clean disconnected verification remains open. |
+| P12 · Six Keys | Windows preview | Three new cars, body parts, wheel designs, finishes, liveries and weight, with rules for parts that depend on each other. |
+| P13 · High Beam | Windows preview | Nine rivals to challenge in free drive, twelve speed cameras and six races with the rules Knockout, Countdown and Cameras. |
+| P13.5 · Living Skies | Windows preview | Time of day, moving sunlight, shadows and volumetric lighting. |
+| P14–P17 · Further development and release | Proposed | See the sequence in section 5. Clean disconnected verification remains open. |
+
+### P13.5 · Living Skies · 30 December 2026
+
+**Play** — [Open the Windows player](<LocalOnly/Builds/MidnightLivingSkies-20261230-125748-109/Project Midnight/Midnight.exe>) or extract the matching ZIP to a writable folder. Settings → Time of day and Volumetric lighting. Try Golden hour with Dry weather on the road from 5 to 6. To continue an older career, close both copies and copy the original PlayerData folder beside the new executable in a fresh extraction. Keep the old folder.
+
+**Scope** — Day mode, including morning and evening, and volumetric lighting. No career changes. Weather and time are separate. Fixed times stay put in races and free drive. The optional 24-minute cycle uses game time, including in races, and stops during a driving pause. New preferences start in Day. Existing files without a time field keep Night. The clock starts just after dawn each session in Cycle. With Changing weather, the first daytime session starts clear and a night session starts in rain. Races keep their own weather.
+
+**Rendering** — A directional light casts a single shadow map. Shafts sample visibility along the view up to the visible surface, including roads drawn after the depth copy. Auto uses 20 samples on High and 8 on Low. Full and Soft override that budget. Off leaves surface shading, weather and reflections in place and stops the shafts and headlight volumes.
+
+**Review** — Open [Living Skies](LocalOnly/QA/20261230-183642-590/LivingSkies.html) in the QA folder and drag across the maples or the lake to compare lighting. Keep the PNGs beside the page. The images are captures of the Windows development player.
+
+**Checks** — The first Edit Mode run passed 226 of 227. The renderer test still required exactly two passes. It now checks all three and the shadow map configuration. The first Windows run in `20261230-182829-451` showed pale trees against the far hills. The revision brought the tree fade into line with the horizon, revised dawn and dusk, and added scattering below streetlights on High.
+
+| Check | Result | Folder under LocalOnly/QA |
+| --- | --- | --- |
+| Edit Mode | 227 passed, 0 skipped | `20261230-184925-298` |
+| Weather -Views Daylight, 1080p | 28 timed checks, 16 more comparison pictures, including the clock pause and time of day in the garage and at the grid | `20261230-183642-590` |
+| Night Glance, 1080p | 22 High and 11 Low fixed views before and after | `20261230-181439-874`, `20261230-185330-862` |
+| Screens | Menu navigation and interface passed at 720p and 1080p | `20261230-185531-075` |
+| Preview | Day title, test track, night title and successful exit in both the build and its extracted ZIP | `20261230-185725-020` |
+
+**Package** — The phase label on the title was updated after Screens and the launch check now verifies sunlight on both title visits. The ZIP contains 190 files, with no profile, logs or debug symbols. SHA-256 `80F90192FD19BEB6F738438937168DB5509A22E7348D7B941E0FDC62E0B5DD2C`. High Beam remains available. There were 47.81 GiB free on D: after packaging.
+
+**Limits** — Tested on the RTX 3050 Laptop GPU. Shadows fade by 150 m on High and 100 m on Low. The extra mist cones under streetlights use the High depth buffer. Sunlight and headlight beams work on both presets. Full-length human play, other GPUs and a disconnected run are pending. P14 is untouched.
+
+**Frame times** — Development player `P1-20261230-124137-994`, uncapped, 120 frames per view. On High, paired medians with beams off and on were 5.54 and 5.96 ms in the morning, 8.51 and 8.94 ms at golden hour, 8.84 and 9.11 ms at night in mist. The highest p95 in the time and weather set was 10.59 ms in heavy rain. Across night Glance views the mean of the medians went from 8.76 to 8.92 ms on High and 3.45 to 3.68 ms on Low. Single runs on one PC, not a sustained racing benchmark.
+
+**Repeat** — Use `.\Tools\Phase1.ps1 Test`, then `.\Tools\Phase1.ps1 Weather -Views Daylight`. Pass the printed development EXE as `-Player` to Glance and Screens. Package with `.\Tools\Phase1.ps1 Preview`.
+
+### P13 · High Beam · 30 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightHighBeam-20261230-111920-301/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. Choose Free drive and press Tab: the Rivals list shows who is out and where the speed cameras are. Drive up behind a rival and press Enter, or down on the D-pad. The new races are in Quick race under Special rules. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder.
+
+**Review** — Open `LocalOnly/QA/20261230-145040-792/HighBeam.html`. Flash a rival, choose cameras on the map and try the three rules with their real numbers. The page contains its own pictures.
+
+**Request** — The user asked to clear space and start the next phase. The plan names additional race rules and roaming challenges, with verified scoring and retry.
+
+**Rivals** — Nine named drivers, three for each crew, cruise in free drive in cars and builds of their own. Flashing the headlights starts a duel over a new route of 2.2 to 4.3 km. The first car 200 m ahead wins, or the first one home. A loss costs nothing. The map remembers who has been beaten. 840 generated routes were checked for drivability away from the game, and none failed.
+
+**Speed cameras** — Twelve lit frames in free drive measure the car from either side. 110, 140 and 170 km/h earn one, two and three stars.
+
+**Race rules** — Six Quick Race events, which award no career progress.
+
+| Rule | Events | How it is decided |
+| --- | --- | --- |
+| Knockout | R35 Gate Crashers, R36 Glass Cut | The last car over the line leaves after every lap |
+| Countdown | R37 Borrowed Time, R38 Last Boarding Call | Each junction adds seconds. The race ends when the clock is empty |
+| Cameras | R39 Say Cheese, R40 Skyway Portrait | The highest sum of speeds at five cameras wins |
+
+T starts any race again from its result screen.
+
+**Implementation** — RaceRules.cs judges every rule from the progress of the cars and uses no scene, so tests can run it. StreetRivals.cs holds the rivals, the cameras and the flash. The rule of an event is the field `rule` in CityEvents.json. Car paint has a shader build of its own, `_CAR_PAINT`, so walls and roads no longer pay for it.
+
+**Corrected during the phase** — When traffic was turned off while a rival was near, the other cars could stay until they were out of sight. This was found by reading the code. Now they leave at once and only the rivals stay, which the Rivals check covers. The first camera frames were hard to see, so they are bolder and lit. The Look check expected Outer roads as the last tab, where Special rules is now.
+
+**Reproduce** — Close the editor and run these from the project root.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Rivals -Player 'LocalOnly\Builds\P1-20261230-085017-666\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -OnlyPreset High -Pauses -Player 'LocalOnly\Builds\P1-20261230-110710-532\Midnight.exe'
+~~~
+
+**Evidence** — All paths are under `LocalOnly/QA`.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Edit Mode tests | 225 of 225 | `20261230-170743-938` |
+| Cameras, duels and a second try, wins under all three rules, losses under Knockout and Countdown, long cruise | Passed | `20261230-145040-792` |
+| Race starts, meets, shops, guidance and return | Passed | `20261230-150526-091` |
+| Traffic | Passed on both presets | `20261230-151336-154` |
+| Stock and fitted cars | Passed | `20261230-152058-711` |
+| Moments at speed | Passed | `20261230-152356-105` |
+| All 40 events, High, own weather | Every event finished. Two of 29 samples missed the target, see below | `20261230-152610-339` |
+| All 40 events, High, heavy rain | Every event finished. Five of 29 samples missed the target, see below | `20261230-153309-736` |
+| All 40 events, Low, own weather | Passed. 29 samples, p99 at most 13.46 ms | `20261230-154009-580` |
+| All 40 events, Low, heavy rain | Passed. 29 samples, p99 at most 13.78 ms | `20261230-154619-512` |
+| Interface screens at 720p and 1080p | Passed | `20261230-155234-095` |
+| Career journey and reload | Passed | `20261230-155617-000` |
+| Road survey, clear roads and races in free play | Passed | `20261230-155952-608` |
+| Graphics memory | Passed, slow=0 | `20261230-160615-fetch` |
+| 0–100 km/h and braking | 12.4667 s and 67.09 m, unchanged at 30, 60 and 120 frames per second | `20261230-171402-trial` |
+| Interface and road pictures | First run failed on the order of the tabs, passed after the check was corrected | `20261230-160930-994`, `20261230-171637-493` |
+| Package started from its extracted ZIP | Passed | `20261230-171907-021` |
+
+The game checks ran on `P1-20261230-085017-666`. The tests, braking trials, first start, pictures and package used later builds. Between them only code for checks changed, which the package does not contain. The scripted car won the duel with Nori and lost to Rei by 7 m. The duel with Mako was only checked as a loss.
+
+**Frame times on High** — The target is a p99 under 16.6 ms. The largest was 20.91 ms. Seven races in heavy rain were then driven four times in turns with Neon Tide, from `20261230-161432-369` to `20261230-163024-108`. High Beam missed 1 of 52 samples and Neon Tide 3 of 52, and no place missed twice. A new watcher writes down what a slow picture waited for. In four full rounds, `20261230-163803-pauses-normal` to `20261230-165856-pauses-heavy`, the game had finished its work each time and waited for the screen, which skipped one refresh. The usual time is 13.9 ms everywhere. So the paint explains the higher average cost of Six Keys, but not these misses.
+
+**Open point: three short pauses.** This version stood still for 41, 132 and 201 ms once each, twice on the Skyway in R04 and once in R01. Neon Tide and Six Keys had none that long in roughly 230 samples. The recorded surfaces are complete, and the pauses did not come back in 116 watched samples. The cause is unknown. If one is felt in play, run PresetChecks with `-Pauses` and read the lines `MIDNIGHT SLOW`. In those four rounds the first sample of R01 is slow because the watcher itself was starting. That has been corrected.
+
+**First start** — With warm caches, 1 of 1,438 pictures came late, by 54 ms.
+
+**Packaging** — The ZIP holds 190 files in 50.5 MiB. It has no player data, logs or debug files. SHA-256 `BB3F2BD24151334C5FE4B65FD59D7AA913D644333853851D0AAC70E449798BF4`. The package `MidnightHighBeam-20261230-101117-743` was made before the last checks and is superseded.
+
+**Limits and next step** — D: had 48.82 GiB free at the last check, against 53.5 GiB after the cleanup at the start. No downloads, spending, new dependencies or publication. The Six Keys package is the recovery build. Duels and cameras pay no credits, which is a decision for the user. The next phase is P14, Career and story. It waits for the user's word.
+
+**Pending a person** — Whether the rivals are too easy or too hard, whether the flash and the camera frames are comfortable to look at, and whether the clock in the Countdown races is fair. Also a controller, other PCs and screen shapes, and play without a network.
+
+### Storage cleanup · 30 December 2026
+
+At the user's request, 8.0 GiB was freed on D:, which left 53.5 GiB free. The list was checked again just before removal, and nothing outside it was touched.
+
+- 29 development builds of 26 and 27 December that no entry names. They held no saves.
+- 2,518 test pictures that no entry or review page uses. The logs and results of those runs stay.
+- The unpacked previews Salt and Steel, Keep Left, North Crest and After Hours. Each file was compared with its ZIP first. Where an entry below names one of them, extract its ZIP.
+
+All 27 ZIPs read without damage afterwards. Six Keys and Neon Tide stay unpacked, and so do the development players `P1-20261230-062951-209` and `P1-20261227-184017-790`.
+
+### P12 · Six Keys · 30 December 2026
+
+**Play** — Open `LocalOnly/Builds/MidnightSixKeys-20261230-073716-266/Project Midnight/Midnight.exe` or extract the matching ZIP into a writable folder. In the garage choose My cars or Customise. To continue an earlier save, close the game and copy the old PlayerData folder beside the new executable in a fresh extraction. Keep the original folder, because an older preview cannot read a save that this one has written.
+
+**Review** — Open `LocalOnly/QA/20261230-120944-253/SixKeys.html`. See all six cars stock and fitted, plan a build with its price and rules, and compare finishes and liveries. The page contains its own pictures.
+
+**Request** — The user asked to start the next phase. The plan names new bodies, and fitting options with handling and compatibility checks.
+
+**Cars** — Three original designs join the first three, which keep their dimensions and handling.
+
+| Car | Kind | Price | 0–100 km/h | 100–0 km/h | R02 race |
+| --- | --- | --- | --- | --- | --- |
+| Kite RS | Hatch, front drive | Owned | 12.47 s | 67.09 m | 128.68 s |
+| Inro E | Electric city car, rear drive | 1,500 | 12.13 s | 66.36 m | 129.13 s |
+| Veil S2 | Coupe, rear drive | 2,400 | 11.47 s | 70.32 m | 126.95 s |
+| Sumit GT | Saloon, all-wheel drive | 4,200 | 7.35 s | 59.30 m | 124.41 s |
+| Tarn X | Electric crossover, all-wheel drive | 5,600 | 7.07 s | 59.57 m | 123.94 s |
+| Nacre R | Mid-engined hypercar, all-wheel drive | 9,800 | 5.93 s | 59.86 m | 121.44 s |
+
+The figures are single simulated runs without boost. The electric cars have one gear, a whine instead of an engine note and no exhaust.
+
+**Parts** — Sixteen kinds of part on three shelves, Power, Body and Style. New are a front, side skirts, two kinds of rear aero, eight wheel designs, five finishes, six liveries in nine colours, weight reduction and more colours for paint, wheels and underglow. A splitter and a track wing press the car down with the square of its speed and add drag. Two pairs are checked before payment: the track wing needs the splitter, and race brakes do not fit deep dish wheels. The five shops in the city sell all of it between them.
+
+**Saves** — The file format is PM4. It reads PM1 to PM3. Cars, parts, times, finds and credits carry over. The former street kit becomes the car's own rear aero with the front blade. A build is a 64-bit number with four bits for each kind of part.
+
+**Implementation** — Garage.json holds cars, parts and prices. GarageBook.cs reads it, and holds the shelves and the rules for parts that depend on each other. CarNewcomers.cs draws the three new bodies, CarKits.cs the fronts, skirts and wings, and CarWheel.cs the wheels. `carPaint` and `livery` in CarMaterials.hlsl draw finishes and liveries.
+
+**Corrected during the phase** — Moving past the end of a shelf skipped the first rows of the next one. The glass and tail lamps of the Tarn X ended in ragged edges, and two vents of the Nacre R were misshapen. Pearl paint changed its colour too far. The livery camera stood too low to judge stripes. The menu check added its test keyboard before it told the input system to ignore the window focus, so it failed whenever another window was in front.
+
+**Reproduce** — Close the editor and run these from the project root.
+
+~~~powershell
+.\Tools\Phase1.ps1 Test
+.\Tools\Phase1.ps1 Glance -Player 'LocalOnly\Builds\P1-20261230-062951-209\Midnight.exe'
+.\Tools\Phase1.ps1 Screens -Player 'LocalOnly\Builds\P1-20261230-062951-209\Midnight.exe'
+.\Tools\Phase1.ps1 PresetChecks -OnlyPreset High -HeavyRain -Player 'LocalOnly\Builds\P1-20261230-062951-209\Midnight.exe'
+~~~
+
+**Evidence** — All paths are under `LocalOnly/QA`.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Edit Mode tests | 213 of 213 | `20261230-123412-546` |
+| Cars, finishes and liveries on the street | Passed on `P1-20261230-060236-388`, which has the same cars and paint | `20261230-120944-253` |
+| Interface screens at 720p and 1080p | Passed | `20261230-123007-008` |
+| Race starts, meets, shops, guidance and return | Passed | `20261230-123903-879` |
+| Traffic | Passed on both presets | `20261230-124710-851` |
+| Six stock cars and three fully fitted newcomers | Passed | `20261230-125420-437` |
+| Moments at speed | Passed | `20261230-125707-415` |
+| All 34 events, High, own weather | Passed. 29 samples, p99 at most 15.61 ms | `20261230-125915-707` |
+| All 34 events, High, heavy rain | Every event finished. Four of 29 samples missed the target, see below | `20261230-130530-440` |
+| All 34 events, Low, own weather | Passed. 29 samples, p99 at most 14.12 ms | `20261230-131145-733` |
+| All 34 events, Low, heavy rain | Passed. 29 samples, p99 at most 6.97 ms | `20261230-131713-460` |
+| Career journey and reload | Passed | `20261230-132239-937` |
+| Road survey, clear roads and 34 races in free play | Passed, no recoveries | `20261230-132609-262` |
+| Graphics memory | Passed, slow=0 | `20261230-133148-fetch` |
+| 0–100 km/h and braking | 12.4667 s and 67.09 m, unchanged at 30, 60 and 120 frames per second | `20261230-133226-trial` |
+| Interface and road pictures | Passed | `20261230-133452-401` |
+| Package started from its extracted ZIP | Passed | `20261230-133705-565` |
+
+Unless the table says otherwise, the checks ran on `P1-20261230-062951-209`. The tests ran in the editor. Fleet, the interface and road pictures and the package made their own builds from the same code.
+
+**Heavy rain on High** — The target is a p99 under 16.6 ms. In the full run R01 had 16.97 ms, R13 17.53 ms, R26 20.96 ms and R29 20.78 ms. Three repeats in `20261230-133923-202`, `20261230-134048-107` and `20261230-134208-283` kept R13, R26 and R29 at 14.03 ms or less. **Open point: heavy rain on High.** R01 was driven eight times on this version in the heaviest rain, the last four in turns with Neon Tide. Neon Tide stayed under 14.1 ms in all four (p99). Longer comparisons in P13 found the same kind of late picture on Neon Tide, so the cause below explains the average cost only. Six Keys missed 16.6 ms in three of eight (16.87, 16.97, 20.84) and stayed under 14.1 ms in the others. The cause is measured: with the frame rate free, the graphics chip needs 11.82 ms instead of 11.21 ms at the start of R01, and 11.67 instead of 11.13 at the market. The new finishes and liveries were part of the one shader that draws every wall and road, so everything paid for them. The fix is in the working tree and ships with the next preview; car paint now has a shader build of its own. Evidence: `20261230-075028-costs-790`, `20261230-075149-costs-209` and the runs `20261230-134346-422` to `20261230-134922-222`.
+
+**First start** — With warm caches, 1 of 1,440 pictures came late, by 42 ms.
+
+**Packaging** — The ZIP holds 190 files in 50.4 MiB. It has no player data, logs or debug files. SHA-256 `E647347352F1DAE8AEDA6B0C7B989C80209B144D404D12043B290F4DA3DBC3FC`.
+
+**Limits and next step** — D: had 44.94 GiB free at the last check, against 49 GiB at the start of the phase. No downloads, spending, new dependencies or publication. The Neon Tide package is the recovery build. Rivals still drive the Kite RS. Prices and the strength of the new cars come from calculation and scripted runs, not from play. The user has asked for the next phase, P13.
+
+**Pending a person** — Whether the new cars feel different, whether the wing and splitter can be felt, whether prices are fair, and how the electric whine sounds. Also a controller, other PCs and screen shapes, and play without a network.
 
 ### P11c · Neon Tide · 28 December 2026
 

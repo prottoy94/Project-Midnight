@@ -11,7 +11,7 @@ namespace Midnight
     {
         static bool Flag(string name) => Array.IndexOf(Environment.GetCommandLineArgs(),name) >= 0;
         static readonly bool ReloadCheck=Flag("-midnightReload");
-        public static readonly bool Journey=Flag("-midnightJourney") || Flag("-midnightFleet") || Flag("-midnightLook") || Flag("-midnightOutlook") || Flag("-midnightWeather") || Flag("-midnightFirst") || Flag("-midnightSpeed") || Flag("-midnightTraffic") || Flag("-midnightPlaces") || Flag("-midnightCosts") || Flag("-midnightFetch") || Flag("-midnightTrace") || Flag("-midnightGlance") || Flag("-midnightTour") || Flag("-midnightScreens") || Flag("-midnightLow") || Flag("-midnightHigh") || ReloadCheck;
+        public static readonly bool Journey=Flag("-midnightJourney") || Flag("-midnightFleet") || Flag("-midnightLook") || Flag("-midnightOutlook") || Flag("-midnightWeather") || Flag("-midnightFirst") || Flag("-midnightSpeed") || Flag("-midnightTraffic") || Flag("-midnightPlaces") || Flag("-midnightRivals") || Flag("-midnightCosts") || Flag("-midnightFetch") || Flag("-midnightTrace") || Flag("-midnightGlance") || Flag("-midnightTour") || Flag("-midnightScreens") || Flag("-midnightLow") || Flag("-midnightHigh") || ReloadCheck;
         string Evidence => Path.GetDirectoryName(Application.consoleLogPath);
         bool picture;
         bool captureRace;
@@ -44,6 +44,17 @@ namespace Midnight
             return ok;
         }
 
+        static ulong Everything
+        {
+            get
+            {
+                ulong bits=0;
+                foreach(int slot in new[]{GarageBook.Tyres,GarageBook.Brakes,GarageBook.Engine,GarageBook.Springs,GarageBook.Boost,
+                    GarageBook.Weight,GarageBook.Front,GarageBook.Sides,GarageBook.Aero}) bits=GarageBook.With(bits,slot,2);
+                return bits;
+            }
+        }
+
         // Development player only. The straight runs well outside the playable road network.
         IEnumerator CheckFleet()
         {
@@ -53,10 +64,14 @@ namespace Midnight
             difficulty=0;
             Time.timeScale=24;
             var tick=new WaitForFixedUpdate();
-            for(int model=0;model<Catalog.cars.Length;model++)
+            // Every car as it leaves the works, then the lightest, the heaviest and the fastest with all they can wear.
+            for(int run=0;run<Catalog.cars.Length+3;run++)
             {
+                bool full=run>=Catalog.cars.Length;
+                int model=full?run-Catalog.cars.Length+3:run;
+                ulong bits=full?Everything:0;
                 Free();
-                player.Configure(streets.Kit,model,0);
+                player.Configure(streets.Kit,model,bits);
                 Place(player,origin,Vector3.forward);
                 for(int i=0;i<60;i++) yield return tick;
                 int ticks=0;
@@ -81,19 +96,19 @@ namespace Midnight
                     yield return tick;
                     peak=Mathf.Max(peak,player.ForwardSpeed*3.6f);
                 }
-                if(!Expect(player.ContactCount==4 && peak>130 && peak<230 &&
+                if(!Expect(player.ContactCount==4 && peak>130 && peak<235 &&
                     Mathf.Abs(player.Centre.x-origin.x)<90,"straight run "+model)) yield break;
-                Debug.Log($"MIDNIGHT FLEET car={Catalog.cars[model].id} to100={ticks*Time.fixedDeltaTime:F2}s stop={braking:F2}m peak120s={peak:F1}kmh");
+                Debug.Log($"MIDNIGHT FLEET car={Catalog.cars[model].id}{(full?" full":"")} to100={ticks*Time.fixedDeltaTime:F2}s stop={braking:F2}m peak120s={peak:F1}kmh");
                 // Start behind all three rivals and pass them through the ordinary AI and gates.
                 Grid(1,true);
-                player.Configure(streets.Kit,model,0);
+                player.Configure(streets.Kit,model,bits);
                 previous=route.At(-23,-2.8f);
                 Place(player,previous,route.Forward(-23));
                 yield return new WaitUntil(()=>stage==Stage.Result || ended);
                 if(ended) yield break;
                 if(!Expect(human.Recoveries==0 && place==1 && Data.Wallet==0 && Data.PaidFinishes==0,
                     "passing test "+model+" place "+place)) yield break;
-                Debug.Log($"MIDNIGHT PASSING car={Catalog.cars[model].id} place={place} time={human.Finish:F2}");
+                Debug.Log($"MIDNIGHT PASSING car={Catalog.cars[model].id}{(full?" full":"")} place={place} time={human.Finish:F2}");
             }
             Time.timeScale=1;
             ended=true;
@@ -121,6 +136,7 @@ namespace Midnight
             if(Flag("-midnightSpeed")) { yield return CheckSpeed();yield break; }
             if(Flag("-midnightTraffic")) { yield return CheckTraffic();yield break; }
             if(Flag("-midnightPlaces")) { yield return CheckPlaces();yield break; }
+            if(Flag("-midnightRivals")) { yield return CheckRivals();yield break; }
             if(Flag("-midnightCosts")) { yield return CheckCosts();yield break; }
             if(Flag("-midnightFetch")) { yield return CheckFetch();yield break; }
             if(Flag("-midnightTrace")) { yield return TraceSurfaces();yield break; }
@@ -128,7 +144,7 @@ namespace Midnight
             if(ReloadCheck)
             {
                 if(!Expect(Data.PaidFinishes==13 && Data.Champion && Data.Active==2 && Data.Owns(1) &&
-                    Data.Has(1,GarageBook.Aero+1,1) && Data.SprintMs>0 && Data.CircuitMs>0 &&
+                    Data.Has(1,GarageBook.Aero,1) && Data.SprintMs>0 && Data.CircuitMs>0 &&
                     Data.Paint==1 && Data.Tyres && Data.Volume==3,"relaunch lost data")) yield break;
                 // Simulate a torn write in a separate directory, leaving the journey save intact.
                 string probe=Path.Combine(Evidence,"RecoveryProbe","garage.pm");
@@ -223,13 +239,16 @@ namespace Midnight
                 Choose(1); Browse(1,0); ConfirmShop();
                 if(!Expect(Data.Owns(model) && Data.Active==model,"new car")) yield break;
                 Garage(); Choose(2);
-                Browse(8,1); Browse(0,1); ConfirmShop();
-                if(!Expect(Data.Has(model,GarageBook.Aero+model,1),"aero")) yield break;
+                // The tall wing waits for the splitter. The car's own kit fits at once.
+                PickSlot(GarageBook.Aero); Browse(0,-1); ConfirmShop();
+                if(!Expect(option==2 && Snag!="" && !Data.Has(model,GarageBook.Aero,2),"a wing without its splitter")) yield break;
+                Browse(0,-1); ConfirmShop();
+                if(!Expect(Data.Has(model,GarageBook.Aero,1),"aero")) yield break;
                 if(model==2)
                 {
                     foreach(int k in new[]{5,6,7,4,0})
                     {
-                        Browse(k-ShopRow,0); Browse(0,1);
+                        PickSlot(k); Browse(0,1);
                         if(k==0) { yield return new WaitForSecondsRealtime(.5f); yield return Snap("Workshop"); }
                         ConfirmShop();
                     }
@@ -250,7 +269,7 @@ namespace Midnight
             }
             Choose(1); Browse(-1,0); ConfirmShop(); Browse(1,0); ConfirmShop(); Garage();
             if(!Expect(Data.Active==2 && Data.Paint==1 && Data.Tyres && player.BoostCapacity>0 &&
-                Data.Has(1,GarageBook.Aero+1,1),"car swap")) yield break;
+                Data.Has(1,GarageBook.Aero,1),"car swap")) yield break;
             Choose(4);
             input=new DriverCommand(0,1,0,false,true);
             yield return new WaitForSeconds(1.2f);

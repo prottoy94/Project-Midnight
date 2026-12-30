@@ -4,9 +4,9 @@ using Face=Midnight.CarShape.Side;
 
 namespace Midnight
 {
-    // Three original bodies. Proportions and lighting follow current production
+    // Original bodies. Proportions and lighting follow current production
     // cars. No badge, grille or lamp shape belongs to a real manufacturer.
-    internal static class CarDesigns
+    internal static partial class CarDesigns
     {
         // Wheels sit slightly inside the physics track so the tyres stay under the wings.
         public const float Inset=.02f,Radius=.34f;
@@ -19,45 +19,21 @@ namespace Midnight
             return Vector2.Lerp(path[i],path[i+1],t-i);
         };
 
-        public static CarLines Lines(int model)=>model==0?Kite():model==1?Veil():Sumit();
+        public static CarLines Lines(int model)=>model==0?Kite():model==1?Veil():model==2?Sumit():model==3?Inro():model==4?Tarn():Nacre();
 
         public static CarShape Build(int model)
         {
             var car=new CarShape(Lines(model));
             car.Skin();
-            car.Arches(model==0?Coat.Gloss:Coat.Paint,model==0?.036f:.012f);
-            if(model==0) KiteDetails(car); else if(model==1) VeilDetails(car); else SumitDetails(car);
-            car.Mirror();
-            return car;
-        }
-
-        // Bolt-on parts for the rear aero slot. Each kit also adds a front blade.
-        public static CarShape Aero(int model)
-        {
-            var car=new CarShape(Lines(model));
-            void End(float x,float y,float z,float h,float l)
-                =>car.Block(Coat.Gloss,new Vector3(x,y,z),new Vector3(.008f,h,l),7,null,8);
-            if(model==0)
+            car.Arches(model%4==0 || model==3?Coat.Gloss:Coat.Paint,model==4?.050f:model==0?.036f:model==3?.024f:.012f);
+            switch(model)
             {
-                car.Block(Coat.Gloss,new Vector3(0,1.012f,-1.83f),new Vector3(.62f,.015f,.135f),5,CarShape.Turn(-9,0,0));
-                End(.615f,.985f,-1.83f,.062f,.15f);
-                foreach(float x in new[]{.26f}) End(x,.955f,-1.79f,.062f,.085f);
-                car.Lip(Coat.Gloss,-.135f,.80f,.065f,.012f);
-            }
-            else if(model==1)
-            {
-                // The tail rises out of the boot lid in body colour with a dark edge.
-                car.Block(Coat.Paint,new Vector3(0,.528f,-2.105f),new Vector3(.70f,.030f,.150f),4,CarShape.Turn(17,0,0));
-                car.Block(Coat.Gloss,new Vector3(0,.572f,-2.238f),new Vector3(.70f,.010f,.022f),5,CarShape.Turn(17,0,0),10);
-                car.Lip(Coat.Gloss,-.150f,.80f,.075f,.012f);
-            }
-            else
-            {
-                car.Block(Coat.Gloss,new Vector3(0,.875f,-2.235f),new Vector3(.80f,.016f,.140f),5,CarShape.Turn(9,0,0));
-                car.Block(Coat.Gloss,new Vector3(0,.918f,-2.350f),new Vector3(.79f,.007f,.045f),5,CarShape.Turn(28,0,0),10);
-                End(.80f,.868f,-2.245f,.090f,.165f);
-                car.Block(Coat.Metal,new Vector3(.46f,.735f,-2.17f),new Vector3(.011f,.155f,.052f),6,CarShape.Turn(-12,0,0),10);
-                car.Lip(Coat.Gloss,-.145f,.80f,.070f,.012f);
+                case 0:KiteDetails(car);break;
+                case 1:VeilDetails(car);break;
+                case 2:SumitDetails(car);break;
+                case 3:InroDetails(car);break;
+                case 4:TarnDetails(car);break;
+                default:NacreDetails(car);break;
             }
             car.Mirror();
             return car;

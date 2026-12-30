@@ -43,7 +43,7 @@ Shader "Midnight/NightAir"
                 float4 shape : TEXCOORD0;
                 float4 light : TEXCOORD1;
                 nointerpolation float4 lamp : TEXCOORD2; // headlights: place, then strength. Spray: size, seed, 0.
-                nointerpolation float3 way : TEXCOORD3;  // headlights: direction
+                float3 way : TEXCOORD3;  // headlight direction or view ray through the lantern
             };
 
             // Lamp light on something small. Water passes light on, so a lamp behind
@@ -129,6 +129,7 @@ Shader "Midnight/NightAir"
                 c.xy+=(float2(-way.y,way.x)*v.shape.x+way*v.shape.y)*wide/screen*c.w;
                 float3 light=airLight(p,to,_MidnightDetail>.5?3:2,6,.055)*.34;
                 light+=beamLight(p)*.06+skyGlow(to)*.38*_MidnightAir.y;
+                light=lerp(light,float3(.22,.27,.34),daylight());
                 o.clipPos=c;
                 o.shape=float4(v.shape.xy,0,0);
                 o.light=float4(light*airThrough(p,dist)*_MidnightHalo.y,.05)*show*min(1,thin/wide*(far?1.9:1.25));
@@ -141,7 +142,7 @@ Shader "Midnight/NightAir"
                 float dist=length(to), radius=v.shape.z;
                 bool street=v.shape.w>.5;
                 float reach=street?460:270;
-                float show=_MidnightHalo.x*(1-smoothstep(reach*.55,reach,dist))*smoothstep(2.5,9,dist);
+                float show=_MidnightHalo.x*streetPower()*(1-smoothstep(reach*.55,reach,dist))*smoothstep(2.5,9,dist);
                 if(show<.004 || dot(to,-UNITY_MATRIX_V[2].xyz)<-radius) return;
                 show*=airThrough(v.at,dist);
                 float3 side=normalize(cross(float3(0,1,0),to)+float3(1e-4,0,0));
@@ -154,6 +155,32 @@ Shader "Midnight/NightAir"
                 o.clipPos.z=near.z/near.w*o.clipPos.w;
                 o.shape=float4(q,radius,street?1:0);
                 o.light=float4(v.tone.rgb*show,o.clipPos.w);
+                o.way=world-eye;
+                o.lamp=float4(to,v.tone.w);
+            }
+
+            // Small finite cones below the lamp hoods. Integrate only the
+            // portion in front of the first solid object, down to the deck.
+            float lantern(Varyings i,float depth)
+            {
+                float3 ray=normalize(i.way);
+                float centre=dot(i.lamp.xyz,ray);
+                float radius=i.shape.z;
+                float start=max(.1,centre-radius);
+                float end=min(centre+radius,depth/max(.04,dot(ray,-UNITY_MATRIX_V[2].xyz)));
+                if(end<=start) return 0;
+                int count=_HarbourScatter.x>8?8:4;
+                float stride=(end-start)/count;
+                float sum=0;
+                [loop] for(int j=0;j<count;j++)
+                {
+                    float3 q=ray*(start+(j+.5)*stride)-i.lamp.xyz;
+                    float width=.3-.67*min(q.y,0);
+                    float core=saturate(1-dot(q.xz,q.xz)/(width*width));
+                    float high=smoothstep(0,1,-q.y)*(1-smoothstep(.64,1,-q.y/max(.1,i.lamp.w)));
+                    sum+=core*core*high/(3+dot(q,q));
+                }
+                return sum*stride*.38;
             }
 
             void puff(Input v,inout Varyings o)
@@ -187,6 +214,7 @@ Shader "Midnight/NightAir"
             static const float BeamEnd=34;
             void beam(Input v,inout Varyings o)
             {
+                if(streetPower()<=0) return;
                 float4 centre=TransformWorldToHClip(v.at);
                 if(centre.w<.8) return;
                 float3 f=v.tone.xyz, side=normalize(cross(float3(0,1,0),f)), up=cross(f,side);
@@ -221,7 +249,7 @@ Shader "Midnight/NightAir"
                 [branch] if(fine)
                     to=min(to,LinearEyeDepth(SampleSceneDepth(GetNormalizedScreenSpaceUV(i.clipPos)),_ZBufferParams)/max(.05,dot(look,-UNITY_MATRIX_V[2].xyz)));
                 if(to<=from) return 0;
-                int steps=fine?10:5;
+                int steps=_HarbourScatter.x>8?10:5;
                 float part=(to-from)/steps, sum=0;
                 [loop] for(int k=0;k<steps;k++)
                 {
@@ -236,7 +264,7 @@ Shader "Midnight/NightAir"
                     }
                     sum+=lit;
                 }
-                return float3(1,.93,.80)*i.lamp.w*sum*part;
+                return float3(1,.93,.80)*i.lamp.w*sum*part*streetPower();
             }
 
             // Maple leaves drift down around the eye. Like the rain, each one keeps its place in the world.
@@ -294,6 +322,7 @@ Shader "Midnight/NightAir"
                 float3 warm=min(airLight(at,look,2,1.8,.035)*.20,float3(.16,.12,.085));
                 // Spray scatters white, whatever lamp is near.
                 light+=lerp(dot(warm,.333)*float3(.84,1.0,1.20),warm,lake);
+                light=lerp(light,horizonLight(look)*.75,daylight());
                 float thick=v.shape.w*show;
                 o.light=float4(light*thick,thick);
             }
@@ -333,6 +362,8 @@ Shader "Midnight/NightAir"
                         // Fade where a wall or a car stands inside the glow.
                         float scene=LinearEyeDepth(SampleSceneDepth(GetNormalizedScreenSpaceUV(i.clipPos)),_ZBufferParams);
                         glow*=saturate((scene-i.light.a)*.55+.75);
+                        [branch] if(i.lamp.w>0 && _HarbourScatter.x>0 && i.light.a<95)
+                            glow+=lantern(i,scene)*(1-smoothstep(64,95,i.light.a))*saturate(1-x*x);
                     }
                     return half4(i.light.rgb*glow,0);
                 }

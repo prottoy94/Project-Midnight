@@ -400,7 +400,7 @@ namespace Midnight
         IEnumerator CheckWeather()
         {
             string only=ViewFilter();
-            bool Want(string name)=>only=="" || System.Text.RegularExpressions.Regex.IsMatch(name,only);
+            bool Want(string name)=>only=="" || only=="Daylight" || System.Text.RegularExpressions.Regex.IsMatch(name,only);
             int sync=QualitySettings.vSyncCount;
             QualitySettings.vSyncCount=0;
             Application.targetFrameRate=-1;
@@ -424,6 +424,88 @@ namespace Midnight
                 yaw=Quaternion.LookRotation(f).eulerAngles.y;
                 yield return new WaitForSecondsRealtime(.45f);
                 if(timed) yield return Meter(name); else yield return Snap(name);
+            }
+            if(only=="Daylight")
+            {
+                IEnumerator Photo(string name,string way,float part,int time,Sky sky=Sky.Dry,bool high=true,int volume=0)
+                {
+                    Preferences.timeOfDay=time;
+                    Preferences.volumetrics=volume;
+                    Turn(sky,high);
+                    yield return Look(name,way,CityRoads.Between(way[0],way[1]).Line.Length*part,true);
+                }
+                foreach(var (name,way,part,_) in Skies)
+                    yield return Photo("Day"+name,way,part,3);
+                yield return Photo("DayTunnel","GI",.5f,3);
+                yield return Photo("DayNeon","4Δ",.89f,3,Sky.Wet);
+                yield return Photo("DayHeavy","EF",.36f,3,Sky.Heavy);
+                yield return Photo("DayLow","DE",.40f,3,Sky.Wet,false);
+                yield return Photo("Morning","DE",.45f,2);
+                yield return Photo("MorningOff","DE",.45f,2,Sky.Dry,true,3);
+                yield return Photo("MorningTrees","25",.36f,2);
+                yield return Photo("Golden","FE",.67f,4,Sky.Wet);
+                yield return Photo("GoldenOff","FE",.67f,4,Sky.Wet,true,3);
+                yield return Photo("GoldenLow","FE",.67f,4,Sky.Wet,false);
+                yield return Photo("Sunrise","GH",.28f,1);
+                yield return Photo("Sunset","BA",.62f,5);
+                yield return Photo("Twilight","HG",.55f,6);
+                yield return Photo("Mist","13",.30f,3,Sky.Mist);
+                yield return Photo("NightMist","DE",.40f,0,Sky.Mist);
+                yield return Photo("NightMistOff","DE",.40f,0,Sky.Mist,true,3);
+                // The same framing with and without scattering. Hold the
+                // foliage still so a moving branch cannot hide a difference.
+                IEnumerator Along(string name,string way,float part,int time,Sky sky)
+                {
+                    Preferences.timeOfDay=time;
+                    Preferences.volumetrics=1;
+                    Turn(sky,true);
+                    Preferences.still=true;
+                    Preferences.Apply(streets,lens);
+                    var road=CityRoads.Between(way[0],way[1]);
+                    float m=road.Line.Length*part;
+                    Vector3 pos=road.From(way[0],m),f=(road.From(way[0],m+3)-pos).normalized;
+                    Free();
+                    Place(player,pos-Vector3.Cross(Vector3.up,f)*2.8f,f);
+                    yield return new WaitForSecondsRealtime(.5f);
+                    var sun=Daylight.Direction(Daylight.Hour(Preferences,0));
+                    studyEye=player.Centre-f*6+Vector3.up*1.75f;
+                    studyTarget=studyEye+Vector3.Slerp(f,sun,.36f);
+                    study=true;
+                    yield return new WaitForSecondsRealtime(.35f);
+                    yield return Snap(name);
+                    Preferences.volumetrics=3;
+                    yield return new WaitForSecondsRealtime(.2f);
+                    yield return Snap(name+"Off");
+                    study=false;
+                }
+                yield return Along("Cedars","25",.36f,2,Sky.Dry);
+                yield return Along("Maples","56",.20f,4,Sky.Dry);
+                yield return Along("Hill","5N",.47f,1,Sky.Wet);
+                yield return Along("Harbour","GH",.28f,1,Sky.Dry);
+                yield return Along("Tram","DE",.40f,2,Sky.Dry);
+                yield return Along("Peak","79",.17f,1,Sky.Dry);
+                yield return Along("Dusk","BA",.62f,5,Sky.Wet);
+                yield return Along("SunsetQuay","HG",.55f,5,Sky.Dry);
+                yield return Photo("Cycle","GH",.28f,7,Sky.Wet);
+                if(!Expect(Preferences.cycleHour>6.4f,"Day cycle stopped")) yield break;
+                float stopped=Preferences.cycleHour;
+                Halt(true);
+                yield return new WaitForSecondsRealtime(.3f);
+                if(!Expect(Preferences.cycleHour==stopped,"Day cycle advanced in pause")) yield break;
+                Halt(false);
+                Preferences.timeOfDay=3;
+                Turn(Sky.Wet,true);
+                Garage();
+                yield return new WaitForSecondsRealtime(.6f);
+                yield return Meter("DayGarage");
+                Choose(3);Grid(0,true);
+                yield return new WaitForSecondsRealtime(.7f);
+                yield return Meter("DayGrid");
+                QualitySettings.vSyncCount=sync;
+                ended=true;
+                Debug.Log("MIDNIGHT WEATHER PASS");
+                Farewell.Leave(0);
+                yield break;
             }
             foreach(Sky sky in System.Enum.GetValues(typeof(Sky)))
             {
@@ -600,18 +682,22 @@ namespace Midnight
                 study=true;
                 yield return new WaitForSecondsRealtime(.3f);
                 yield return Meter(tag+"Car");
-                // All three cars from the front, side and rear, then with every part fitted.
-                foreach(int model in high?new[]{0,1,2}:new int[0])
+                // Every car from the front, side and rear, then with a kit, a finish and a livery.
+                for(int model=0;high && model<GarageBook.Fleet;model++)
                     foreach(bool fitted in new[]{false,true})
                     {
-                        int bits=0;
+                        ulong bits=0;
                         if(fitted)
                         {
                             bits=GarageBook.With(bits,GarageBook.Brakes,1+model%2);
-                            bits=GarageBook.With(bits,GarageBook.Paint,1+model%2);
-                            bits=GarageBook.With(bits,GarageBook.Wheels,1+model%2);
-                            bits=GarageBook.With(bits,GarageBook.Glow,1+model%2);
-                            bits=GarageBook.With(bits,GarageBook.Aero+model,1);
+                            bits=GarageBook.With(bits,GarageBook.Paint,new[]{3,4,5,8,6,9}[model]);
+                            bits=GarageBook.With(bits,GarageBook.Wheels,1+model);
+                            bits=GarageBook.With(bits,GarageBook.Glow,1+model);
+                            bits=GarageBook.With(bits,GarageBook.Rims,model==5?7:model+2);
+                            bits=GarageBook.With(bits,GarageBook.Finish,model%5);
+                            bits=GarageBook.With(bits,GarageBook.Livery,1+model);
+                            bits=GarageBook.With(bits,GarageBook.Second,new[]{0,1,2,1,3,4}[model]);
+                            foreach(int kind in new[]{GarageBook.Front,GarageBook.Sides,GarageBook.Aero}) bits=GarageBook.With(bits,kind,1+model%2);
                         }
                         player.Configure(streets.Kit,model,bits);
                         yield return new WaitForSecondsRealtime(.5f);
@@ -626,6 +712,20 @@ namespace Midnight
                             yield return Snap((fitted?"Fitted":"Stock")+model+angle);
                         }
                     }
+                // Every finish, then every livery, on one car.
+                for(int coat=1;high && coat<=10;coat++)
+                {
+                    ulong bits=GarageBook.With(0,GarageBook.Paint,coat<=4?new[]{4,8,3,7}[coat-1]:new[]{3,6,8,1,7,5}[coat-5]);
+                    bits=coat<=4?GarageBook.With(bits,GarageBook.Finish,coat):
+                        GarageBook.With(GarageBook.With(bits,GarageBook.Livery,coat-4),GarageBook.Second,new[]{0,3,1,0,4,2}[coat-5]);
+                    player.Configure(streets.Kit,coat%2==0?1:2,bits);
+                    yield return new WaitForSecondsRealtime(.4f);
+                    hub=player.Centre;
+                    studyEye=hub+ahead*3.6f+side*4.1f+Vector3.up*1.35f;
+                    studyTarget=hub+Vector3.up*.16f;
+                    yield return new WaitForSecondsRealtime(.2f);
+                    yield return Snap("Coat"+coat);
+                }
                 RestoreCar();
                 if(high)
                     foreach(var lot in MarketLayout.Row(CityRoads.Between('D','E'),1))

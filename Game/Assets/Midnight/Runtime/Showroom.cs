@@ -6,18 +6,17 @@ namespace Midnight
     {
         static GarageBook Catalog=>GarageBook.Current;
         static readonly string[] VolumeNames={"Off","Low","Medium","High"};
-        static readonly Color32[] PaintTones={new Color32(255,152,54,255),new Color32(240,54,118,255),new Color32(70,223,201,255)};
         bool showCars;
-        int slot,option,previewCar,previewBits;
+        int slot,option,previewCar,shelf;
+        ulong previewBits;
         string shopNotice="";
-        int LastSlot=>GarageBook.Aero+Data.Active;
-        // A shop in the city fits its own kinds of part. The garage fits all of them.
-        static readonly int[] Everything={0,1,2,3,4,5,6,7,8};
-        int[] Shelf=>shop!=null?shop.Slots:Everything;
-        int ShopRow=>showCars?previewCar:System.Array.IndexOf(Shelf,Mathf.Min(slot,GarageBook.Aero));
-        int SlotAt(int row)=>Shelf[row]==GarageBook.Aero?LastSlot:Shelf[row];
-        bool Incompatible=>!showCars && !GarageBook.Fits(Data.Active,slot,option);
-        bool Fitted=>showCars?Data.Active==previewCar:GarageBook.Level(Data.Build(Data.Active),slot)==option;
+        // A shop in the city fits its own kinds of part. The garage fits all of them, on three shelves.
+        int[] Shelf=>shop!=null?shop.Slots:GarageBook.Shelves[shelf];
+        int ShopRow=>showCars?previewCar:System.Array.IndexOf(Shelf,slot);
+        ulong OnCar=>Data.Build(Data.Active);
+        // Why the chosen part cannot go on now, or nothing.
+        string Snag=>showCars?"":GarageBook.Blocked(OnCar,slot,option);
+        bool Fitted=>showCars?Data.Active==previewCar:GarageBook.Level(OnCar,slot)==option;
         int Price=>PriceOf(showCars?previewCar:option);
         int PriceOf(int item)=>showCars?(Data.Owns(item)?0:Catalog.cars[item].price):
             Data.Has(Data.Active,slot,item)?0:Catalog.slots[slot].Price(item);
@@ -27,24 +26,47 @@ namespace Midnight
             stage=Stage.Workshop;
             showCars=cars;
             previewCar=Data.Active;
-            slot=cars?0:SlotAt(0);
-            option=GarageBook.Level(Data.Build(Data.Active),slot);
+            shelf=0;
+            PickSlot(Shelf[0]);
+        }
+
+        void PickSlot(int kind)
+        {
+            if(shop==null)
+                for(int i=0;i<GarageBook.Shelves.Length;i++) if(System.Array.IndexOf(GarageBook.Shelves[i],kind)>=0) shelf=i;
+            slot=kind;
+            option=GarageBook.Level(OnCar,slot);
             Preview();
+        }
+
+        void TurnShelf(int step)
+        {
+            if(showCars || shop!=null) return;
+            shelf=(shelf+step+GarageBook.Shelves.Length)%GarageBook.Shelves.Length;
+            PickSlot(Shelf[0]);
         }
 
         void Browse(int row,int step)
         {
-            if(showCars) previewCar=(previewCar+row+step+3)%3;
+            if(showCars) previewCar=(previewCar+row+step+GarageBook.Fleet)%GarageBook.Fleet;
             else if(row!=0)
             {
-                int n=Shelf.Length;
-                slot=SlotAt((ShopRow+row+n)%n);
-                option=GarageBook.Level(Data.Build(Data.Active),slot);
+                // Past the end of a shelf the next one follows.
+                int to=ShopRow+row,n=Shelf.Length;
+                if(shop==null && (to<0 || to>=n))
+                {
+                    shelf=(shelf+(to<0?-1:1)+GarageBook.Shelves.Length)%GarageBook.Shelves.Length;
+                    to=to<0?Shelf.Length-1:0;
+                    n=Shelf.Length;
+                }
+                PickSlot(Shelf[(to+n)%n]);
+                return;
             }
             else
             {
                 int n=Catalog.slots[slot].Count;
-                option=(option+step+n)%n;
+                // Skip what was never made for this car.
+                do option=(option+step+n)%n; while(!GarageBook.Fits(Data.Active,slot,option));
             }
             Preview();
         }
@@ -53,13 +75,13 @@ namespace Midnight
         {
             shopNotice="";
             previewBits=Data.Build(previewCar);
-            if(!showCars && !Incompatible) previewBits=GarageBook.With(previewBits,slot,option);
+            if(!showCars) previewBits=GarageBook.With(previewBits,slot,option);
             player.Configure(streets.Kit,previewCar,previewBits);
         }
 
         void ConfirmShop()
         {
-            if(Fitted || Incompatible || Price>Data.Wallet) return;
+            if(Fitted || Snag!="" || Price>Data.Wallet) return;
             int cost=Price;
             if(save.Commit(showCars?Data.SelectCar(previewCar):Data.Fit(slot,option)))
             {
@@ -101,9 +123,8 @@ namespace Midnight
             at+=8+Sign.Text(at+8,123,"credits",17,Sign.Mist);
             Sign.Text(396,123,Data.PaidFinishes==1?"1 finish":$"{Data.PaidFinishes} finishes",17,Sign.Mist,1);
             var car=Catalog.cars[Data.Active];
-            int owned=1+(Data.Owns(1)?1:0)+(Data.Owns(2)?1:0);
             string[] names={"Career","My cars","Customise","Quick race","Free drive","Volume"};
-            string[] values={Data.Champion?"Replay":"Chapter "+(chapter+1),owned+" of 3",car.name,routes.Length+" routes","City map",VolumeNames[Data.Volume]};
+            string[] values={Data.Champion?"Replay":"Chapter "+(chapter+1),Data.Owned+" of "+GarageBook.Fleet,car.name,routes.Length+" routes","City map",VolumeNames[Data.Volume]};
             for(int i=0;i<names.Length;i++)
             {
                 float y=156+i*62;
@@ -149,32 +170,101 @@ namespace Midnight
             Sign.Alpha=1;
         }
 
-        // The six measures of a car against the strongest build of any car.
-        static readonly string[] Measures={"Drive","Braking","Front grip","Rear grip","Springs","Boost"};
-        static float Measure(CarTune t,int i,out string text)
+        // The measures of a car against the strongest build of any car.
+        static readonly string[] Measures={"Drive","Braking","Weight","Front grip","Rear grip","Springs","Downforce","Boost"};
+        static float Measure(in CarTune t,int i,out string text)
         {
             switch(i)
             {
-                case 0: text=$"{t.Torque:0} Nm";return t.Torque/1700;
-                case 1: text=$"{t.Brake:0} Nm";return t.Brake/2900;
-                case 2: text=$"{t.Front:0.00}";return (t.Front-.6f)/1.05f;
-                case 3: text=$"{t.Rear:0.00}";return (t.Rear-.6f)/1.12f;
-                case 4: text=$"{t.Spring/1000:0} kN/m";return t.Spring/59000;
-                default: text=$"{t.BoostSeconds:0.0} s";return Mathf.Max(.02f,t.BoostSeconds/5);
+                case 0: text=$"{t.Torque:0} Nm";return t.Torque/2220;
+                case 1: text=$"{t.Brake:0} Nm";return t.Brake/3750;
+                // A lighter car is the better one, so its bar is longer.
+                case 2: text=$"{t.Mass:0} kg";return 1-(t.Mass-850)/1350;
+                case 3: text=$"{t.Front:0.00}";return (t.Front-.6f)/1.1f;
+                case 4: text=$"{t.Rear:0.00}";return (t.Rear-.6f)/1.14f;
+                case 5: text=$"{t.Spring/1000:0} kN/m";return t.Spring/71000;
+                case 6: text=t.Downforce<1?"None":$"{t.Downforce:0} kg";return Mathf.Max(.02f,t.Downforce/240);
+                default: text=t.BoostSeconds<=0?"None":$"{t.BoostSeconds:0.0} s";return Mathf.Max(.02f,t.BoostSeconds/5);
             }
         }
 
-        void Compared(float x,float y,float w,CarTune now,CarTune next,float step=42)
+        void Compared(in CarTune now,in CarTune next)
         {
+            const float x=988,w=236;
+            Sign.Panel(964,32,284,326,16);
             for(int i=0;i<Measures.Length;i++)
             {
-                float a=Measure(now,i,out string before),b=Measure(next,i,out string after),at=y+i*step;
+                float a=Measure(now,i,out string before),b=Measure(next,i,out string after),at=62+i*36;
                 bool same=before==after;
-                Sign.Text(x,at,Measures[i],17,Sign.White);
-                Sign.Text(x+w,at,after,17,same?Sign.Mist:b>a?Sign.Route:Sign.Alert,1,same?0:5.8f);
-                if(!same) Sign.Text(x+w-Mathf.Max(62,SignFont.Measure(after,5.8f)*.17f+14),at,before,15,Sign.Mist,1);
-                Sign.Compare(x,at+17,w,a,b);
+                Sign.Text(x,at,Measures[i],16,Sign.White);
+                Sign.Text(x+w,at,after,16,same?Sign.Mist:b>a?Sign.Route:Sign.Alert,1,same?0:5.8f);
+                if(!same) Sign.Text(x+w-Mathf.Max(60,SignFont.Measure(after,5.8f)*.16f+13),at,before,14,Sign.Mist,1);
+                Sign.Compare(x,at+15,w,a,b);
             }
+        }
+        // Parts that change how the car drives open the comparison.
+        static bool Tuned(int kind)=>kind<GarageBook.Paint || kind==GarageBook.Weight || kind==GarageBook.Front || kind==GarageBook.Aero;
+
+        void Swatch(float x,float y,float r,Color32 tone,bool on)
+        {
+            if(on) Sign.Glow(x-r,y-r,2*r,2*r,r,12,Sign.Fade(Sign.Lit,.5f));
+            Sign.Disc(x,y,r,tone,on?Sign.Lit:Sign.Fade(Sign.White,Sign.Bold?1:.6f),on?3:1.4f);
+        }
+
+        string StateOf(int i,int fitted)
+        {
+            int cost=PriceOf(i);
+            return i==fitted?"Fitted":cost>0?$"{cost:N0} credits":i==0?"Original":Catalog.slots[slot].Price(i)==0?"Free":"Owned";
+        }
+
+        // Every option of the part. Returns the one that was clicked, or -1.
+        int Options(PartSlot part,int fitted)
+        {
+            int clicked=-1;
+            const float left=478,wide=748;
+            if(part.Coloured)
+            {
+                float gap=Mathf.Min(62,wide/part.Count);
+                for(int i=0;i<part.Count;i++)
+                {
+                    float x=left+gap*(i+.5f),y=549;
+                    bool on=i==option;
+                    if(Sign.Hit(x-gap*.5f,y-27,gap,54)) clicked=i;
+                    Swatch(x,y,on?21:17,part.Tones[i],on);
+                    if(i==fitted) Sign.Disc(x,y+32,3.4f,Sign.Lit);
+                }
+                float at=482+Sign.Text(482,598,part.Label(option),23,Sign.White,-1,5.6f)+14;
+                Sign.Text(at,599,StateOf(option,fitted),17,PriceOf(option)>0 && option!=fitted?Sign.Amber:Sign.Mist);
+                return clicked;
+            }
+            int n=0;
+            for(int i=0;i<part.Count;i++) if(part.Fits(Data.Active,i)) n++;
+            bool two=n>5;
+            int columns=two?(n+1)/2:Mathf.Max(3,n),k=0;
+            float space=two?8:12,w=(wide-space*(columns-1))/columns,h=two?38:66;
+            for(int i=0;i<part.Count;i++)
+            {
+                if(!part.Fits(Data.Active,i)) continue;
+                float x=left+k%columns*(w+space),y=(two?520:528)+k/columns*(h+7);
+                bool on=i==option;
+                if(Sign.Row(x,y,w,h,on,240+i,out var text,out _)) clicked=i;
+                string name=GarageBook.Label(Data.Active,slot,i),state=StateOf(i,fitted);
+                var tone=on?Sign.Ink:PriceOf(i)>0 && i!=fitted?Sign.Amber:Sign.Mist;
+                if(two)
+                {
+                    if(PriceOf(i)>0 && i!=fitted) state=$"{PriceOf(i):N0}";
+                    float room=SignFont.Measure(state)*.14f+20;
+                    Sign.Fit(x+12,y+h*.5f,name,18,w-room-16,text,-1,5.4f);
+                    Sign.Text(x+w-12,y+h*.5f+.5f,state,14,tone,1);
+                }
+                else
+                {
+                    Sign.Fit(x+18,y+23,name,23,w-30,text,-1,5.4f);
+                    Sign.Text(x+18,y+49,state,16,tone);
+                }
+                k++;
+            }
+            return clicked;
         }
 
         void WorkshopHud()
@@ -182,8 +272,8 @@ namespace Midnight
             Sign.Page(showCars?3:2);
             var car=Catalog.cars[previewCar];
             var part=Catalog.slots[slot];
-            int fitted=GarageBook.Level(Data.Build(Data.Active),slot);
-            var current=new CarTune(Data.Active,Data.Build(Data.Active));
+            int fitted=GarageBook.Level(OnCar,slot);
+            var current=new CarTune(Data.Active,OnCar);
             var proposed=new CarTune(previewCar,previewBits);
             Sign.Shade(-600,-400,1500,1520,Sign.Fade(Sign.Night,.5f),Sign.Fade(Sign.Night,0));
             float open=Sign.Rise();
@@ -193,28 +283,40 @@ namespace Midnight
             Sign.Fit(60,74,shop!=null?shop.Name:showCars?"My cars":"Customise",38,336,Sign.White,-1,5.8f);
             Sign.Text(60,112,current.Model.name,18,Sign.Mist);
             Wallet(396,111,24);
-            int rows=showCars?3:Shelf.Length;
-            float high=showCars?58:44,gap=showCars?66:50;
+            bool tabs=!showCars && shop==null;
+            if(tabs)
+                for(int i=0;i<GarageBook.Shelves.Length;i++)
+                {
+                    float x=54+i*118;
+                    bool hit=Sign.Hit(x,134,112,36);
+                    Sign.Text(x+56,152,GarageBook.ShelfNames[i],20,i==shelf?Sign.Lit:Sign.Mist,0,i==shelf?6:5);
+                    Sign.Box(x,169,112,i==shelf?4:2,1,i==shelf?Sign.Lit:Sign.Fade(Sign.White,.25f));
+                    if(hit && i!=shelf) { Sign.Rest();Sign.Alpha=1;TurnShelf(i-shelf);return; }
+                }
+            int rows=showCars?GarageBook.Fleet:Shelf.Length;
+            float top=tabs?188:140,high=showCars?58:46,gap=showCars?66:54;
             for(int i=0;i<rows;i++)
             {
-                int key=showCars?i:SlotAt(i);
-                float y=140+i*gap;
+                int key=showCars?i:Shelf[i];
+                float y=top+i*gap,mid=y+high*.5f;
                 bool hit=Sign.Row(54,y,348,high,i==ShopRow,(showCars?200:220)+i,out var text,out var value);
-                Sign.Text(74,y+high*.5f,showCars?Catalog.cars[i].name:Catalog.slots[key].name,showCars?25:21,text,-1,5.2f);
-                if(showCars) Sign.Text(382,y+high*.5f,i==Data.Active?"Driving":Data.Owns(i)?"Owned":$"{Catalog.cars[i].price:N0}",19,
+                Sign.Text(74,mid,showCars?Catalog.cars[i].name:Catalog.slots[key].name,showCars?25:21,text,-1,5.2f);
+                if(showCars) Sign.Text(382,mid,i==Data.Active?"Driving":Data.Owns(i)?"Owned":$"{Catalog.cars[i].price:N0}",19,
                     i==Data.Active || Data.Owns(i)?value:i==ShopRow?Sign.Ink:Sign.Amber,1);
                 else
                 {
-                    int level=GarageBook.Level(Data.Build(Data.Active),key);
-                    if(key==GarageBook.Paint) Sign.Disc(372,y+22,9,PaintTones[level],value,1.6f);
-                    else Pips(384,y+22,level,Catalog.slots[key].Count-1,value);
+                    int level=GarageBook.Level(OnCar,key);
+                    var kind=Catalog.slots[key];
+                    if(kind.Coloured) Sign.Disc(372,mid,9,kind.Tones[level],value,1.6f);
+                    else if(key<GarageBook.Paint || key==GarageBook.Weight) Pips(384,mid,level,kind.Count-1,value);
+                    else Sign.Fit(384,mid,GarageBook.Label(Data.Active,key,level),17,150,value,1);
                 }
                 if(hit) { Sign.Rest();Sign.Alpha=1;Browse(i-ShopRow,0);return; }
             }
-            if(showCars) Compared(60,368,336,current,proposed,40);
-            float k=Hint(60,showCars?624:612,showCars?"Up Down":"Up Down","D-pad",showCars?"Choose":"Part",Sign.Mist,16);
+            float k=Hint(60,612,"Up Down","D-pad",showCars?"Choose":"Part",Sign.Mist,16);
             if(!showCars) Hint(k,612,"Left Right","Left Right","Option",Sign.Mist,16);
-            Hint(60,showCars?656:650,shop!=null?"Esc":"G",shop!=null?"B":"Y",shop!=null?"Back to the street":"Garage",Sign.Mist,16);
+            k=Hint(60,650,shop!=null?"Esc":"G",shop!=null?"B":"Y",shop!=null?"Back to the street":"Garage",Sign.Mist,16);
+            if(tabs) Hint(k,650,"Tab","RB","Next shelf",Sign.Mist,16);
             if(shop!=null)
             {
                 float y=160+rows*gap;
@@ -224,54 +326,39 @@ namespace Midnight
             }
             Sign.Rest();
 
-            if(!showCars && slot<GarageBook.Paint)
-            {
-                Sign.Panel(964,32,284,306,16);
-                Compared(988,66,236,current,proposed,45);
-            }
+            if(showCars || Tuned(slot)) Compared(current,proposed);
             Sign.Shift(0,(1-open)*30);
             Sign.Panel(456,508,792,180,16);
             bool chosen=false;
+            string hold=Snag;
             if(showCars)
             {
                 Sign.Text(482,550,car.name,40,Sign.White,-1,5.8f);
                 Sign.Text(1222,553,$"{car.body}, {Drivetrain(car.drive).ToLowerInvariant()}",19,Sign.Mist,1);
-                Sign.Text(482,596,new[]{"Light and predictable. Front wheels pull through the turn.",
-                    "Rear drive rewards a gentle throttle on exits.","Heavier body. All four wheels share the launch."}[previewCar],19,Sign.White);
-                Sign.Text(1222,596,$"{car.mass:0} kg, {car.axle:0.00} m wheelbase",17,Sign.Mist,1);
+                Sign.Text(482,596,car.note,19,Sign.White);
+                Sign.Text(1222,625,$"{car.mass:0} kg, {car.axle:0.00} m wheelbase",17,Sign.Mist,1);
             }
             else
             {
-                int n=part.Count;
-                const float gapX=12,left=478;
-                float w=(748-gapX*2)/3;
-                for(int i=0;i<n;i++)
-                {
-                    float x=left+i*(w+gapX);
-                    bool on=i==option;
-                    bool hit=Sign.Row(x,528,w,66,on,240+slot*4+i,out var text,out var value);
-                    float inset=20;
-                    if(slot==GarageBook.Paint) { Sign.Disc(x+32,561,13,PaintTones[i],on?Sign.Ink:Sign.White,1.6f);inset=56; }
-                    Sign.Text(x+inset,551,part.Label(i),23,text,-1,5.4f);
-                    int cost=PriceOf(i);
-                    string state=i==fitted?"Fitted":cost==0?(i==0?"Original":"Owned"):$"{cost:N0} credits";
-                    Sign.Text(x+inset,577,state,16,on?Sign.Ink:cost>0 && i!=fitted?Sign.Amber:Sign.Mist);
-                    if(hit) { if(on) chosen=true;else { Sign.Rest();Sign.Alpha=1;Browse(0,i-option);return; } }
-                }
+                int hit=Options(part,fitted);
+                if(hit==option) chosen=true;
+                else if(hit>=0) { Sign.Rest();Sign.Alpha=1;option=hit;Preview();return; }
                 // Only the boost note names a key, so it follows the driver's own keys.
-                Sign.Text(482,620,slot==GarageBook.Boost?$"Hold {(gamepad?(Preferences.swapPad?"A":"RB"):NightOptions.KeyName(5))} on straights. Lift to recharge.":part.note,18,Sign.White);
+                Sign.Text(482,625,slot==GarageBook.Boost?$"Hold {(gamepad?(Preferences.swapPad?"A":"RB"):NightOptions.KeyName(5))} on straights. Lift to recharge.":
+                    slot==GarageBook.Second && GarageBook.Level(OnCar,GarageBook.Livery)==0?"Fit a livery first to see this colour.":part.note,18,Sign.White);
             }
-            string action=Incompatible?"Does not fit":Fitted?(showCars?"Driving":"Fitted"):
-                Price>Data.Wallet?$"{Price-Data.Wallet:N0} short":Price>0?$"Buy for {Price:N0}":showCars?"Drive this car":option==0?"Put back":"Fit";
-            bool ready=!Fitted && !Incompatible && Price<=Data.Wallet;
-            bool trouble=Price>Data.Wallet || Incompatible || shopNotice!="" && shopNotice==save.Notice;
-            Sign.Text(482,656,shopNotice!=""?shopNotice:Incompatible?"This part does not fit the car.":
-                Price>Data.Wallet?"Career races pay credits.":Fitted?(showCars?"This is your car.":"On the car now."):
-                Price>0?(showCars?"Yours to keep.":"The price includes fitting. The part stays with this car."):"Free to change at any time.",
-                17,trouble?Sign.Alert:Sign.Mist);
-            if(Sign.Row(1000,632,226,44,ready,290,out var ink,out _)) chosen=true;
-            if(ready) Hint(1014,654,"Enter","A",action,ink,18);
-            else Sign.Text(1113,654,action,19,Sign.Mist,0);
+            int price=Price;
+            string action=hold!=""?"Does not fit yet":Fitted?(showCars?"Driving":"Fitted"):
+                price>Data.Wallet?$"{price-Data.Wallet:N0} short":price>0?$"Buy for {price:N0}":showCars?"Drive this car":option==0?"Put back":"Fit";
+            bool ready=!Fitted && hold=="" && price<=Data.Wallet;
+            bool trouble=hold!="" || price>Data.Wallet || shopNotice!="" && shopNotice==save.Notice;
+            Sign.Fit(482,656,shopNotice!=""?shopNotice:hold!=""?hold:
+                price>Data.Wallet?"Career races pay credits.":Fitted?(showCars?"This is your car.":"On the car now."):
+                price>0?(showCars?"Yours to keep.":"The price includes fitting. The part stays with this car."):"Free to change at any time.",
+                17,505,trouble?Sign.Alert:Sign.Mist);
+            if(Sign.Row(1000,636,226,40,ready,290,out var ink,out _)) chosen=true;
+            if(ready) Hint(1014,656,"Enter","A",action,ink,18);
+            else Sign.Text(1113,656,action,19,Sign.Mist,0);
             Sign.Rest();
             Sign.Alpha=1;
             if(chosen) ConfirmShop();

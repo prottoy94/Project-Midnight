@@ -20,6 +20,11 @@ Shader "Midnight/HarbourNight"
             float4 _State;
             float _Kind;
         CBUFFER_END
+        // Car paint has a build of its own (TrainingGround.Tint asks for it). Inside the big one its
+        // finishes and liveries cost every wall and road 5% more, though no wall ever used them.
+        #if defined(_CAR_PAINT)
+        #define _Kind 2
+        #endif
         struct Varyings
         {
             float4 clipPos : SV_POSITION;
@@ -134,6 +139,8 @@ Shader "Midnight/HarbourNight"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile_fragment _ _MAIN_LIGHT_SHADOWS
+            #pragma multi_compile_local_fragment _ _CAR_PAINT
             #include "NightLight.hlsl"
             #include "WetRoad.hlsl"
             #include "MarketMaterials.hlsl"
@@ -198,7 +205,7 @@ Shader "Midnight/HarbourNight"
                     // The Cyberpunk District paints the sea around it.
                     float neon=1-smoothstep(1300,2350,distance(p.xz,float2(-2560,-2130)));
                     lamp=lerp(lamp,lerp(NeonRose,NeonCyan,step(-.1,sin(.0137*p.x+.004*p.z)))*1.15,neon);
-                    m.albedo=float3(.004,.006,.008);
+                    m.albedo=lerp(float3(.004,.006,.008),float3(.012,.088,.115)*(.65+.6*w),daylight());
                     m.glow=lamp*stripe*(.10+.30*w)*(1-smoothstep(120,700,dist));
                     m.rough=.18;
                     m.mirror=1;
@@ -227,12 +234,12 @@ Shader "Midnight/HarbourNight"
                 float3 v=GetCameraPositionWS()-p;
                 float dist=length(v);
                 v/=max(.001,dist);
-                if(_Kind==9) return half4(sky(-v),1);
+                if(_Kind==9) return half4(sky(-v,1,true)+shafts(-v,dist,i.clipPos.xy),1);
                 if(_Kind==26)
                 {
                     float spot=saturate(1-dot(i.road,i.road));
                     spot*=spot;
-                    float power=spot*i.finish.a*lerp(1,.42,saturate(dist/5200));
+                    float power=spot*i.finish.a*lerp(1,.42,saturate(dist/5200))*streetPower();
                     // Thicker air than on a clear night hides the lights of the far city.
                     power*=min(1.25,exp(pow(dist/760,1.35)-pow(dist/_MidnightAir.x,1.35)));
                     clip(power-.012);
@@ -257,6 +264,11 @@ Shader "Midnight/HarbourNight"
                     m.f0=.04;
                     m.mirror=0;
                     float retro=0;
+                    // Tinted chrome colours what it reflects.
+                    float3 dye=1;
+                    #if defined(_CAR_PAINT)
+                    carPaint(p,n,v,base,dist,m,dye);
+                    #else
                     [branch] if(_Kind==24)
                     {
                         [branch] if(i.finish.a*255>31.5) cityMaterial(p,n,v,i.road,i.finish,dist,m);
@@ -291,14 +303,6 @@ Shader "Midnight/HarbourNight"
                         m.albedo*=lerp(float3(1,.985,.955),natural(base,.3)/max(.004,luma(base)),.35);
                         m.rough=.8;
                     }
-                    else if(_Kind==2)
-                    {
-                        // Flake paint darkens as the panel turns away. Clear coat on top.
-                        m.albedo=base*.40*lerp(.22,1,saturate(dot(n,v)*1.1));
-                        m.rough=.12;
-                        m.f0=.055;
-                        m.mirror=2.1;
-                    }
                     else if(_Kind==25) carMaterial(p,v,i.finish,base,m,retro);
                     else if(_Kind==28) trafficMaterial(p,n,v,i.finish,m,retro);
                     else if(_Kind==22 || _Kind==31)
@@ -331,8 +335,8 @@ Shader "Midnight/HarbourNight"
                     }
                     else if(_Kind==8)
                     {
-                        m.albedo=0;
-                        m.glow=base*(_MidnightDetail>.5?11:3.2);
+                        m.albedo=base*daylight()*.34;
+                        m.glow=base*(_MidnightDetail>.5?11:3.2)*streetPower();
                     }
                     else if(_Kind==3)
                     {
@@ -341,6 +345,7 @@ Shader "Midnight/HarbourNight"
                         m.glow=base*.38;
                         retro=9;
                     }
+                    #endif
 
                     // Rain darkens the ground and leaves a thin shine on it. Sheltered places stay dry.
                     float soak=car?0:soaking(), splash=0, puddle=0;
@@ -367,6 +372,11 @@ Shader "Midnight/HarbourNight"
                     float ao=occlusion(i.clipPos);
                     float3 beams=_Kind==9?0:headlights(p,n);
                     Illumination lamps=cityLight(p,n,v,m.rough,m.f0,car);
+                    if(_Kind==2)
+                    {
+                        m.albedo*=1+.48*daylight();
+                        m.mirror*=1-.28*daylight();
+                    }
                     c=m.albedo*(ambient(n)*ao+lamps.diffuse*lerp(1,ao,.55)+beams*(1+retro));
                     // Far from the city the moon gives the mountains, the forest and the falls their shape.
                     [branch] if(p.z>2650 && _Kind!=9) c+=m.albedo*moonShade(p,n)*lerp(1,ao,.8);
@@ -377,13 +387,15 @@ Shader "Midnight/HarbourNight"
                         float3 r=reflect(-v,n);
                         float3 seen=r.y>0?sky(r,car?1:0):float3(.008,.009,.011);
                         // Nearby lamps light the street that polished surfaces see.
-                        if(car) seen+=streetMirror(p,r)*(lamps.diffuse+.03);
+                        if(car) seen+=streetMirror(p,r)*lerp(lamps.diffuse+.03,.09+.15*lamps.diffuse,daylight());
                         else seen+=lamps.diffuse*.16*exp(-5*abs(r.y-.06));
                         // Standing water shows a darker picture of the shops than the dry stone around it.
                         [branch] if(puddle>.01) seen=lerp(seen,sky(r,0)+streetMirror(p,r)*min(lamps.diffuse*.22+.02,.16),puddle*.85);
                         float edge=pow(1-saturate(dot(n,v)),5);
-                        c+=seen*(m.f0+(1-m.f0)*edge)*m.mirror*lerp(1,ao,.7);
+                        c+=seen*dye*(m.f0+(1-m.f0)*edge)*m.mirror*lerp(1,ao,.7);
                     }
+                    // Glazing, windows and signs retain their colour in the sun.
+                    m.glow*=lerp(1,car?.72:_Kind==6 || _Kind==27 || _Kind==32?.53:.21,daylight());
                     c+=m.glow;
                     // Lamps carry farther through the haze than the walls around them.
                     if(_Kind==27 || _Kind==32) c+=m.glow*(1-exp(-pow(dist/_MidnightAir.x,1.35)))*1.3;
@@ -393,11 +405,43 @@ Shader "Midnight/HarbourNight"
                 float3 air=haze(-v);
                 float fadeOut=smoothstep(_ProjectionParams.z*.66,_ProjectionParams.z*.96,dist);
                 if(fadeOut>0) air=lerp(air,sky(-v),fadeOut);
-                return half4(lerp(c,air,max(fog,fadeOut)),1);
+                return half4(lerp(c,air,max(fog,fadeOut))+shafts(-v,dist,i.clipPos.xy),1);
             }
             ENDHLSL
         }
 
+        Pass
+        {
+            Name "Sun shadow"
+            Tags { "LightMode"="ShadowCaster" }
+            ZWrite On
+            ColorMask 0
+            Cull Off
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex ShadowVert
+            #pragma fragment ShadowFrag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+            float3 _LightDirection;
+            Varyings ShadowVert(float3 pos : POSITION,float3 normal : NORMAL,float2 uv : TEXCOORD0,float4 colour : COLOR)
+            {
+                Varyings o=Vert(pos,normal,uv,colour);
+                float3 p=ApplyShadowBias(o.world,o.normal,_LightDirection);
+                o.clipPos=TransformWorldToHClip(p);
+                #if UNITY_REVERSED_Z
+                    o.clipPos.z=min(o.clipPos.z,UNITY_NEAR_CLIP_VALUE);
+                #else
+                    o.clipPos.z=max(o.clipPos.z,UNITY_NEAR_CLIP_VALUE);
+                #endif
+                return o;
+            }
+            half4 ShadowFrag(Varyings i) : SV_Target
+            {
+                CutRails(i,distance(GetCameraPositionWS(),i.world));
+                return 0;
+            }
+            ENDHLSL
+        }
         Pass
         {
             Name "Depth"

@@ -140,17 +140,20 @@ namespace Midnight
             float fast=Mathf.Clamp01(speed/43);
             int gear=car==null?1:Mathf.Abs(car.Gear);
             float rpm=1+Mathf.Clamp(speed/(5+gear*6.7f)*1.7f,0,2.45f);
+            // An electric motor climbs in one long whine, without gears or an exhaust.
+            bool silent=car!=null && car.Electric;
+            if(silent) rpm=.9f+Mathf.Clamp(speed/24,0,2.3f);
             rev=Mathf.Lerp(rev,rpm+.16f*load,1-Mathf.Exp(-dt*9));
             float rate=rev*(car==null?1:car.EngineTone);
             motor.pitch=rate;
             exhaust.pitch=rate*.974f;
             echo.pitch=rate*.986f;
             void Level(AudioSource s,float target)=>s.volume=Mathf.MoveTowards(s.volume,target,dt*1.5f);
-            Level(motor,menu?0:engine*(.095f+.19f*load+.06f*fast));
-            Level(exhaust,menu?0:engine*(.09f+.15f*load));
-            Level(echo,!menu && tunnel?engine*.19f:0);
+            Level(motor,menu?0:engine*(.095f+.19f*load+.06f*fast)*(silent?.55f:1));
+            Level(exhaust,menu || silent?0:engine*(.09f+.15f*load));
+            Level(echo,!menu && !silent && tunnel?engine*.19f:0);
             limit-=dt;
-            if(!menu && lastGear!=0 && lastGear!=gear && limit<=0)
+            if(!menu && !silent && lastGear!=0 && lastGear!=gear && limit<=0)
             {
                 spray.PlayOneShot(shift,1.2f);
                 limit=.24f;

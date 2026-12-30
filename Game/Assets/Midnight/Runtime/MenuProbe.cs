@@ -10,16 +10,19 @@ namespace Midnight
     // Test-player devices only. No OS input injection or user profile writes.
     internal sealed class MenuProbe : IDisposable
     {
-        readonly Keyboard keyboard=InputSystem.AddDevice<Keyboard>();
-        readonly Gamepad pad=InputSystem.AddDevice<Gamepad>();
+        readonly Keyboard keyboard;
+        readonly Gamepad pad;
         readonly Action<Keyboard,Gamepad> read;
         readonly InputSettings.BackgroundBehavior habit=InputSystem.settings.backgroundBehavior;
         public MenuProbe(Action<Keyboard,Gamepad> action)
         {
             read=action;
             Sign.Probing=true;
-            // The test keys keep working when somebody clicks another window during a check.
+            // The test keys keep working when another window is in front. Set this first,
+            // because a device added without focus starts switched off.
             InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            keyboard=InputSystem.AddDevice<Keyboard>();
+            pad=InputSystem.AddDevice<Gamepad>();
         }
         public IEnumerator KeyTap(Key key)
         {
@@ -68,6 +71,8 @@ namespace Midnight
                 yield return probe.KeyTap(Key.Enter);
                 yield return probe.KeyTap(Key.RightArrow);
                 if(!Expect(stage==Stage.Workshop && slot==0 && option==1 && !Data.Tyres,"keyboard preview")) yield break;
+                yield return probe.KeyTap(Key.Tab);
+                if(!Expect(slot==GarageBook.Front && option==0,"keyboard shelf")) yield break;
                 yield return probe.KeyTap(Key.G);
                 yield return probe.KeyTap(Key.M);
                 yield return probe.KeyTap(Key.DownArrow);

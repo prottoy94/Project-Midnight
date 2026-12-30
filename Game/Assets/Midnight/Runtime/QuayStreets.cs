@@ -715,6 +715,7 @@ namespace Midnight
                 }
                 if(d==0) Paint(Coral,Lit).Box(line.At(0)+Vector3.up*5,f,new Vector3(2*line.HalfWidth(d)-1,.34f,.4f));
             }
+            foreach(float m in course.Cameras) CameraGate(line.At(m),line.Forward(m),line.HalfWidth(m),"FFBF49");
             int tiles=(int)(line.HalfWidth(line.Length)-1)*2;
             for(int i=0;i<tiles;i++)
                 Paint(i%2==0?Ice:"101724").Box(line.Lane(line.Length,i-(tiles-1)*.5f)+Vector3.up*.065f,

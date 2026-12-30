@@ -17,6 +17,7 @@ namespace Midnight
         readonly SphereCollider[] feet=new SphereCollider[4];
         Transform shell;
         MeshFilter filter;
+        MeshRenderer view;
         Material coat;
         int kind=-1,serial=-1;
         bool fine;
@@ -30,6 +31,9 @@ namespace Midnight
         // Where the vehicle is drawn, which can be half a step behind the physics.
         public Vector3 Centre=>transform.position;
         public Vector3 Forward=>transform.forward;
+        // For a rival whose own car is drawn here instead.
+        public float Steer=>steer;
+        public Quaternion Lean=>shell.localRotation;
 
         public static TrafficCar Create(CityTraffic home,TrafficDriver driver,Material original,Transform parent)
         {
@@ -63,8 +67,8 @@ namespace Midnight
             car.shell=new GameObject("Vehicle").transform;
             car.shell.SetParent(g.transform,false);
             car.filter=car.shell.gameObject.AddComponent<MeshFilter>();
-            var view=car.shell.gameObject.AddComponent<MeshRenderer>();
-            view.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            var view=car.view=car.shell.gameObject.AddComponent<MeshRenderer>();
+            view.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
             view.receiveShadows=false;
             view.lightProbeUsage=UnityEngine.Rendering.LightProbeUsage.Off;
             view.reflectionProbeUsage=UnityEngine.Rendering.ReflectionProbeUsage.Off;
@@ -79,6 +83,7 @@ namespace Midnight
         {
             var d=Driver;
             serial=d.Serial;
+            view.enabled=d.Guest<0;
             var size=d.Size;
             if(kind!=d.Kind)
             {

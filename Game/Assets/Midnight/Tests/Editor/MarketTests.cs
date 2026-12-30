@@ -86,7 +86,7 @@ namespace Midnight.Tests
             Assert.AreEqual(90000,saved.Best(events[0].RecordKey));
             foreach(var e in events)
             {
-                bool change=Array.IndexOf(new[]{"R01","R04","R07","R08","R10","R12","R14"},e.id)>=0;
+                bool change=Array.IndexOf(new[]{"R01","R04","R07","R08","R10","R12","R14","R39"},e.id)>=0;
                 Assert.AreEqual(change,e.RecordKey!=e.id,e.id);
             }
         }

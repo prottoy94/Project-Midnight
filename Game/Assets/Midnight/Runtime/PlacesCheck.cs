@@ -192,7 +192,7 @@ namespace Midnight
                 yield return new WaitForSeconds(1);
                 for(int i=0;i<place.Slots.Length;i++)
                 {
-                    if(!Expect(Mathf.Min(slot,GarageBook.Aero)==place.Slots[i],"shelf of "+place.Id)) yield break;
+                    if(!Expect(slot==place.Slots[i],"shelf of "+place.Id)) yield break;
                     Browse(0,1);
                     yield return new WaitForSeconds(1);
                     yield return Snap("Shop"+place.Id+i);

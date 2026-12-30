@@ -21,7 +21,7 @@ namespace Midnight.Tests
             foreach(int n in new[]{1,2,4,5,7,8,10,11,12}) Run(n);
             Assert.IsTrue(p.Champion);
             Assert.AreEqual(0,p.Active);
-            Assert.AreEqual(0,p.Build(0));
+            Assert.AreEqual(0UL,p.Build(0));
             int balance=p.Wallet;
             Run(12);
             Assert.AreEqual(balance+book.prizes[0],p.Wallet);
@@ -82,7 +82,7 @@ namespace Midnight.Tests
         {
             Run(1);Run(2);Run(4);Run(5);
             p=p.Fit(GarageBook.Engine,1);
-            int original=p.Build(0);
+            ulong original=p.Build(0);
             float torque=new CarTune(0,original).Torque;
             int wallet=p.Wallet;
             for(int k=0;k<10;k++) p=p.Fit(GarageBook.Engine,0).Fit(GarageBook.Engine,1);
@@ -90,10 +90,10 @@ namespace Midnight.Tests
             Assert.AreEqual(torque,new CarTune(0,p.Build(0)).Torque);
             p=p.SelectCar(1);
             Assert.AreEqual(1,p.Active);
-            Assert.AreEqual(0,p.Build(1));
-            Assert.AreSame(p,p.Fit(GarageBook.Aero,1));
-            p=p.Fit(GarageBook.Aero+1,1);
-            Assert.IsTrue(p.Has(1,GarageBook.Aero+1,1));
+            Assert.AreEqual(0UL,p.Build(1));
+            p=p.Fit(GarageBook.Aero,1);
+            Assert.IsTrue(p.Has(1,GarageBook.Aero,1));
+            Assert.IsFalse(p.Has(0,GarageBook.Aero,1));
             int cash=p.Wallet;
             p=GarageProfile.Decode(p.Encode()).SelectCar(0);
             Assert.AreEqual(original,p.Build(0));
@@ -124,13 +124,16 @@ namespace Midnight.Tests
                     var part=catalog.slots[slot];
                     for(int option=1;option<part.Count;option++)
                     {
-                        if(!part.Fits(model))
+                        if(!part.Fits(model,option))
                         {
                             Assert.AreSame(p,p.Fit(slot,option));
                             continue;
                         }
-                        while(p.Wallet<part.Price(option)) Run(1);
-                        int cash=p.Wallet-part.Price(option);
+                        // The tall wing goes on after the splitter and comes off before it.
+                        bool wing=slot==GarageBook.Aero && option==2;
+                        while(p.Wallet<part.Price(option)+(wing?catalog.slots[GarageBook.Front].Price(2):0)) Run(1);
+                        if(wing) p=p.Fit(GarageBook.Front,2);
+                        int cash=p.Wallet-(p.Has(model,slot,option)?0:part.Price(option));
                         p=GarageProfile.Decode(p.Fit(slot,option).Encode());
                         Assert.AreEqual(cash,p.Wallet);
                         Assert.IsTrue(p.Has(model,slot,option));
@@ -140,10 +143,14 @@ namespace Midnight.Tests
                         if(slot==GarageBook.Tyres) Assert.Greater(fitted.Front,stock.Front);
                         if(slot==GarageBook.Springs) Assert.Greater(fitted.Spring,stock.Spring);
                         if(slot==GarageBook.Boost) Assert.Greater(fitted.BoostSeconds,0);
-                        if(slot>=GarageBook.Paint) Assert.AreEqual(stock,fitted);
+                        if(slot==GarageBook.Weight) Assert.Less(fitted.Mass,stock.Mass);
+                        else if(slot==GarageBook.Front && option==2) Assert.Greater(fitted.PressFront,0);
+                        else if(wing) Assert.Greater(fitted.PressRear,0);
+                        else if(slot>=GarageBook.Paint) Assert.AreEqual(stock,fitted);
                         p=p.Fit(slot,0).Fit(slot,option).Fit(slot,0);
+                        if(wing) p=p.Fit(GarageBook.Front,0);
                         Assert.AreEqual(cash,p.Wallet);
-                        Assert.AreEqual(0,p.Build(model));
+                        Assert.AreEqual(0UL,p.Build(model));
                         Assert.AreEqual(stock,new CarTune(model,p.Build(model)));
                     }
                 }

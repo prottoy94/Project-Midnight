@@ -22,6 +22,12 @@ namespace Midnight
         // Weather 0 changes by itself. The others keep one kind, in the order of Sky.
         public static readonly string[] Weathers={"Changing","Dry","Wet streets","Rain","Heavy rain","Mist"};
         public int weather;
+        // Zero keeps the original night for settings written before time of day existed.
+        public static readonly string[] Times={"Night","Sunrise","Morning","Day","Golden hour","Sunset","Twilight","Cycle"};
+        public static readonly string[] Volumes={"Auto","Full","Soft","Off"};
+        public int timeOfDay, volumetrics;
+        [NonSerialized] internal float cycleHour=6.4f;
+        internal int Samples=>volumetrics==3?0:volumetrics==2 || volumetrics==0 && !high?8:20;
         public bool mild;
         // Motion blur. 0 full, 1 soft, 2 off, so that older settings files get it.
         public int sharp;
@@ -87,6 +93,7 @@ namespace Midnight
             if(x==null || x.version!=1 || x.keys==null || x.keys.Length!=Actions.Length ||
                 (uint)x.hud>2 || (uint)x.music>10 || (uint)x.engines>10 || (uint)x.effects>10 || (uint)x.ui>10 ||
                 (uint)x.weather>=Weathers.Length || (uint)x.sharp>2 ||
+                (uint)x.timeOfDay>=Times.Length || (uint)x.volumetrics>=Volumes.Length ||
                 (uint)x.traffic>=CityTraffic.Levels.Length) return null;
             for(int i=0;i<x.keys.Length;i++)
                 if(!Allowed(x.keys[i]) || Array.IndexOf(x.keys,x.keys[i])!=i) return null;
@@ -95,12 +102,14 @@ namespace Midnight
         static string SettingsFile=>Path.Combine(Folder,"preferences.json");
         public static void StartSession(bool isolated)
         {
+            float hour=Current.cycleHour;
             Current=new NightOptions();
             Notice="";
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if(isolated && Curtain.TracingLow) Current.high=false;
 #endif
             if(isolated) return;
+            Current.timeOfDay=3;
             try
             {
                 var files=new ProfileFiles();
@@ -110,9 +119,13 @@ namespace Midnight
                 Current=prefs??Parse(files.Get(SettingsFile+".bak"))??Current;
             }
             catch(Exception) {Notice="Using default preferences";}
+            Current.cycleHour=hour;
         }
         public static void Save()
         {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if(Sign.Probing) return;
+#endif
             try
             {
                 var f=new ProfileFiles();
@@ -131,7 +144,10 @@ namespace Midnight
             streets.Lighting(view,high,still);
             view.farClipPlane=high?1650:780;
             if(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
+            {
                 urp.renderScale=high?1:.75f;
+                urp.shadowDistance=high?150:100;
+            }
             Shader.SetGlobalFloat("_MidnightStill",still?1:0);
             // Checks that measure without a frame cap have set this to 0, which stays.
             if(QualitySettings.vSyncCount>0)

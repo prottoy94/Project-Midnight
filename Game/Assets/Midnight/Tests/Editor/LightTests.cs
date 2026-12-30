@@ -180,14 +180,17 @@ namespace Midnight.Tests
         }
 
         [Test]
-        public void NightShaderCompilesWithBothPasses()
+        public void CityShaderProvidesColourDepthAndSunShadows()
         {
             var shader=Shader.Find("Midnight/HarbourNight");
             Assert.IsNotNull(shader);
             Assert.IsFalse(ShaderUtil.ShaderHasError(shader));
             var tag=new ShaderTagId("LightMode");
             var passes=Enumerable.Range(0,shader.passCount).Select(i=>shader.FindPassTagValue(i,tag).name).ToArray();
-            CollectionAssert.AreEquivalent(new[]{"UniversalForward","DepthOnly"},passes);
+            CollectionAssert.AreEquivalent(new[]{"UNIVERSALFORWARD","DEPTHONLY","SHADOWCASTER"},passes.Select(p=>p.ToUpperInvariant()));
+            var urp=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Midnight/Content/MidnightURP.asset");
+            Assert.IsTrue(urp.supportsMainLightShadows);
+            Assert.AreEqual(1,urp.shadowCascadeCount,"The shafts sample one orthographic map");
         }
 
         [Test]

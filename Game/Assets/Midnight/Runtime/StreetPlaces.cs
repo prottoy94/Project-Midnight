@@ -34,6 +34,7 @@ namespace Midnight
             Surface.Inspect=null;
 #endif
             foreach(var place in CityPlaces.All) if(place.Kind==PlaceKind.Start) StartLine(place);
+            foreach(var camera in SpeedCamera.All) CameraGate(camera.At,camera.Way,camera.Half,"4AF0D2");
             Flush(roam.transform,lively);
             way=new GameObject("Way").transform;
             way.SetParent(roam.transform,false);
@@ -96,6 +97,51 @@ namespace Midnight
             var box=Paint(place.Tone,Lit);
             foreach(int j in new[]{-1,1}) box.Box(On(lane+j*1.45f,-CityPlaces.Grid-.2f,.07f),f,new Vector3(.12f,.02f,5.4f));
             box.Box(On(lane,-1.5f,.07f),f,new Vector3(2.9f,.02f,.12f));
+        }
+
+        // A gantry with a camera over each lane, a lit frame around a picture sign and a band on the
+        // road where the speed counts. It has to be read at 200 km/h, so the light parts are broad.
+        void CameraGate(Vector3 at,Vector3 f,float half,string tone)
+        {
+            var r=Vector3.Cross(Up,f).normalized;
+            const float high=5.7f;
+            foreach(int j in new[]{-1,1})
+            {
+                var foot=at+r*(j*(half-.45f));
+                Paint("1B2436").Box(foot+Up*high*.5f,f,new Vector3(.42f,high,.5f));
+                foreach(int way in new[]{-1,1}) Paint(tone,Lit).Box(foot+Up*(high*.5f+.35f)+f*(way*.27f),f,new Vector3(.20f,high-1.1f,.05f));
+            }
+            Paint("1B2436").Box(at+Up*high,f,new Vector3(half*2-.5f,.46f,.5f));
+            foreach(int way in new[]{-1,1}) Paint(tone,Lit).Box(at+Up*high+f*(way*.27f),f,new Vector3(half*2-1.4f,.17f,.05f));
+            int lanes=half>11?4:2;
+            for(int i=0;i<lanes;i++)
+            {
+                var hang=at+r*((i-(lanes-1)*.5f)*half*1.5f/lanes)+Up*(high-.52f);
+                Paint("C9D2E4").Box(hang,f,new Vector3(.62f,.46f,.8f));
+                foreach(int way in new[]{-1,1})
+                {
+                    Paint("0C1220").Box(hang+f*(way*.41f),f,new Vector3(.46f,.34f,.04f));
+                    Paint(tone,Lit).Box(hang+f*(way*.435f),f,new Vector3(.18f,.18f,.02f));
+                }
+            }
+            // The sign above the middle shows a camera, the same from both sides.
+            var sign=at+Up*(high+1.05f);
+            Paint("0F1A38").Box(sign,f,new Vector3(2.5f,1.5f,.16f));
+            foreach(int way in new[]{-1,1})
+            {
+                var face=sign+f*(way*.10f);
+                foreach(int j in new[]{-1,1})
+                {
+                    Paint(tone,Lit).Box(face+Up*(j*.71f),f,new Vector3(2.5f,.08f,.04f));
+                    Paint(tone,Lit).Box(face+r*(j*1.21f),f,new Vector3(.08f,1.5f,.04f));
+                }
+                Paint(Ice,Lit).Box(face-Up*.06f,f,new Vector3(1.25f,.72f,.04f));
+                Paint(Ice,Lit).Box(face+Up*.36f-r*.3f,f,new Vector3(.36f,.16f,.04f));
+                Paint("0F1A38").Box(face-Up*.06f+f*(way*.02f),f,new Vector3(.46f,.46f,.04f));
+                Paint(tone,Lit).Box(face-Up*.06f+f*(way*.04f),f,new Vector3(.24f,.24f,.04f));
+            }
+            Paint(tone,Lit).Box(at+Up*.066f,f,new Vector3(half*2-1.6f,.02f,.34f));
+            foreach(int way in new[]{-1,1}) Paint("E8EDF7").Box(at+Up*.062f+f*(way*.62f),f,new Vector3(half*2-1.6f,.015f,.14f));
         }
 
         // Lays out a place: X runs across it, Z towards the middle of the junction.
@@ -182,7 +228,7 @@ namespace Midnight
             {
                 int bay=k-CityPlaces.Spaces/2;
                 if(bay==0) continue;
-                int model=(k+crew)%3,seat=k<3?k:k-1;
+                int seat=k<3?k:k-1,model=(seat+crew*2)%GarageBook.Fleet;
                 float a=bay*Gap/CityPlaces.Ring;
                 var way=-f*Mathf.Cos(a)+r*Mathf.Sin(a);
                 var car=new GameObject("Parked").transform;
@@ -200,7 +246,8 @@ namespace Midnight
                     t.GetComponent<MeshRenderer>().sharedMaterial=skin;
                 }
                 string[] coats=Coats[crew%Coats.Length];
-                Dress("Coachwork",CarMeshes.Body(model,true),Kit.Tint(coats[seat%coats.Length],2),-.062f);
+                Dress("Coachwork",CarMeshes.Body(model,true),Kit.Coachwork(coats[seat%coats.Length],(k+crew)%4==0?1+(k+crew)/4%3:0,
+                    (k*3+crew)%5==1?1+(k+crew*2)%6:0,coats[(seat+2)%coats.Length],c),-.062f);
                 Dress("Fittings",CarMeshes.Body(model,false),Kit.Tint(k%3==1?"FF0000":"000000",CarMeshes.Kind),-.062f);
                 Dress("Wheels",CarMeshes.Parked(model),Kit.Tint(new[]{"C3C8CE","B97F42","4A5058"}[(k*2+crew)%3],CarMeshes.Kind),0);
                 // Where a car stands, the ground gets no light.

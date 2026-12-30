@@ -5,7 +5,7 @@ namespace Midnight.Tests
 {
     public sealed class CarTests
     {
-        static readonly CarShape[] Shapes=new CarShape[3];
+        static readonly CarShape[] Shapes=new CarShape[GarageBook.Fleet];
         static CarShape Shape(int model)=>Shapes[model]??=CarDesigns.Build(model);
         static Bounds Extent(CarShape shape)
         {
@@ -15,7 +15,7 @@ namespace Midnight.Tests
             return box;
         }
 
-        [Test] public void BodiesMatchTheirDimensions([NUnit.Framework.Range(0,2)] int model)
+        [Test] public void BodiesMatchTheirDimensions([NUnit.Framework.Range(0,GarageBook.Fleet-1)] int model)
         {
             var c=GarageBook.Current.cars[model];
             var box=Extent(Shape(model));
@@ -27,7 +27,7 @@ namespace Midnight.Tests
             Assert.That(CarDesigns.Lines(model).Track*2,Is.EqualTo(c.track).Within(.001f),"track");
         }
 
-        [Test] public void SurfacesAreCompleteAndSymmetrical([NUnit.Framework.Range(0,2)] int model)
+        [Test] public void SurfacesAreCompleteAndSymmetrical([NUnit.Framework.Range(0,GarageBook.Fleet-1)] int model)
         {
             Vector3 centre=Vector3.zero;
             int count=0;
@@ -52,7 +52,7 @@ namespace Midnight.Tests
             Assert.That(centre.x/count,Is.EqualTo(0).Within(.001f));
         }
 
-        [Test] public void EveryCarHasGlassLampsAndPlates([NUnit.Framework.Range(0,2)] int model)
+        [Test] public void EveryCarHasGlassLampsAndPlates([NUnit.Framework.Range(0,GarageBook.Fleet-1)] int model)
         {
             foreach(var coat in new[]{Coat.Paint,Coat.Glass,Coat.Gloss,Coat.Matte,Coat.White,Coat.Red,Coat.Brake,Coat.Amber,Coat.Plate})
                 Assert.That(Shape(model)[coat].Index.Count,Is.GreaterThan(0),coat.ToString());
@@ -63,7 +63,7 @@ namespace Midnight.Tests
         }
 
         // The tyre must turn and bounce without touching the wing above it.
-        [Test] public void WheelsFitTheirArches([NUnit.Framework.Range(0,2)] int model)
+        [Test] public void WheelsFitTheirArches([NUnit.Framework.Range(0,GarageBook.Fleet-1)] int model)
         {
             var c=GarageBook.Current.cars[model];
             float inner=c.track*.5f-CarDesigns.Inset-.115f;
@@ -87,7 +87,7 @@ namespace Midnight.Tests
             }
         }
 
-        [Test] public void MeshesStayWithinBudget([NUnit.Framework.Range(0,2)] int model)
+        [Test] public void MeshesStayWithinBudget([NUnit.Framework.Range(0,GarageBook.Fleet-1)] int model)
         {
             int total=0;
             foreach(bool paint in new[]{true,false})
@@ -99,7 +99,43 @@ namespace Midnight.Tests
             }
             Assert.That(total,Is.LessThan(48000));
             Assert.That(CarMeshes.Wheel(model,true).vertexCount,Is.LessThan(5000));
-            Assert.IsNotNull(CarMeshes.Aero(model,false),"aero kit");
+            Assert.IsNotNull(CarMeshes.Bolted(GarageBook.Aero,model,1,false),"aero kit");
+        }
+
+        // Bolted parts keep clear of the wheels, the road and the length a parked car may take.
+        [Test] public void KitsFitEveryCar([NUnit.Framework.Range(0,GarageBook.Fleet-1)] int model)
+        {
+            var c=GarageBook.Current.cars[model];
+            foreach(int slot in new[]{GarageBook.Front,GarageBook.Sides,GarageBook.Aero})
+                for(int option=1;option<=2;option++)
+                {
+                    var kit=slot==GarageBook.Front?CarDesigns.Front(model,option):slot==GarageBook.Sides?CarDesigns.Sides(model,option):CarDesigns.Aero(model,option);
+                    int count=0;
+                    foreach(var part in kit.Parts)
+                        foreach(int i in part.Index)
+                        {
+                            var p=part.At[i];
+                            string where=$"{slot}.{option} {p}";
+                            count++;
+                            Assert.That(p.y,Is.GreaterThan(-.24f),where);
+                            Assert.That(Mathf.Abs(p.x),Is.LessThan(c.track*.5f+.30f),where);
+                            Assert.That(Mathf.Abs(p.z),Is.LessThan(c.length*.5f+.30f),where);
+                            if(Mathf.Abs(p.x)>c.track*.5f-CarDesigns.Inset-.115f && p.y<.30f)
+                                Assert.That(new Vector2(Mathf.Abs(p.z)-c.axle*.5f,p.y-CarLines.WheelY).magnitude,Is.GreaterThan(CarDesigns.Radius+.015f),where);
+                        }
+                    Assert.That(count,Is.GreaterThan(30));
+                    Assert.That(count/3,Is.LessThan(9000));
+                }
+        }
+
+        [Test] public void EveryWheelDesignIsRoundAndLight([NUnit.Framework.Range(0,CarWheel.Designs-1)] int design)
+        {
+            Assert.AreEqual(CarWheel.Designs+1,GarageBook.Current.slots[GarageBook.Rims].Count);
+            Assert.That(CarMeshes.Wheel(design,true).vertexCount,Is.LessThan(5000));
+            float far=0;
+            foreach(var part in CarWheel.Build(design).Parts)
+                foreach(int i in part.Index) far=Mathf.Max(far,new Vector2(part.At[i].y,part.At[i].z).magnitude);
+            Assert.That(far,Is.EqualTo(CarDesigns.Radius).Within(.001f));
         }
     }
 }

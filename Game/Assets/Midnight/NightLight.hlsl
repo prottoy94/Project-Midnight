@@ -11,6 +11,7 @@ float4 _MidnightLight;      // underglow
 float4 _PaceA,_PaceB,_PaceC; // centre and yaw of the rivals, or of the nearest traffic
 float4 _PaceSpan[3];         // traffic: half width, half height and half length, then how far it has faded in
 float _MidnightDetail;      // 1 on High
+float _MidnightFlash;       // added to the player's headlights while they flash
 float4 _LampMap;            // origin x and z, squares per metre, lamps are present
 float4 _LampSize;           // columns, rows, one texel of _LampRest
 TEXTURE2D_FLOAT(_LampCells);
@@ -21,6 +22,7 @@ TEXTURE2D_X(_ScreenSpaceOcclusionTexture);
 #endif
 
 #include "NightWeather.hlsl"
+#include "Daylight.hlsl"
 
 // Fine stone texture. Fades out before it becomes smaller than a pixel.
 float gravel(float2 p,float dist)
@@ -43,7 +45,7 @@ float3 weathered(float3 c)
 // 1 when the camera is up in North Crest, far from the street light.
 float mountains() { return smoothstep(2420,3080,GetCameraPositionWS().z); }
 // How freely the moon shines: fully on a dry night, a little less on a damp one, not at all under low cloud.
-float moonOpen() { return max(saturate(_MidnightSky.x),.72)*(1-saturate(_MidnightSky.y)); }
+float moonOpen() { return max(saturate(_MidnightSky.x),.72)*(1-saturate(_MidnightSky.y))*(1-daylight()); }
 float3 skyGlow(float3 view)
 {
     float3 c=lerp(float3(.066,.053,.049),float3(.040,.048,.064),saturate(view.z*.5+.5));
@@ -56,7 +58,7 @@ float3 skyGlow(float3 view)
     return lerp(c,lerp(float3(.082,.030,.074),float3(.020,.068,.084),saturate(dot(view.xz,float2(.72,.69))*.62+.5)),neon*.88);
 }
 // Flat glass passes stars=0. One star would cover many of its pixels and flicker.
-float3 sky(float3 view,float stars=1)
+float3 nightSky(float3 view,float stars)
 {
     float wild=mountains();
     float up=view.y;
@@ -105,17 +107,30 @@ float3 sky(float3 view,float stars=1)
     float hill=.016+noise(dir*14)*.057+noise(dir*48)*.013;
     return lerp(c,glow*.20+float3(.001,.0015,.003),(1-smoothstep(hill-.002,hill,up))*(1-_MidnightSky.z));
 }
+float3 sky(float3 view,float stars=1,bool detailed=false)
+{
+    float day=daylight();
+    [branch] if(day>=1) return sunlightSky(view,detailed);
+    float3 c=nightSky(view,stars);
+    [branch] if(day>0) c=lerp(c,sunlightSky(view,detailed),day);
+    return c;
+}
 float3 haze(float3 view)
 {
     float3 air=skyGlow(view)*.62*_MidnightAir.y*lerp(1,float3(.66,.90,1.24),mountains()*(1-_MidnightSky.y));
-    return lerp(air,lerp(float3(.008,.009,.012),air*.8,_MidnightSky.y),saturate(-view.y*3));
+    air=lerp(air,lerp(float3(.008,.009,.012),air*.8,_MidnightSky.y),saturate(-view.y*3));
+    float low=lerp(.54,.91,smoothstep(.00,.2,view.y));
+    return lerp(air,horizonLight(view)*lerp(low,.83,_MidnightSky.y),daylight());
 }
 
 float3 ambient(float3 n)
 {
     // Street light bounced from the ground, then the dim sky above.
     float3 c=lerp(float3(.108,.093,.082),float3(.088,.099,.126)*(1+.16*_MidnightSky.y),n.y*.5+.5);
-    return lerp(c,lerp(float3(.112,.074,.108),float3(.078,.100,.134),n.y*.5+.5),_MidnightSky.w);
+    c=lerp(c,lerp(float3(.112,.074,.108),float3(.078,.100,.134),n.y*.5+.5),_MidnightSky.w);
+    float3 fill=lerp(float3(.27,.23,.205),float3(.44,.56,.76),n.y*.5+.5);
+    fill*=lerp(1,float3(.76,.57,.56),_HarbourLight.w*(1-_MidnightSky.y));
+    return lerp(c,fill,daylight());
 }
 
 // A soft shadow of one car body for one lamp. The box follows the car's
@@ -144,7 +159,7 @@ struct Material
 };
 struct Illumination { float3 diffuse; float3 gloss; };
 
-Illumination cityLight(float3 p,float3 n,float3 v,float rough,float f0,bool onCar)
+Illumination lampLight(float3 p,float3 n,float3 v,float rough,float f0,bool onCar)
 {
     Illumination o;
     o.diffuse=0;
@@ -269,6 +284,29 @@ Illumination cityLight(float3 p,float3 n,float3 v,float rough,float f0,bool onCa
     return o;
 }
 
+Illumination cityLight(float3 p,float3 n,float3 v,float rough,float f0,bool onCar)
+{
+    float power=streetPower();
+    Illumination o=(Illumination)0;
+    [branch] if(power>0)
+    {
+        o=lampLight(p,n,v,rough,f0,onCar);
+        o.diffuse*=power;
+        o.gloss*=power;
+    }
+    float nl=saturate(dot(n,_HarbourSun.xyz));
+    [branch] if(nl>0 && _HarbourLight.x>0)
+    {
+        float3 direct=_HarbourLight.rgb*(nl*sunVisibility(p));
+        o.diffuse+=direct;
+        float nh=saturate(dot(n,normalize(v+_HarbourSun.xyz)));
+        float a=max(.004,rough*rough*rough*rough);
+        float d=1-(1-a)*nh*nh;
+        o.gloss+=direct*min(2.5,f0*a/(d*d*3.14159));
+    }
+    return o;
+}
+
 // Dipped headlights with a cutoff just below the lamp height.
 float3 headlight(float3 p,float3 n,float3 lamp,float3 f,float power)
 {
@@ -285,10 +323,11 @@ float3 headlight(float3 p,float3 n,float3 lamp,float3 f,float power)
 }
 float3 headlights(float3 p,float3 n)
 {
+    if(streetPower()<=0 && _MidnightFlash<=0) return 0;
     float3 light=0;
     if(_MidnightFootprint.w>0)
         light=headlight(p,n,_MidnightFootprint.xyz+_MidnightDirection.xyz*_MidnightFootprint.w+float3(0,.27,0),
-            _MidnightDirection.xyz,6.8);
+            _MidnightDirection.xyz,6.8+_MidnightFlash);
     if(_MidnightDetail>.5)
     {
         float4 cars[3]={_PaceA,_PaceB,_PaceC};
@@ -301,7 +340,7 @@ float3 headlights(float3 p,float3 n)
             light+=headlight(p,n,cars[j].xyz+f*(span.z>0?span.z:2.12)+float3(0,.27,0),f,span.z>0?4*span.w:5);
         }
     }
-    return light;
+    return light*max(streetPower(),saturate(_MidnightFlash));
 }
 
 // Corner darkening from the depth image. High only.

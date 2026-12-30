@@ -74,8 +74,11 @@ namespace Midnight
         // neighbour is a small step away, so the sky never jumps.
         public static readonly Sky[] Round={Sky.Wet,Sky.Rain,Sky.Heavy,Sky.Rain,Sky.Wet,Sky.Mist,Sky.Dry,Sky.Mist};
         public const float Spell=130;
-        static float hours=Spell;
-        public static Sky Forecast=>Round[(int)(hours/Spell)%Round.Length];
+        // Open the first daylight drive in clear air. Keep the original
+        // rainy start at night and never restart the weather on a scene change.
+        static float hours=-1;
+        static float Elapsed=>hours>=0?hours:(NightOptions.Current.timeOfDay==0?Spell:6*Spell);
+        public static Sky Forecast=>Round[(int)(Elapsed/Spell)%Round.Length];
 
         // Settings first, then the weather of the event, then the changing sky.
         public static Sky Choose(int setting,Sky? race)=>setting>0?(Sky)(setting-1):race??Forecast;
@@ -162,6 +165,7 @@ namespace Midnight
         // Scenes without weather keep damp streets and clear air.
         public static void Rest()
         {
+            Daylight.Rest();
             Shader.SetGlobalFloat(WetId,.72f);
             Shader.SetGlobalVector(AirId,new Vector4(760,1,OpenSky,0));
             Shader.SetGlobalVector(SkyId,Vector4.zero);
@@ -181,6 +185,7 @@ namespace Midnight
         readonly Material[] paint=new Material[4];
         readonly MeshRenderer rain,halos,spray,veils;
         readonly GameObject root;
+        readonly Daylight sunlight;
         readonly List<Roof> roofs=Roofs();
         readonly Vector4[] ends=new Vector4[Nearby],others=new Vector4[Nearby];
         readonly List<Object> owned=new List<Object>();
@@ -210,6 +215,7 @@ namespace Midnight
         {
             root=new GameObject("Weather");
             root.transform.SetParent(parent,false);
+            sunlight=new Daylight(root.transform);
             var shader=Resources.Load<Shader>("NightAir");
             for(int i=0;i<paint.Length;i++)
             {
@@ -301,7 +307,7 @@ namespace Midnight
                 {
                     at.Add(lamp.At);
                     shape.Add(new Vector4(c.x,c.y,radius,hood?1:0));
-                    tone.Add(new Vector4(lamp.Colour.x,lamp.Colour.y,lamp.Colour.z,0));
+                    tone.Add(new Vector4(lamp.Colour.x,lamp.Colour.y,lamp.Colour.z,lamp.Drop));
                 }
             }
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
@@ -419,7 +425,7 @@ namespace Midnight
         public void Cut()=>fresh=true;
 
         // Free drive and the garage let time pass.
-        public static void Pass(float dt)=>hours=(hours+dt)%(Spell*Round.Length);
+        public static void Pass(float dt)=>hours=(Elapsed+dt)%(Spell*Round.Length);
 
         // Called once a frame, after the camera has moved. A parked car makes no spray or beams.
         public void Step(Camera view,Sky wanted,float dt,bool parked,IReadOnlyList<TrainingCar> cars,float hurry=1,Passing[] others=null)
@@ -441,6 +447,7 @@ namespace Midnight
                 shelter=Mathf.MoveTowards(shelter,inside,dt*1.7f);
             }
             clock=(clock+dt)%512;
+            sunlight.Step(o,dt,Now,shelter);
             // The car stays dry in the garage and beads up within seconds outside.
             float target=parked?0:Mathf.Clamp01(Now.Rain*2.2f)*(1-shelter);
             soaked=fresh || parked?target:Mathf.MoveTowards(soaked,target,dt*(target>soaked?.4f:.05f));
@@ -518,7 +525,8 @@ namespace Midnight
             {
                 for(int k=0;k<4;k++) corners[used++]=new Corner{At=at,Shape=new Vector4(Square[k].x,Square[k].y,size,thick),Tone=tone,Ground=ground};
             }
-            float film=Mathf.InverseLerp(.45f,1,Now.Wet),air=Now.Halo*(1-.7f*shelter);
+            float film=Mathf.InverseLerp(.45f,1,Now.Wet);
+            float air=o.Samples==0?0:Mathf.Max(.085f,Now.Halo)*(1-.7f*shelter);
             for(int i=0;i<Cars;i++)
             {
                 var car=cars!=null && i<cars.Count?cars[i]:null;

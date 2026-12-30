@@ -121,31 +121,32 @@ namespace Midnight
                 for(int i=0;i<events.Length;i++) if(events[i].path.StartsWith(road,System.StringComparison.Ordinal)) races.Add(i);
                 list.Add(new CityPlace(CityRoads.Between(road[0],road[1]),road[0],races.ToArray(),"start-"+road,events[races[0]].title));
             }
-            int[] Races(int first,int last)
+            int[] Races(int first,int last,int[] more)
             {
                 var races=new List<int>();
                 for(int i=first;i<=last && i<events.Length;i++) races.Add(i);
+                foreach(int i in more) if(i<events.Length) races.Add(i);
                 return races.ToArray();
             }
-            void Meet(string id,string name,char node,float bearing,string tone,string hint,int first,int last)=>
-                list.Add(new CityPlace(PlaceKind.Meet,id,name,node,bearing,"",hint,tone,Races(first,last)));
+            void Meet(string id,string name,char node,float bearing,string tone,string hint,int first,int last,params int[] more)=>
+                list.Add(new CityPlace(PlaceKind.Meet,id,name,node,bearing,"",hint,tone,Races(first,last,more)));
             void Shop(string id,string name,char node,float bearing,string tag,string tone,string hint,params int[] slots)=>
                 list.Add(new CityPlace(PlaceKind.Shop,id,name,node,bearing,tag,hint,tone,slots));
 
-            Meet("pier","Pier Nine meet",'H',180,"38ECD9","They wait where the ferries tie up.",0,3);
-            Meet("ridge","Scarlet Ridge meet",'C',126,"FF5169","High up, with the harbour below.",4,7);
-            Meet("crown","Crown Transit meet",'F',132,"FFBF49","Look between the glass towers.",8,11);
+            Meet("pier","Pier Nine meet",'H',180,"38ECD9","They wait where the ferries tie up.",0,3,38);
+            Meet("ridge","Scarlet Ridge meet",'C',126,"FF5169","High up, with the harbour below.",4,7,36);
+            Meet("crown","Crown Transit meet",'F',132,"FFBF49","Look between the glass towers.",8,11,35,39);
             Meet("pass","Akari Pass meet",'O',207,"FF9A4A","A view deck among the cedars.",12,16);
-            Meet("flight","Terminal One meet",'V',130,"6BDFFF","Close enough to hear the jets.",17,21);
-            Meet("gate","Dragon Gate meet",'1',155,"FF4A3A","Red lanterns and a painted gate.",22,26);
+            Meet("flight","Terminal One meet",'V',130,"6BDFFF","Close enough to hear the jets.",17,21,37);
+            Meet("gate","Dragon Gate meet",'1',155,"FF4A3A","Red lanterns and a painted gate.",22,26,34);
             Meet("moon","Moon Terrace meet",'8',168,"B9A2FF","The highest terrace in the city.",27,30);
             Meet("aurora","Aurora Deck meet",'Λ',108,"FF5DC8","The upper city, below a jellyfish of light.",31,33);
 
-            Shop("tyres","Container Yard Tyres",'I',156,"TYRES","FFBF49","Rubber, stacked behind the containers.",GarageBook.Tyres,GarageBook.Wheels);
-            Shop("paint","Neon Cross Paint",'E',225,"PAINT","FF5DAA","Colour, below the flyover.",GarageBook.Paint,GarageBook.Glow);
-            Shop("motors","Hangar West Motors",'X',228,"MOTORS","6BDFFF","Engines, next to the old hangars.",GarageBook.Engine,GarageBook.Boost);
+            Shop("tyres","Container Yard Tyres",'I',156,"TYRES","FFBF49","Rubber, stacked behind the containers.",GarageBook.Tyres,GarageBook.Rims,GarageBook.Wheels);
+            Shop("paint","Neon Cross Paint",'E',225,"PAINT","FF5DAA","Colour, below the flyover.",GarageBook.Paint,GarageBook.Finish,GarageBook.Livery,GarageBook.Second,GarageBook.Glow);
+            Shop("motors","Hangar West Motors",'X',228,"MOTORS","6BDFFF","Engines, next to the old hangars.",GarageBook.Engine,GarageBook.Boost,GarageBook.Weight);
             Shop("brakes","Quarry Bend Brakes",'N',345,"BRAKES","FF5A3C","Brakes and springs, where the climb begins.",GarageBook.Brakes,GarageBook.Springs);
-            Shop("aero","Breakwater Aero",'T',131,"AERO","38ECD9","Wings, out where the wind is.",GarageBook.Aero);
+            Shop("aero","Breakwater Aero",'T',131,"AERO","38ECD9","Wings, out where the wind is.",GarageBook.Front,GarageBook.Sides,GarageBook.Aero);
             return list;
         }
     }

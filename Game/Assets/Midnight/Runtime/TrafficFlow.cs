@@ -59,6 +59,7 @@ namespace Midnight
         public float Stride;
         public int Seen;
         public int Serial;                    // changes when this place is used for another vehicle
+        public int Guest=-1;                  // the rival who sits in it, or -1 for ordinary traffic
         public TrafficKind Size=>TrafficKind.All[Kind];
         public Vector3 Velocity=>Facing*Speed;
     }
@@ -106,6 +107,15 @@ namespace Midnight
         }
 
         public int Count { get { int n=0;foreach(var d in Drivers) if(d.Active) n++;return n; } }
+        // Rivals come on top of the traffic.
+        int Rivals { get { int n=0;foreach(var d in Drivers) if(d.Active && d.Guest>=0) n++;return n; } }
+        // Lets a rival join out of sight. Null when there is no good place at the moment.
+        internal TrafficDriver Invite(int guest)
+        {
+            Locate();
+            return Arrive(false,guest)?arrived:null;
+        }
+        TrafficDriver arrived;
 
         public void Clear() { foreach(var d in Drivers) d.Active=false; }
         public void Clear(Vector3 around,float radius)
@@ -130,7 +140,7 @@ namespace Midnight
             {
                 if(tick%30==0) Locate();
                 Leave();
-                if(Count<Goal) Arrive(false);
+                if(Count<Goal+Rivals) Arrive(false);
             }
             for(int i=0;i<Most;i++)
             {
@@ -168,7 +178,7 @@ namespace Midnight
 
         void Leave()
         {
-            int spare=Count-Goal;
+            int spare=Count-Goal-Rivals;
             TrafficDriver idle=null;
             float most=170;
             foreach(var d in Drivers)
@@ -177,6 +187,7 @@ namespace Midnight
                 float gap=(d.Position-view.Car).magnitude;
                 bool seen=Visible(d.Position);
                 if(gap>Reach+70 || !seen && gap>70 && (d.Wait>20 || d.Knocked && d.Wait>6) || d.Wait>60 && gap>140) d.Active=false;
+                else if(d.Guest>=0) continue;
                 else if(spare>0 && !seen && gap>90) { d.Active=false;spare--; }
                 else if(!seen && gap>most && d.Way.Road!=here && Vector3.Dot(d.Facing,view.Car-d.Position)<0) { most=gap;idle=d; }
             }
@@ -184,7 +195,7 @@ namespace Midnight
             if(idle!=null && Count>=Goal && clock-turned>.8f) { idle.Active=false;turned=clock; }
         }
 
-        bool Arrive(bool first)
+        bool Arrive(bool first,int guest=-1)
         {
             float total=0,speed=view.Velocity.magnitude;
             int pick=-1;
@@ -203,7 +214,7 @@ namespace Midnight
             if(pick<0) return false;
             var way=ways[spots[pick].Way];
             float m=spots[pick].M+dice.Between(0,28);
-            int kind=TrafficKind.Pick(way.Road.Id,dice.Next()),lane=dice.Chance(.62f)?1:0,colour=dice.Pick(1024);
+            int kind=guest<0?TrafficKind.Pick(way.Road.Id,dice.Next()):1,lane=dice.Chance(.62f)?1:0,colour=dice.Pick(1024);
             float nerve=dice.Between(.88f,1.1f),headway=dice.Between(1.05f,1.6f);
             var size=TrafficKind.All[kind];
             var at=way.At(m,way.Offset(lane,m));
@@ -216,6 +227,9 @@ namespace Midnight
             var d=Put(kind,colour,way,lane,m);
             if(d==null) return false;
             d.Nerve=nerve*size.Pace;d.Headway=headway;
+            // A rival is in a little more of a hurry than everybody else.
+            if(guest>=0) { d.Guest=guest;d.Nerve=1.22f;d.Headway=1.1f; }
+            arrived=d;
             d.Speed=way.Speed(m)*d.Nerve*.95f;
             Think(d);
             // Never appear nose to tail with someone who is standing.
@@ -231,6 +245,7 @@ namespace Midnight
             if(d==null) return null;
             d.Active=true;
             d.Serial++;
+            d.Guest=-1;
             d.Knocked=d.Crossing=d.Granted=d.Braking=d.Blocked=d.Honk=false;
             d.Kind=kind;d.Colour=colour;d.Lane=lane;d.Signal=0;
             d.Way=way;d.Move=null;d.M=m;d.S=0;

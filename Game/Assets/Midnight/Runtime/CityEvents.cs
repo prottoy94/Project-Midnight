@@ -13,10 +13,17 @@ namespace Midnight
         // Picture and sound only. A route keeps its times in every weather.
         public string sky="Wet";
         public Sky Weather { get; private set; }=Midnight.Sky.Wet;
+        // Empty for a plain race. See RaceRule.
+        public string rule="";
+        public RaceRule Rule { get; private set; }
+        // Speed cameras count points, where more is better. Everything else counts time.
+        public bool Points=>Rule==RaceRule.Cameras;
         public void Forecast()
         {
             if(Array.IndexOf(Enum.GetNames(typeof(Sky)),sky)<0) throw new ArgumentException($"Unknown weather {sky} for {id}");
             Weather=(Sky)Enum.Parse(typeof(Sky),sky);
+            if(!string.IsNullOrEmpty(rule) && Array.IndexOf(Enum.GetNames(typeof(RaceRule)),rule)<0) throw new ArgumentException($"Unknown rule {rule} for {id}");
+            Rule=string.IsNullOrEmpty(rule)?RaceRule.Race:(RaceRule)Enum.Parse(typeof(RaceRule),rule);
         }
         // Preserve records for the old curves in PM3. Only a through turn at D
         // changes the racing line. Starting or finishing on a straight does not.
@@ -41,7 +48,7 @@ namespace Midnight
             // Career bits refer to fixed event IDs. Appended quick races have no career bits.
             for(int i=0;i<12;i++)
                 if(book.events[i].id!="R"+(i+1).ToString("00") ||
-                    (i%4==3 && book.events[i].format=="Trial"))
+                    (i%4==3 && book.events[i].format=="Trial") || !string.IsNullOrEmpty(book.events[i].rule))
                     throw new ArgumentException("Invalid career slot "+(i+1));
             if(Array.Exists(book.pace,p=>!float.IsFinite(p) || p<=0 || p>1.25f) ||
                 Array.Exists(book.prizes,v=>v<0 || v>1000000)) throw new ArgumentException("Invalid pace, prizes or garage slots");
@@ -66,6 +73,13 @@ namespace Midnight
         public readonly List<float> Splits=new List<float>();
         readonly List<float> bearings=new List<float>();
         readonly float[] speed;
+        // Seconds that a countdown grants at the start and at every junction. Together they are a little
+        // more than the silver time, so whoever gets home has a medal.
+        public const float Slack=1.12f;
+        public readonly float[] Grants=Array.Empty<float>();
+        // Where the speed cameras of one lap stand, in metres.
+        public readonly float[] Cameras=Array.Empty<float>();
+        public float Camera(int index)=>Cameras[index%Cameras.Length]+Length*(index/Cameras.Length);
         public const float Start=125;
         public float Length=>Line.Length;
 
@@ -81,6 +95,11 @@ namespace Midnight
                 (!Circuit && spec.laps!=1) || spec.rivals<0 || spec.rivals>3 ||
                 (Trial ? spec.rivals!=0 || spec.gold<=0 : spec.rivals==0))
                 throw new ArgumentException("Invalid event "+spec.id);
+            // One car leaves after each lap, so the last lap is between two.
+            if(spec.Rule==RaceRule.Knockout && (!Circuit || spec.laps!=spec.rivals) ||
+                spec.Rule==RaceRule.Countdown && !Trial || spec.Rule==RaceRule.Cameras && Trial ||
+                spec.Rule==RaceRule.Duel && (Circuit || spec.rivals!=1))
+                throw new ArgumentException("The rule does not fit "+spec.id);
             var points=new List<Vector3>();
             var widths=new List<float>();
             float length=0;
@@ -158,6 +177,49 @@ namespace Midnight
                     cap=Mathf.Min(limit,Mathf.Sqrt(cap*cap+32));
                     speed[i]=cap;
                 }
+            if(spec.Rule==RaceRule.Countdown) Grants=Share(spec.gold*Slack);
+            if(spec.Rule==RaceRule.Cameras) Cameras=Spots(5);
+        }
+
+        // Seconds a quick car needs between two points, from its speed in the bends.
+        float Seconds(float from,float to)
+        {
+            float sum=0;
+            for(float m=from;m<to;m+=4) sum+=Mathf.Min(4,to-m)/Mathf.Min(43,speed[(int)(Local(m)/4)]);
+            return sum;
+        }
+        // Splits the whole time by how long each stretch takes. The first one also covers pulling away.
+        float[] Share(float whole)
+        {
+            const float launch=5;
+            var part=new float[Splits.Count+1];
+            float sum=0,from=0;
+            for(int i=0;i<part.Length;i++)
+            {
+                float to=i<Splits.Count?Splits[i]:Length;
+                sum+=part[i]=Seconds(from,to);
+                from=to;
+            }
+            for(int i=0;i<part.Length;i++) part[i]=part[i]/sum*(whole-launch)+(i==0?launch:0);
+            return part;
+        }
+        // The fastest place in each part of the route, away from the junctions.
+        float[] Spots(int count)
+        {
+            var spots=new List<float>();
+            float from=Length*.10f,wide=(Length*.96f-from)/count;
+            for(int i=0;i<count;i++)
+            {
+                float middle=from+wide*(i+.5f),best=float.MinValue,at=-1;
+                for(float m=from+wide*i;m<from+wide*(i+1);m+=4)
+                {
+                    if(Splits.Exists(s=>Mathf.Abs(s-m)<70)) continue;
+                    float worth=speed[(int)(m/4)]-Mathf.Abs(m-middle)*.004f;
+                    if(worth>best) { best=worth;at=m; }
+                }
+                if(at>0) spots.Add(at);
+            }
+            return spots.ToArray();
         }
 
         public float Local(float metres)=>Circuit?Mathf.Repeat(metres,Length):Mathf.Clamp(metres,0,Length);
@@ -223,11 +285,14 @@ namespace Midnight
         public int Sector { get; private set; }
         public bool Done=>Finish>=0;
         public bool Missed { get; private set; }
+        readonly float[] laps;
+        // When this car finished the lap. Only for laps that it has finished.
+        public float LapClock(int lap)=>laps[lap-1];
         public int Lap=>Mathf.Min(Route.Spec.laps,1+Passed/Route.Gates);
         public float Next=>(Passed+1)*Route.Step;
         public Vector3 Target=>Route.At(Next);
 
-        public CityProgress(Course route) { Route=route; }
+        public CityProgress(Course route) { Route=route;laps=new float[route.Spec.laps]; }
         public void Sample(Vector3 last,Vector3 current,float clock,float dt)
         {
             if(Done || Missed) return;
@@ -242,6 +307,7 @@ namespace Midnight
                     Route.Line.HalfWidth(Route.Local(Next))-.3f)
                 { Missed=true;return; }
                 Passed++;
+                if(Passed%Route.Gates==0) laps[Passed/Route.Gates-1]=clock-dt*(1-t);
                 if(Passed==Route.Gates*Route.Spec.laps)
                 {
                     Finish=clock-dt*(1-t); Distance=Route.Total; return;

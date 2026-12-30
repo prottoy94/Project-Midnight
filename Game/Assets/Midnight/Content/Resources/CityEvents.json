@@ -35,6 +35,12 @@
     {"id":"R31","title":"Ribbon of Light","path":"N56879O","format":"Sprint","laps":1,"rivals":3,"gold":0,"sky":"Mist"},
     {"id":"R32","title":"Neon Canyon","path":"4ΔΣΨΛL","format":"Sprint","laps":1,"rivals":3,"gold":0,"sky":"Wet"},
     {"id":"R33","title":"Electric Dream","path":"ΔΣΛΨΔ","format":"Circuit","laps":1,"rivals":3,"gold":0,"sky":"Rain"},
-    {"id":"R34","title":"Upper City","path":"LΛΨΔ4","format":"Trial","laps":1,"rivals":0,"gold":196,"sky":"Dry"}
+    {"id":"R34","title":"Upper City","path":"LΛΨΔ4","format":"Trial","laps":1,"rivals":0,"gold":196,"sky":"Dry"},
+    {"id":"R35","title":"Gate Crashers","path":"1231","format":"Circuit","rule":"Knockout","laps":3,"rivals":3,"gold":0,"sky":"Wet"},
+    {"id":"R36","title":"Glass Cut","path":"IFEHI","format":"Circuit","rule":"Knockout","laps":2,"rivals":2,"gold":0,"sky":"Rain"},
+    {"id":"R37","title":"Borrowed Time","path":"HEFCB","format":"Trial","rule":"Countdown","laps":1,"rivals":0,"gold":148,"sky":"Mist"},
+    {"id":"R38","title":"Last Boarding Call","path":"XWVSI","format":"Trial","rule":"Countdown","laps":1,"rivals":0,"gold":206,"sky":"Dry"},
+    {"id":"R39","title":"Say Cheese","path":"GIFDG","format":"Circuit","rule":"Cameras","laps":1,"rivals":3,"gold":0,"sky":"Wet"},
+    {"id":"R40","title":"Skyway Portrait","path":"DFRSI","format":"Sprint","rule":"Cameras","laps":1,"rivals":3,"gold":0,"sky":"Dry"}
   ]
 }

@@ -6,9 +6,13 @@ namespace Midnight
     public sealed partial class QuayRace
     {
         static NightOptions Preferences=>NightOptions.Current;
-        static readonly string[] Filters={"All events","Open","Sprints","Circuits","Time trials","Crew races","Cleared","Outer roads"};
-        static readonly string[] Drivers={"Nori","Kai","Lin","Rei","Jade","Mako","Sol","Kei","Rin"};
-        static readonly string[] Liveries={"3AABEB","B78AF4","E4DA74","F34363","FF9639","EFD8AF","923FEC","43DDCA","B0D5FF"};
+        static readonly string[] Filters={"All events","Open","Sprints","Circuits","Time trials","Crew races","Cleared","Outer roads","Special rules"};
+        static readonly string[] Rules={"Race","Knockout","Countdown","Speed cameras","Duel"};
+        static readonly string[] RuleHelp={"","The last car over the line leaves after every lap.","Every junction adds time. Do not run out of it.",
+            "The highest total from all cameras wins.","Finish first or pull 200 m ahead."};
+        static string RuleName(Course c)=>c.Spec.Rule!=RaceRule.Race?Rules[(int)c.Spec.Rule]:c.Trial?"Time trial":c.Spec.format;
+        // A time, or the sum of speeds where that is what counts.
+        static string Result(EventSpec spec,int value)=>spec.Points?Sign.Number(value)+" km/h":TimeLabel(value);
         int filter,zone=-1;
         float nextZone,radioUntil;
         readonly List<int> visible=new List<int>();
@@ -38,6 +42,7 @@ namespace Midnight
                 case 5:return i<12 && i%4==3;
                 case 6:return !quick && Data.Qualified(i);
                 case 7:return quick && i>=12;
+                case 8:return quick && c.Spec.Rule!=RaceRule.Race;
                 default:return true;
             }
         }
@@ -58,7 +63,7 @@ namespace Midnight
             for(int i=0;driving && i<Rivals;i++)
             {
                 var b=bots[i];
-                if(b.Progress.Done) continue;
+                if(b.Progress.Done || contest.Gone(i+1)>0) continue;
                 Vector3 delta=b.Car.Centre-player.Centre;
                 if(delta.sqrMagnitude<gap*gap)
                 {

@@ -114,6 +114,7 @@ float3 vale(float3 c,float3 p,float3 v,float dist)
     float2 hall=p.xz-_MidnightVale.zw, foot=p.xz-float2(-612,3556);
     tone+=float3(1,.60,.28)*(.34*exp(-dot(hall,hall)/2100)+.055*exp(-dot(hall,hall)/42000));
     tone+=float3(.70,.84,1)*.30*exp(-dot(foot,foot)/2600);
+    tone=lerp(tone,horizonLight(-v)*(.54+.48*crown),daylight());
     return lerp(c,tone,1-exp(-tau));
 }
 #endif

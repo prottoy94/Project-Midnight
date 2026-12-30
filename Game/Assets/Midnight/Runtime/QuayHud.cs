@@ -32,7 +32,7 @@ namespace Midnight
             Time.timeScale=1;
             input=default;
             sound.Signal();
-            if(item=="Restart race") Grid(selected,quick);
+            if(item=="Restart race") Again();
             else if(item=="City map") OpenChart();
             else if(item=="Garage") Garage();
             else if(item=="Main menu") GetComponent<PhaseOne>().Leave();
@@ -101,10 +101,24 @@ namespace Midnight
                 if(traffic!=null && traffic.Open)
                     foreach(var car in traffic.Cars)
                     {
-                        if(!car.Shown || (car.Centre-here).sqrMagnitude*zoom*zoom>(r-6)*(r-6)) continue;
+                        if(!car.Shown || car.Driver.Guest>=0 || (car.Centre-here).sqrMagnitude*zoom*zoom>(r-6)*(r-6)) continue;
                         var p=Spot(car.Centre,r);
                         Sign.Disc(p.x,p.y,3,Sign.Mist,Sign.Night,1);
                     }
+                foreach(var camera in SpeedCamera.All)
+                {
+                    var gap=camera.At-here;
+                    if(Mathf.Abs(gap.y)>60 || gap.sqrMagnitude*zoom*zoom>(r-9)*(r-9)) continue;
+                    var p=Spot(camera.At,r);
+                    CameraMark(p.x,p.y,7,Sign.Route,Sign.Ink);
+                }
+                // Rivals show at the rim too, so that they can be found.
+                foreach(var other in cruisers)
+                {
+                    if(other.Who<0 || !other.Car || !other.Car.Shown) continue;
+                    var p=Spot(other.Car.Centre,r-7);
+                    Sign.Disc(p.x,p.y,6.4f,Sign.Alert,Sign.Night,1.6f);
+                }
                 foreach(var place in CityPlaces.All)
                 {
                     var gap=place.At-here;
@@ -126,7 +140,7 @@ namespace Midnight
                 }
             }
             else for(int i=0;i<Rivals;i++)
-                if(!bots[i].Progress.Done)
+                if(!bots[i].Progress.Done && contest.Gone(i+1)==0)
                 {
                     var p=Spot(bots[i].Car.Centre,r-7);
                     Sign.Disc(p.x,p.y,6.4f,Sign.Alert,Sign.Night,1.6f);
@@ -174,7 +188,7 @@ namespace Midnight
             int gear=player.Gear;
             Sign.Glow(x-18,y+48,36,40,8,10,Sign.Fade(Sign.Lit,.3f));
             Sign.Box(x-18,y+48,36,40,8,Sign.Lit);
-            Sign.Text(x,y+68,gear<0?"R":Sign.Number(gear),32,Sign.Ink,0,6.2f);
+            Sign.Text(x,y+68,gear<0?"R":player.Electric?"D":Sign.Number(gear),32,Sign.Ink,0,6.2f);
             if(player.BoostCapacity<=0) return;
             // Boost sits on the rim, so it can be read with the speed.
             float left=player.BoostLeft/player.BoostCapacity;
@@ -196,22 +210,18 @@ namespace Midnight
                 for(int i=0;i<n;i++)
                 {
                     int j=i;
-                    while(j>0 && Ahead(i,order4[j-1])) { order4[j]=order4[j-1];j--; }
+                    while(j>0 && contest.Ahead(i,order4[j-1])) { order4[j]=order4[j-1];j--; }
                     order4[j]=i;
                 }
                 for(int i=0;i<n;i++)
                 {
                     float d=Far(order4[i])-human.Distance;
-                    gaps[i]=order4[i]==0 || stage==Stage.Grid?"":(d>0?"+":"-")+Sign.Number(Mathf.RoundToInt(Mathf.Abs(d)))+" m";
+                    int lap=contest.Gone(order4[i]);
+                    gaps[i]=lap>0?"Out":route.Spec.Points?Sign.Number(contest.Score(order4[i])):order4[i]==0 || stage==Stage.Grid?"":(d>0?"+":"-")+Sign.Number(Mathf.RoundToInt(Mathf.Abs(d)))+" m";
                 }
             }
-            bool Ahead(int a,int b)
-            {
-                var p=a==0?human:bots[a-1].Progress;
-                var q=b==0?human:bots[b-1].Progress;
-                return p.AheadOf(q);
-            }
-            Sign.Panel(26,26,206,84+(Rivals+1)*27,12,.88f);
+            var rule=route.Spec.Rule;
+            Sign.Panel(26,26,206,84+(Rivals+1)*27+(rule==RaceRule.Race?0:rule==RaceRule.Duel?34:28),12,.88f);
             float at=42+Sign.Text(42,62,Sign.Number(Mathf.Max(1,place)),62,Sign.White,-1,6.4f);
             Sign.Text(at+5,73,"of "+Sign.Number(Rivals+1),24,Sign.Mist);
             for(int i=0;i<=Rivals;i++)
@@ -221,9 +231,55 @@ namespace Midnight
                 if(you) Sign.Box(35,y-12,188,24,6,Sign.Lit);
                 var tone=you?Sign.Ink:Sign.White;
                 Sign.Text(52,y,Sign.Number(i+1),16,you?Sign.Ink:Sign.Mist,0,5.6f);
-                Sign.Text(70,y,you?"You":Drivers[CrewIndex+order4[i]-1],17,tone,-1,you?6:0);
-                Sign.Text(213,y,gaps[i],15,Sign.Mist,1);
+                bool out_=contest.Gone(order4[i])>0;
+                // In a knockout the last car that is still in has to worry.
+                if(rule==RaceRule.Knockout && i==contest.Still-1 && stage==Stage.Live)
+                {
+                    if(you) Sign.Box(35,y-12,188,24,6,Sign.Alert); else Sign.Box(35,y-12,188,24,6,Sign.Fade(Sign.Alert,.34f));
+                    if(you) Sign.Text(52,y,Sign.Number(i+1),16,Sign.Ink,0,5.6f);
+                }
+                Sign.Text(70,y,Name(order4[i]),17,out_?Sign.Mist:tone,-1,you?6:0);
+                Sign.Text(213,y,gaps[i],15,you?Sign.Ink:Sign.Mist,1);
             }
+            float below=113+(Rivals+1)*27;
+            if(rule==RaceRule.Knockout) Sign.Text(42,below+2,contest.LapsJudged+1>=route.Spec.laps?"Last lap, first one wins":"Last one after this lap is out",14.5f,Sign.Amber);
+            else if(rule==RaceRule.Cameras) Sign.Text(42,below+2,$"Camera {Mathf.Min(contest.Passed(0)+1,contest.Cameras)} of {contest.Cameras}",15,Sign.Amber);
+            else if(rule==RaceRule.Duel)
+            {
+                // How far the lead is from deciding the duel. The middle is level.
+                float lead=Mathf.Clamp((human.Distance-bots[0].Progress.Distance)/Contest.Lead,-1,1);
+                Sign.Line(44,below+2,214,below+2,8,Sign.Mix(Sign.Enamel,Sign.White,.3f));
+                if(Mathf.Abs(lead)>.01f) Sign.Line(129,below+2,129+85*lead,below+2,8,lead>0?Sign.Route:Sign.Alert);
+                Sign.Disc(129,below+2,5,Sign.White,Sign.Night,1.4f);
+                Sign.Text(129,below+17,"200 m ahead wins",13,Sign.Mist,0);
+            }
+        }
+
+        void CountdownPanel()
+        {
+            float left=stage==Stage.Grid?route.Grants[0]:contest.Left;
+            bool short_=left<8 && stage==Stage.Live;
+            Sign.Panel(26,26,206,128,12,.88f);
+            Sign.Text(42,48,"Time left",18,Sign.Mist);
+            Sign.Text(42,87,$"{(int)left}.{(int)(left*10)%10}",52,short_?Sign.Alert:Sign.White,-1,6);
+            int next=human.Sector+1;
+            if(human.Done) Sign.Text(42,130,"Home in time",16,Sign.Route);
+            else if(next<route.Grants.Length)
+            {
+                int n=Mathf.Min(next,route.Spec.path.Length-1);
+                Sign.Fit(42,130,CityRoads.Name(route.Spec.path[n]),16,120,Sign.White);
+                Sign.Text(216,130,"+"+Sign.Number(Mathf.RoundToInt(route.Grants[next]))+" s",16,Sign.Amber,1);
+            }
+            else Sign.Text(42,130,"To the finish",16,Sign.White);
+        }
+
+        // What the rule has to say after a physics step.
+        void Announce()
+        {
+            if(Check || Journey && !wandering) return;
+            if(contest.Fallen>0) { Note(Name(contest.Fallen),contest.Still==2?"is out. Last lap":"is out");sound.Signal(true); }
+            else if(contest.Added>0) { Note("+"+Sign.Number(Mathf.RoundToInt(contest.Added))+" seconds",CityRoads.Name(route.Spec.path[Mathf.Min(human.Sector,route.Spec.path.Length-1)]));sound.Signal(true); }
+            else if(contest.Flash>0) { Note(Sign.Number(contest.Flash)+" km/h",$"Camera {contest.Passed(0)} of {contest.Cameras}");sound.Signal(true); }
         }
 
         void TrialTargets()
@@ -254,9 +310,10 @@ namespace Midnight
             const float x=1018,y=119,w=206;
             Diagram(route,x,y,w,Mathf.Max(0,metres),9);
             float Part(float d)=>x+w*Mathf.Clamp01((route.Circuit?Mathf.Repeat(Mathf.Clamp(d,0,route.Total-.1f),route.Length):d)/route.Length);
+            foreach(float camera in route.Cameras) CameraMark(Part(camera),y-14,5.4f,Sign.Amber,Sign.Ink);
             if(stage==Stage.Live)
                 for(int i=0;i<Rivals;i++)
-                    if(!bots[i].Progress.Done) Sign.Disc(Part(bots[i].Progress.Distance),y-13,3.4f,Sign.Alert);
+                    if(!bots[i].Progress.Done && contest.Gone(i+1)==0) Sign.Disc(Part(bots[i].Progress.Distance),y-13,3.4f,Sign.Alert);
             float me=Part(Mathf.Max(0,metres));
             Sign.Line(me,y+11,me-4,y+18,3.4f,Sign.Lit);Sign.Line(me,y+11,me+4,y+18,3.4f,Sign.Lit);
         }
@@ -290,6 +347,7 @@ namespace Midnight
             float scale=.9f+.1f*Preferences.hud;
             Sign.Pin(26,26,scale);
             if(free) { if(!trip.Arrived) Journeying();if(Offering && !paused) OfferCard(); }
+            else if(route.Spec.Rule==RaceRule.Countdown) CountdownPanel();
             else if(route.Trial) TrialTargets();
             else Standings();
             Sign.Pin(1254,26,scale);
@@ -352,20 +410,34 @@ namespace Midnight
             else
             {
                 int way=route.Turn(metres,out float gap);
-                if(way!=0)
+                float flash=NextCamera(metres);
+                if(flash<260 && (way==0 || gap>flash)) Overhead(0,Sign.Number(Mathf.RoundToInt(flash/10)*10)+" m","Speed camera",flash<90,false,false);
+                else if(way!=0)
                 {
                     int node=Turning(metres);
                     Overhead(way,gap<5?"Now":Sign.Number(Mathf.RoundToInt(gap/5)*5)+" m",
                         (way<0?"Left":"Right")+(node<0?"":" at "+CityRoads.Name(route.Spec.path[node])),gap<70);
                 }
             }
-            if(human.Sector>0 && clock-human.SplitTime<4)
+            if(Time.unscaledTime<noteUntil) NoteBar(noteHead,noteBody);
+            else if(human.Sector>0 && clock-human.SplitTime<4)
             {
                 Sign.Slab(516,102,248,36,9);
                 Sign.Text(534,120,"Split "+Sign.Number(human.Sector),18,Sign.Mist);
                 Sign.Text(746,120,TimeLabel((int)(human.SplitTime*1000)),19,Sign.Amber,1);
             }
             if(debug) Sign.Text(38,300,$"Next gate {human.Next:0} m   Height {player.Centre.y:0} m",16,Sign.White);
+        }
+        float NextCamera(float metres)
+        {
+            int next=contest.Passed(0);
+            return route.Spec.Points && next<contest.Cameras?route.Camera(next)-metres:float.MaxValue;
+        }
+        // A camera on its bracket.
+        static void CameraMark(float x,float y,float s,Color32 back,Color32 ink)
+        {
+            Sign.Box(x-s,y-s*.72f,s*2,s*1.44f,s*.3f,back,Sign.Ink,0,1.2f);
+            Sign.Disc(x+s*.15f,y,s*.46f,ink);
         }
         // Which way the driver has to turn, inside a junction, to reach the road out.
         int Exit(char from,char to)
@@ -403,12 +475,15 @@ namespace Midnight
                 Sign.Text(x,93,Sign.Number(3-i),28,on?Sign.Ink:Sign.Fade(Sign.Mist,.5f),0,6);
             }
             string name=route.Spec.title;
-            string info=NightOptions.Name(streets.Weather.Current)+(route.Trial?". Solo run. Beat the target time for gold.":
-                $". {route.Spec.format}, {Km(route.Total)} against {Drivers[CrewIndex]}, {Drivers[CrewIndex+1]} and {Drivers[CrewIndex+2]}");
+            var rule=route.Spec.Rule;
+            string info=rule!=RaceRule.Race?RuleHelp[(int)rule]:NightOptions.Name(streets.Weather.Current)+(route.Trial?". Solo run. Beat the target time for gold.":
+                $". {route.Spec.format}, {Km(route.Total)} against {Name(1)}, {Name(2)} and {Name(3)}");
+            if(duel>=0) name=$"{name}, {GarageBook.Current.cars[Rival(0).Car].name}";
+            else if(rule!=RaceRule.Race) name=$"{name}, {RuleName(route).ToLowerInvariant()}";
             float w=Mathf.Max(SignFont.Measure(info)*.18f+50,SignFont.Measure(name,5.6f)*.36f+140),x0=640-w*.5f;
             Sign.Panel(x0,152,w,104,14);
             Sign.Box(x0+22,172,52,30,7,LineOf(route.Spec.path));
-            Sign.Text(x0+48,187,route.Spec.id,18,Sign.Ink,0,6);
+            Sign.Text(x0+48,187,duel>=0?"Duel":route.Spec.id,duel>=0?17:18,Sign.Ink,0,6);
             Sign.Text(x0+88,187,name,36,Sign.White,-1,5.6f);
             Sign.Text(x0+22,230,info,18,Sign.Mist);
         }
@@ -422,7 +497,7 @@ namespace Midnight
             float y=360-h*.5f;
             Sign.Panel(x,y,400,h,16,.97f);
             Sign.Text(x+34,y+52,"Paused",40,Sign.White,-1,5.8f);
-            if(stage!=Stage.Roam) Sign.Fit(x+366,y+55,route.Spec.title,19,180,Sign.Mist,1);
+            if(stage!=Stage.Roam) Sign.Fit(x+366,y+55,duel>=0?Title:route.Spec.title,19,180,Sign.Mist,1);
             for(int i=0;i<rows.Length;i++)
             {
                 float at=y+94+i*54;
@@ -443,39 +518,41 @@ namespace Midnight
             Sign.Alpha=slide;
             Sign.Shift(0,(1-slide)*26);
             Sign.Panel(300,72,680,566,18,.96f);
-            bool win=route.Trial?route.Medal(human.Finish)=="GOLD":place==1;
-            string head=finale?"Harbour Crown":route.Trial?new[]{"Gold","Silver","Bronze","Finished"}[System.Array.IndexOf(new[]{"GOLD","SILVER","BRONZE","FINISH"},route.Medal(human.Finish))]:
+            var rule=route.Spec.Rule;
+            bool win=route.Trial?contest.Cleared && route.Medal(human.Finish)=="GOLD":place==1;
+            string head=finale?"Harbour Crown":rule==RaceRule.Countdown && !contest.Cleared?"Out of time":rule==RaceRule.Knockout && contest.Gone(0)>0 && place>2?"Knocked out":
+                duel>=0?place==1?"You win":Name(1)+" wins":route.Trial?new[]{"Gold","Silver","Bronze","Finished"}[System.Array.IndexOf(new[]{"GOLD","SILVER","BRONZE","FINISH"},route.Medal(human.Finish))]:
                 place==1?"First":place==2?"Second":place==3?"Third":"Fourth";
             if(win) Sign.Text(338,136,head,76,Sign.Fade(Sign.Amber,.5f),-1,6,1);
             Sign.Text(338,136,head,76,win?Sign.Amber:Sign.White,-1,6);
             Sign.Text(340,192,Title,20,Sign.Mist);
-            Sign.Text(944,192,quick?"Quick race":Catalog.crews[selected/4],19,Sign.Mist,1);
+            Sign.Text(944,192,rule!=RaceRule.Race?Rules[(int)rule]:quick?"Quick race":Catalog.crews[selected/4],19,Sign.Mist,1);
             float y=236;
             if(route.Trial)
             {
-                Entry(y,1,"You",TimeLabel(Mathf.RoundToInt(human.Finish*1000)),true);
+                Entry(y,1,"You",human.Done?TimeLabel(Mathf.RoundToInt(human.Finish*1000)):Sign.Number(Mathf.RoundToInt(route.Total-human.Distance))+" m to go",true);
                 Sign.Text(358,y+46,"Gold target",18,Sign.Mist);
                 Sign.Text(922,y+46,TimeLabel((int)(route.Spec.gold*1000)),20,Sign.White,1);
-                Sign.Text(358,y+80,$"Split {human.Sector}",18,Sign.Mist);
-                Sign.Text(922,y+80,TimeLabel((int)(human.SplitTime*1000)),20,Sign.White,1);
+                if(human.Sector>0) Sign.Text(358,y+80,$"Split {human.Sector}",18,Sign.Mist);
+                if(human.Sector>0) Sign.Text(922,y+80,TimeLabel((int)(human.SplitTime*1000)),20,Sign.White,1);
             }
             else
             {
-                int row=0;
-                bool placed=false;
-                for(int pass=0;pass<=Rivals;pass++)
+                for(int racer=0;racer<=Rivals;racer++)
                 {
-                    int at=pass+1;
-                    if(at==place) { Entry(y+row++*40,at,"You",TimeLabel(Mathf.RoundToInt(human.Finish*1000)),true);placed=true;continue; }
-                    int index=RivalAt(placed?pass-1:pass);
-                    var p=bots[index].Progress;
-                    Entry(y+row++*40,at,Drivers[CrewIndex+index],p.Done?TimeLabel(Mathf.RoundToInt(p.Finish*1000)):
-                        Sign.Number(Mathf.RoundToInt(Mathf.Max(0,route.Total-p.Distance)))+" m to go",false);
+                    int at=1;
+                    for(int other=0;other<=Rivals;other++)
+                        if(contest.Ahead(other,racer) || other<racer && !contest.Ahead(racer,other) && other!=racer) at++;
+                    var p=racer==0?human:bots[racer-1].Progress;
+                    string line=route.Spec.Points?Sign.Number(contest.Score(racer))+" km/h":contest.Gone(racer)>0?"Out after lap "+Sign.Number(contest.Gone(racer)):
+                        p.Done?TimeLabel(Mathf.RoundToInt(p.Finish*1000)):Sign.Number(Mathf.RoundToInt(Mathf.Max(0,route.Total-p.Distance)))+" m to go";
+                    Entry(y+(at-1)*40,at,Name(racer),line,racer==0);
                 }
             }
             Sign.Box(338,410,604,2,1,Sign.Fade(Sign.White,.25f));
             if(!paid) Sign.Text(340,446,save.Notice,19,Sign.Alert);
-            else if(quick) Sign.Text(340,446,"Quick races update your best time only.",19,Sign.Mist);
+            else if(duel>=0) Sign.Text(340,446,$"{Beaten()} of {StreetRival.All.Length} drivers beaten. Duels pay no credits.",19,Sign.Mist);
+            else if(quick) Sign.Text(340,446,contest.Cleared?"Quick races update your best only.":"Reach the finish to set a best.",19,Sign.Mist);
             else
             {
                 // Count the prize up once, unless transitions are off.
@@ -485,8 +562,17 @@ namespace Midnight
                 Sign.Text(348+w,454,bonus>0?$"credits, with {bonus} for a first clear":"credits",18,Sign.Mist);
                 Sign.Text(942,454,$"{Data.Wallet:N0} in the wallet",18,Sign.White,1);
             }
-            Sign.Text(340,498,"Your best",18,Sign.Mist);
-            Sign.Text(432,498,TimeLabel(Data.Best(route.Spec.RecordKey)),20,Sign.White);
+            if(duel>=0)
+            {
+                int wins=Data.Best(StreetRival.All[duel].Record);
+                Sign.Text(340,498,wins==0?$"You have not beaten {Name(1)} yet.":$"You have beaten {Name(1)} {(wins==1?"once":Sign.Number(wins)+" times")}.",20,Sign.White);
+            }
+            else
+            {
+                int best=Data.Best(route.Spec.RecordKey);
+                Sign.Text(340,498,"Your best",18,Sign.Mist);
+                Sign.Text(432,498,best>0?Result(route.Spec,best):"None yet",20,Sign.White);
+            }
             if(paid && !quick)
             {
                 string story=finale?"The ferry horn sounds. Three crews. One city champion.":
@@ -498,11 +584,14 @@ namespace Midnight
                 if(finale) Sign.Text(340,562,"Thanks for racing. The city stays open.",17,Sign.Mist);
             }
             string next=!paid?"Try saving again":street?"Back to the street":quick?"City events":"Back to the garage";
-            bool go=Sign.Row(338,578,604,44,true,500,out var ink,out _);
-            Hint(356,600,"Enter","A",next,ink,19);
+            if(Sign.Over(338,578,370,44)) resultRow=0; else if(Sign.Over(720,578,222,44)) resultRow=1;
+            bool go=Sign.Row(338,578,370,44,resultRow==0,500,out var ink,out _);
+            if(resultRow==0) Hint(356,600,"Enter","A",next,ink,19); else Sign.Text(362,600,next,19,ink);
+            bool again=Sign.Row(720,578,222,44,resultRow==1,501,out ink,out _);
+            if(resultRow==1) Hint(738,600,"Enter","A","Race again",ink,19); else Hint(738,600,7,"X","Race again",ink,19);
             Sign.Alpha=1;
             Sign.Rest();
-            if(go) LeaveResult();
+            if(again) Again(); else if(go) LeaveResult();
 
             void Entry(float at,int number,string name,string time,bool you)
             {
@@ -513,18 +602,8 @@ namespace Midnight
                 Sign.Text(922,at,time,20,tone,1,you?5.8f:0);
             }
         }
-        // The rival in this place among the rivals alone.
-        int RivalAt(int rank)
-        {
-            for(int i=0;i<Rivals;i++)
-            {
-                int ahead=0;
-                for(int j=0;j<Rivals;j++)
-                    if(j!=i && (bots[j].Progress.AheadOf(bots[i].Progress) || !bots[i].Progress.AheadOf(bots[j].Progress) && j<i)) ahead++;
-                if(ahead==rank) return i;
-            }
-            return 0;
-        }
+        int resultRow;
+        int Beaten() { int n=0;foreach(var rival in StreetRival.All) if(Data.Best(rival.Record)>0) n++;return n; }
 
         void OnGUI()
         {

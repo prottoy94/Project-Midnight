@@ -15,16 +15,25 @@ namespace Midnight
         public int CircuitMs { get; private set; }
         public int SprintMs { get; private set; }
         int cars=1,finished,qualified,won;
-        int[] installed=new int[3],purchased=new int[3];
+        // What is on each car, and one bit for every option it ever bought, by kind of part.
+        ulong[] installed=new ulong[GarageBook.Fleet];
+        ushort[][] purchased=Empty();
+        static ushort[][] Empty()
+        {
+            var all=new ushort[GarageBook.Fleet][];
+            for(int i=0;i<all.Length;i++) all[i]=new ushort[GarageBook.Kinds];
+            return all;
+        }
         Dictionary<string,int> records=new Dictionary<string,int>();
         public int Paint=>GarageBook.Level(Build(Active),GarageBook.Paint);
         public bool Tyres=>GarageBook.Level(Build(Active),GarageBook.Tyres)>0;
         public bool FerryOpen=>Completed(0);
         public bool Champion=>Won(11);
-        public int Build(int car)=>installed[car];
-        public bool Owns(int car)=>car>=0 && car<3 && (cars&(1<<car))!=0;
+        public ulong Build(int car)=>installed[car];
+        public bool Owns(int car)=>car>=0 && car<GarageBook.Fleet && (cars&(1<<car))!=0;
+        public int Owned { get { int n=0;for(int i=0;i<GarageBook.Fleet;i++) if(Owns(i)) n++;return n; } }
         public bool Has(int car,int slot,int level)=>Owns(car) && GarageBook.Fits(car,slot,level) &&
-            (level==0 || (purchased[car]&GarageBook.Item(slot,level))!=0);
+            (level==0 || (purchased[car][slot]&(1<<level))!=0);
         public int Best(string id)=>records.TryGetValue(id,out int ms)?ms:0;
         public GarageProfile Record(string id,int ms)
         {
@@ -34,6 +43,16 @@ namespace Midnight
             next.records=new Dictionary<string,int>(records);
             next.records[id]=ms;
             return next;
+        }
+
+        // The same for scores, where more is better.
+        public GarageProfile Raise(string id,int value)
+        {
+            if(value<=Best(id)) return this;
+            var next=(GarageProfile)MemberwiseClone();
+            next.records=new Dictionary<string,int>(records);
+            next.records.Remove(id);
+            return next.Record(id,value);
         }
 
         public bool Completed(int i)=>i>=0 && i<12 && (finished&(1<<i))!=0;
@@ -93,7 +112,7 @@ namespace Midnight
 
         public GarageProfile SelectCar(int car)
         {
-            if(car<0 || car>=3 || Active==car) return this;
+            if(car<0 || car>=GarageBook.Fleet || Active==car) return this;
             int cost=Owns(car)?0:GarageBook.Current.cars[car].price;
             if(Wallet<cost) return this;
             var next=(GarageProfile)MemberwiseClone();
@@ -105,17 +124,21 @@ namespace Midnight
 
         public GarageProfile Fit(int slot,int level)
         {
-            if(!GarageBook.Fits(Active,slot,level) || GarageBook.Level(installed[Active],slot)==level) return this;
+            if(!GarageBook.Fits(Active,slot,level) || GarageBook.Level(installed[Active],slot)==level ||
+                GarageBook.Blocked(installed[Active],slot,level)!="") return this;
             int cost=Has(Active,slot,level)?0:GarageBook.Current.slots[slot].Price(level);
             if(Wallet<cost) return this;
             var next=(GarageProfile)MemberwiseClone();
             next.Wallet-=cost;
-            next.installed=(int[])installed.Clone();
-            next.purchased=(int[])purchased.Clone();
+            next.installed=(ulong[])installed.Clone();
             next.installed[Active]=GarageBook.With(installed[Active],slot,level);
-            if(level>0) next.purchased[Active]|=GarageBook.Item(slot,level);
+            next.purchased=(ushort[][])purchased.Clone();
+            next.purchased[Active]=(ushort[])purchased[Active].Clone();
+            next.Keep(Active,slot,level);
             return next;
         }
+
+        void Keep(int car,int slot,int level) { if(level>0) purchased[car][slot]|=(ushort)(1<<level); }
 
         public GarageProfile ChangeVolume()
         {
@@ -136,31 +159,76 @@ namespace Midnight
             var list=new List<string>();
             foreach(var pair in records) list.Add(pair.Key+":"+pair.Value.ToString(CultureInfo.InvariantCulture));
             list.Sort(StringComparer.Ordinal);
-            var fields=new[]{Wallet,PaidFinishes,Volume,Active,cars,finished,qualified,won,CircuitMs,SprintMs,
-                installed[0],installed[1],installed[2],purchased[0],purchased[1],purchased[2]};
-            string body="PM3|"+string.Join("|",Array.ConvertAll(fields,n=>n.ToString(CultureInfo.InvariantCulture)))+"|"+string.Join(",",list);
+            var fields=new List<string>{"PM4"};
+            foreach(int n in new[]{Wallet,PaidFinishes,Volume,Active,cars,finished,qualified,won,CircuitMs,SprintMs})
+                fields.Add(n.ToString(CultureInfo.InvariantCulture));
+            for(int car=0;car<GarageBook.Fleet;car++) fields.Add(Parts(car));
+            string body=string.Join("|",fields)+"|"+string.Join(",",list);
             return body+"|"+Digest(body);
+        }
+
+        // One entry for each kind of part a car ever bought: kind, fitted option, bought options.
+        string Parts(int car)
+        {
+            var text=new List<string>();
+            for(int slot=0;slot<GarageBook.Kinds;slot++)
+                if(purchased[car][slot]!=0) text.Add(string.Join(".",slot.ToString(CultureInfo.InvariantCulture),
+                    GarageBook.Level(installed[car],slot).ToString(CultureInfo.InvariantCulture),purchased[car][slot].ToString(CultureInfo.InvariantCulture)));
+            return string.Join(",",text);
+        }
+        bool ReadParts(int car,string text)
+        {
+            if(text.Length==0) return true;
+            int last=-1;
+            foreach(string item in text.Split(','))
+            {
+                var p=item.Split('.');
+                if(p.Length!=3 || !Number(p[0],out int slot) || !Number(p[1],out int fitted) || !Number(p[2],out int bought) ||
+                    slot<=last || slot>=GarageBook.Kinds || fitted>15 || bought<1 || bought>ushort.MaxValue) return false;
+                last=slot;
+                installed[car]=GarageBook.With(installed[car],slot,fitted);
+                purchased[car][slot]=(ushort)bought;
+            }
+            return true;
+        }
+        static bool Number(string text,out int value)=>int.TryParse(text,NumberStyles.None,CultureInfo.InvariantCulture,out value);
+
+        // Up to PM3 a car had eleven kinds of part with two bits each. The last three were the rear
+        // kits of the first three cars, and each came with a front blade.
+        bool ReadOldParts(int car,int fitted,int bought)
+        {
+            if((fitted|bought)>>22!=0) return false;
+            for(int slot=0;slot<11;slot++)
+            {
+                int on=(fitted>>(slot*2))&3,has=(bought>>(slot*2))&3;
+                if(on==3 || on>0 && (has&(1<<(on-1)))==0) return false;
+                if(slot>=8 && (slot!=8+car && (on|has)!=0 || has>1)) return false;
+                foreach(int to in slot>=8?new[]{GarageBook.Aero,GarageBook.Front}:new[]{slot})
+                {
+                    if(on>0) installed[car]=GarageBook.With(installed[car],to,on);
+                    for(int value=1;value<=2;value++) if((has&(1<<(value-1)))!=0) Keep(car,to,value);
+                }
+            }
+            return true;
         }
 
         public static GarageProfile Decode(string record)
         {
             if(string.IsNullOrEmpty(record)) return null;
             var p=record.Split('|');
-            int count=p[0]=="PM1"?9:p[0]=="PM2"?10:p[0]=="PM3"?19:0;
+            bool now=p[0]=="PM4";
+            int count=p[0]=="PM1"?9:p[0]=="PM2"?10:p[0]=="PM3" || now?19:0;
             if(count!=p.Length || p[count-1]!=Digest(record.Substring(0,record.LastIndexOf('|')))) return null;
             int[] v=new int[17];
-            for(int i=1;i<=(count==19?16:7);i++)
-                if(!int.TryParse(p[i],NumberStyles.None,CultureInfo.InvariantCulture,out v[i])) return null;
+            for(int i=1;i<=(now?10:count==19?16:7);i++) if(!Number(p[i],out v[i])) return null;
             var data=new GarageProfile {Wallet=v[1],PaidFinishes=v[2]};
             if(count==19)
             {
                 data.Volume=v[3]; data.Active=v[4]; data.cars=v[5]; data.finished=v[6];
                 data.qualified=v[7]; data.won=v[8]; data.CircuitMs=v[9]; data.SprintMs=v[10];
-                for(int car=0;car<3;car++)
-                {
-                    data.installed[car]=v[11+car];
-                    data.purchased[car]=v[14+car];
-                }
+                if(now) { for(int car=0;car<GarageBook.Fleet;car++) if(!data.ReadParts(car,p[11+car])) return null; }
+                else for(int car=0;car<3;car++) if(!data.ReadOldParts(car,v[11+car],v[14+car])) return null;
+                if(!now && v[5]>7) return null;
             }
             else
             {
@@ -168,8 +236,9 @@ namespace Midnight
                 if(v[3]>2 || v[4]>3 || v[5]>1) return null;
                 data.Volume=v[4];data.CircuitMs=v[6];data.SprintMs=v[7];
                 data.finished=(v[6]>0?1:0)|(v[7]>0?2:0);
-                data.installed[0]=GarageBook.With(v[5],GarageBook.Paint,v[3]);
-                data.purchased[0]=v[5]|(v[3]>0?GarageBook.Item(GarageBook.Paint,v[3]):0);
+                data.installed[0]=GarageBook.With((ulong)v[5],GarageBook.Paint,v[3]);
+                data.Keep(0,GarageBook.Tyres,v[5]);
+                data.Keep(0,GarageBook.Paint,v[3]);
             }
             if(!data.Valid()) return null;
             if(count!=9 && p[count-2].Length!=0)
@@ -185,7 +254,7 @@ namespace Midnight
 
         bool Valid()
         {
-            if(Volume>3 || cars>7 || !Owns(0) || !Owns(Active) || finished>4095 ||
+            if(Volume>3 || cars>>GarageBook.Fleet!=0 || !Owns(0) || !Owns(Active) || finished>4095 ||
                 (qualified&~finished)!=0 || (won&~qualified)!=0 || (qualified&0x888)!=(won&0x888) ||
                 Completed(0)!=(CircuitMs>0) || Completed(1)!=(SprintMs>0) || Completed(0)!=(PaidFinishes>0)) return false;
             int results=0;
@@ -195,17 +264,15 @@ namespace Midnight
                 results++;
             }
             if(results>PaidFinishes) return false;
-            for(int car=0;car<3;car++)
-            {
-                if((installed[car]|purchased[car])>>22!=0) return false;
-                for(int slot=0;slot<11;slot++)
+            for(int car=0;car<GarageBook.Fleet;car++)
+                for(int slot=0;slot<GarageBook.Kinds;slot++)
                 {
                     int fitted=GarageBook.Level(installed[car],slot);
-                    if(fitted>0 && !Has(car,slot,fitted)) return false;
-                    for(int value=1;value<=2;value++)
-                        if((purchased[car]&GarageBook.Item(slot,value))!=0 && !Has(car,slot,value)) return false;
+                    if(fitted>0 && (!Has(car,slot,fitted) || GarageBook.Blocked(installed[car],slot,fitted)!="")) return false;
+                    if((purchased[car][slot]&1)!=0) return false;
+                    for(int value=1;value<16;value++)
+                        if((purchased[car][slot]&(1<<value))!=0 && !Has(car,slot,value)) return false;
                 }
-            }
             return true;
         }
     }

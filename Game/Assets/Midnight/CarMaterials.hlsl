@@ -99,6 +99,97 @@ float3 cabin(float3 world,float3 v,float roof,float seat,int rows,bool driver,fl
     return colour*(.12+.10*side.y+.10*saturate(dot(side,-d)));
 }
 
+// Paint. _Second holds the livery's colour and its number, _State the finish and the size of the car.
+float strip(float v,float a,float b,float w) { return saturate((v-a)/w+.5)*saturate((b-v)/w+.5); }
+float livery(float3 p,float3 n)
+{
+    float3 o=TransformWorldToObject(p),d=abs(TransformWorldToObjectDir(n));
+    float3 w=min(fwidth(o)+.0008,.08);
+    float along=o.z/_State.y;
+    float flank=smoothstep(.45,.62,d.x),upper=1-smoothstep(.72,.84,d.x);
+    int kind=(int)(_Second.a+.5);
+    // Two broad stripes from the nose over the roof to the tail.
+    if(kind==1) return strip(abs(o.x),.070,.235,w.x)*upper;
+    if(kind==2)
+    {
+        // Three leaning bars on the door, each narrower than the one before.
+        float q=o.z-o.y*.62,b=w.z+w.y;
+        return max(max(strip(q,.18,.56,b),strip(q,-.06,.10,b)),strip(q,-.20,-.13,b))*flank*saturate((_State.z*.60-o.y)/w.y+.5);
+    }
+    if(kind==3)
+    {
+        // The lower half changes colour, with a fine line above the cut.
+        float cut=_State.z*.36+.035*_State.z*along;
+        return max(1-saturate((o.y-cut)/w.y+.5),strip(o.y,cut+.022,cut+.034,w.y));
+    }
+    if(kind==4)
+    {
+        // Six-sided tiles that grow together towards the tail.
+        float2 q=d.y>max(d.x,d.z)?float2(abs(o.x),o.z):d.x>d.z?float2(o.y,o.z):float2(abs(o.x),o.y);
+        float at=d.z>max(d.x,d.y)?sign(o.z):along;
+        q/=.105;
+        float2 r=float2(1,1.7320508),h=r*.5,a=q-r*floor(q/r)-h,c=q-h-r*floor((q-h)/r)-h;
+        float2 g=dot(a,a)<dot(c,c)?a:c,id=q-g;
+        float edge=max(dot(abs(g),float2(.5,.8660254)),abs(g.x));
+        float size=saturate(.35-at*1.05+(hash(floor(id*2+.5))-.5)*.75);
+        return size<=.02?0:1-smoothstep(-1,1,(edge-size*.53)/max(w.y+w.z,.01)*.105);
+    }
+    if(kind==5)
+    {
+        // A swell that rises over the rear wheel, with two loose lines riding on it.
+        float rise=smoothstep(.55,-.75,along);
+        float top=_State.z*(.10+.42*rise)+(.045*sin(o.z*3.1+.6)+.020*sin(o.z*7.3+2))*(.5+rise);
+        float f=max(1-saturate((o.y-top)/w.y+.5),strip(o.y,top+.030,top+.052,w.y));
+        return max(f,strip(o.y,top+.080+.02*sin(o.z*2),top+.092+.02*sin(o.z*2),w.y));
+    }
+    // One wide stripe off the middle and a thin one beside it.
+    return max(strip(o.x,-.50,-.17,w.x),strip(o.x,-.135,-.105,w.x))*upper;
+}
+
+void carPaint(float3 p,float3 n,float3 v,float3 base,float dist,inout Material m,inout float3 dye)
+{
+    int finish=(int)(_State.x+.5);
+    float turned=saturate(dot(n,v));
+    [branch] if(_Second.a>.5) base=lerp(base,_Second.rgb,livery(p,n));
+    // Flake paint darkens as the panel turns away. Clear coat on top.
+    m.albedo=base*.40*lerp(.22,1,saturate(turned*1.1));
+    m.rough=.12;
+    m.f0=.055;
+    m.mirror=2.1;
+    if(finish==1)
+    {
+        // Coarse flakes: bright where the panel faces you, dark at the edges, with single sparks close up.
+        float3 cell=floor(TransformWorldToObject(p)*310);
+        float spark=step(.90,hash(cell.xy+cell.z*float2(7.3,3.1)))*(1-smoothstep(4,13,dist));
+        m.albedo=base*(.60*lerp(.10,1,turned*turned)+.55*spark*turned);
+        m.f0=.095;
+        m.mirror=1.75;
+    }
+    else if(finish==2)
+    {
+        // The colour leans towards its neighbour on the wheel at the edges.
+        float shift=smoothstep(.28,.95,1-turned);
+        float3 other=base*.55+base.gbr*.42+luma(base)*.18;
+        m.albedo=lerp(base*.46,other*.52,shift)*lerp(.40,1,turned);
+        m.f0=.085;
+        m.mirror=1.8;
+    }
+    else if(finish==3)
+    {
+        m.albedo=base*.47*lerp(.55,1,turned);
+        m.rough=.47;
+        m.mirror=.38;
+    }
+    else if(finish==4)
+    {
+        m.albedo=base*.035;
+        m.rough=.07;
+        m.f0=.80;
+        m.mirror=1.15;
+        dye=lerp(1,base/max(.05,max(base.r,max(base.g,base.b))),.78);
+    }
+}
+
 void carMaterial(float3 p,float3 v,float4 finish,float3 tint,inout Material m,inout float retro)
 {
     int coat=(int)floor(finish.a*255+.5);
@@ -140,7 +231,7 @@ void carMaterial(float3 p,float3 v,float4 finish,float3 tint,inout Material m,in
         // Yellow rear plate, as in Hong Kong, with a small lamp over it.
         float3 o=TransformWorldToObject(p);
         int model=(int)round(finish.g*255);
-        float ink=plateText(float2(o.x,o.y-finish.r*.255),model==0?70316u:model==1?28409u:51827u);
+        float ink=plateText(float2(o.x,o.y-finish.r*.51),model==0?70316u:model==1?28409u:model==2?51827u:model==3?36174u:model==4?84250u:19603u);
         m.albedo=lerp(float3(.52,.33,.035),.012,ink);
         m.rough=.5;
         m.glow=m.albedo*.10;

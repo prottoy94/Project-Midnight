@@ -25,6 +25,7 @@ namespace Midnight
             // -midnightRoutes "R12|R17" drives only the matching events, to repeat a single sample.
             var said=System.Environment.GetCommandLineArgs();
             int listed=System.Array.IndexOf(said,"-midnightRoutes");
+            bool watching=System.Array.IndexOf(said,"-midnightPauses")>=0;
             string only=listed>=0 && listed+1<said.Length?said[listed+1]:"";
             for(int i=0;i<routes.Length;i++)
             {
@@ -41,14 +42,18 @@ namespace Midnight
                     for(int n=0;n<24;n++) yield return null;
                     yield return Snap(label+name);
                     var frame=new float[180];
+                    // -midnightPauses also finds out what a slow picture waited for. It starts early: that takes a moment itself.
+                    using var watch=watching?new PauseWatch(frame.Length):null;
                     for(int n=0;n<24;n++) yield return null;
                     int swept=System.GC.CollectionCount(0);
                     for(int n=0;n<frame.Length;n++)
                     {
                         yield return null;
                         frame[n]=Time.unscaledDeltaTime*1000;
+                        watch?.Picture(n);
                     }
                     int slowest=System.Array.IndexOf(frame,Mathf.Max(frame));
+                    if(watch!=null && frame[slowest]>19) watch.Report(name,slowest,frame[slowest]);
                     System.Array.Sort(frame);
                     Debug.Log($"MIDNIGHT RENDER {label} {name} ms p50={frame[89]:F2} p95={frame[170]:F2} p99={frame[178]:F2} max={frame[179]:F2} at={slowest} gc={System.GC.CollectionCount(0)-swept}");
                     Time.timeScale=32;
@@ -145,7 +150,11 @@ namespace Midnight
             Garage();
             Choose(3);
             Filter(-1);
-            if(!Expect(quick && selected==12 && visible.Count==routes.Length-12,"outer roads filter")) yield break;
+            if(!Expect(quick && filter==8 && visible.Count==6,"special rules filter")) yield break;
+            Filter(-1);
+            // A race that is in both lists stays selected.
+            if(!Expect(quick && visible[0]==12 && visible.Contains(selected) && visible.Count==routes.Length-12,"outer roads filter")) yield break;
+            selected=12;
             yield return Snap("OuterRaces");
             selected=17;
             yield return Snap("CoastAtlas");

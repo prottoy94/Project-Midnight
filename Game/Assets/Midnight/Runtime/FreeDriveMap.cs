@@ -10,8 +10,8 @@ namespace Midnight
         bool planning;
         float navigationAt;
         CityChart chart;
-        // The map lists junctions, races, or meets and shops.
-        static readonly string[] Layers={"Stops","Races","Meets and shops"};
+        // The map lists junctions, races, or meets and shops. The last page is about rivals and cameras.
+        static readonly string[] Layers={"Stops","Races","Places","Rivals"};
         static readonly System.Collections.Generic.List<Goal>[] lists=new System.Collections.Generic.List<Goal>[3];
         int layer;
         static System.Collections.Generic.List<Goal> Listed(int layer)
@@ -82,6 +82,7 @@ namespace Midnight
         void SetLayer(int next)
         {
             layer=next;
+            if(layer==3) { sound.Signal();return; }
             var list=Listed(layer);
             if(list.Contains(cursor)) { sound.Signal();return; }
             Goal best=null;
@@ -96,6 +97,7 @@ namespace Midnight
 
         void ConfirmPoint()
         {
+            if(layer==3) { BackFromChart();return; }
             if(!Open(cursor)) { sound.Signal();return; }
             destination=cursor;
             BackFromChart();
@@ -111,10 +113,10 @@ namespace Midnight
                 return true;
             }
             if(toggle || g?.startButton.wasPressedThisFrame==true) BackFromChart();
-            else if(k?.eKey.wasPressedThisFrame==true || g?.rightShoulder.wasPressedThisFrame==true) SetLayer((layer+1)%3);
-            else if(k?.qKey.wasPressedThisFrame==true) SetLayer((layer+2)%3);
+            else if(k?.eKey.wasPressedThisFrame==true || g?.rightShoulder.wasPressedThisFrame==true) SetLayer((layer+1)%4);
+            else if(k?.qKey.wasPressedThisFrame==true) SetLayer((layer+3)%4);
             else if(select) ConfirmPoint();
-            else if(up || down || left || right)
+            else if(layer<3 && (up || down || left || right))
             {
                 // Left and right swap between the two columns and keep the row.
                 var list=Listed(layer);
@@ -132,13 +134,14 @@ namespace Midnight
             Backdrop();
             Sign.Text(44,52,"City map",42,Sign.White,-1,5.8f);
             Sign.Text(228,57,layer==0?"North is up. Pick a stop and the signs lead you there.":
-                layer==1?"Drive to a start and stop between the lit posts.":"Found "+Found()+" of "+Listed(2).Count+". Drive past a place to put it on the map.",19,Sign.Mist);
+                layer==1?"Drive to a start and stop between the lit posts.":
+                layer==3?"Red marks are rivals who are out tonight. Drive up and flash your lights.":"Found "+Found()+" of "+Listed(2).Count+". Drive past a place to put it on the map.",19,Sign.Mist);
             var box=new Rect(40,88,752,498);
             Sign.Box(box.x,box.y,box.width,box.height,16,Sign.Mix(Sign.Enamel,Sign.Night,.3f));
             var view=CityChart.Whole(new Rect(box.x+8,box.y+8,box.width-16,box.height-16));
             chart.Draw(view,10,4.6f);
             Sign.Box(box.x,box.y,box.width,box.height,16,Sign.None,Sign.Fade(Sign.White,Sign.Bold?1:.82f),4,1.6f);
-            var list=Listed(layer);
+            var list=Listed(Mathf.Min(layer,2));
             Goal pick=null;
             foreach(char node in CityRoads.Ids)
             {
@@ -152,7 +155,8 @@ namespace Midnight
                 if(Sign.Hit(p.x-14,p.y-14,28,28)) pick=node;
             }
             // The chosen place is drawn last, on top of its neighbours.
-            for(int pass=0;layer>0 && pass<2;pass++)
+            if(layer==3) RivalMarks(view);
+            for(int pass=0;layer>0 && layer<3 && pass<2;pass++)
                 foreach(var goal in list)
                 {
                     bool chosen=goal==cursor;
@@ -192,13 +196,14 @@ namespace Midnight
             float tab=812;
             for(int i=0;i<Layers.Length;i++)
             {
-                float w=i==0?104:i==1?104:204;
+                float w=i<2?96:104;
                 bool on=i==layer,over=Sign.Over(tab,36,w,36);
                 Sign.Box(tab,36,w,36,9,on?Sign.White:Sign.Fade(Sign.Plate,over?1:.7f));
                 Sign.Text(tab+w*.5f,54.5f,Layers[i],18,on?Sign.Ink:Sign.White,0,on?5.8f:0);
                 if(Sign.Hit(tab,36,w,36) && !on) { SetLayer(i);return; }
                 tab+=w+8;
             }
+            if(layer==3) { RivalPage();return; }
             bool open=Open(cursor);
             Sign.Panel(812,88,428,102,16);
             Sign.Fit(836,124,open?cursor.Name:"Not found yet",32,250,Sign.White,-1,5.6f);
@@ -260,6 +265,66 @@ namespace Midnight
             Hint(k,692,"Tab","LB","Close",Sign.Mist,16);
             if(pick!=null) Pick(pick);
             else if(go) ConfirmPoint();
+        }
+
+        void RivalMarks(CityChart.View view)
+        {
+            foreach(var camera in SpeedCamera.All)
+            {
+                var p=view.Plot(camera.At);
+                CameraMark(p.x,p.y,8.5f,BestAt(camera)>0?Sign.Route:Sign.White,Sign.Ink);
+            }
+            foreach(var c in cruisers)
+            {
+                if(c.Who<0 || !c.Car || !c.Car.Shown) continue;
+                var p=view.Plot(c.Car.Centre);
+                Sign.Glow(p.x-9,p.y-9,18,18,9,12,Sign.Fade(Sign.Alert,.7f));
+                Sign.Disc(p.x,p.y,9,Sign.Alert,Sign.Ink,1.6f);
+                Sign.Text(p.x+15,p.y,StreetRival.All[c.Who].Name,16,Sign.White,-1,5.8f);
+            }
+        }
+        int BestAt(SpeedCamera camera) { scores.TryGetValue(camera.Record,out int waiting);return Mathf.Max(waiting,Data.Best(camera.Record)); }
+        static void Stars(float x,float y,int of,int count,Color32 on)
+        {
+            for(int i=0;i<of;i++) Sign.Disc(x+i*13,y,4.4f,i<count?on:Sign.None,i<count?on:Sign.Fade(Sign.Mist,.7f),1.2f);
+        }
+
+        // Who has been beaten, and the best speed at every camera.
+        void RivalPage()
+        {
+            Sign.Panel(812,88,428,58,16);
+            Sign.Text(836,117,$"{Beaten()} of {StreetRival.All.Length} rivals beaten",24,Sign.White,-1,5.6f);
+            for(int i=0;i<StreetRival.All.Length;i++)
+            {
+                var rival=StreetRival.All[i];
+                float y=154+i*28;
+                int wins=Data.Best(rival.Record);
+                ColorUtility.TryParseHtmlString("#"+rival.Tone,out var tone);
+                Sign.Box(812,y,428,25.5f,7,Sign.Fade(Sign.Plate,wins>0?.95f:.5f));
+                Sign.Disc(828,y+12.8f,6.4f,tone,Sign.Night,1.2f);
+                Sign.Text(846,y+13.3f,rival.Name,17.5f,Sign.White,-1,5.6f);
+                Sign.Text(904,y+13.3f,GarageBook.Current.cars[rival.Car].name,16,Sign.White);
+                Sign.Text(992,y+13.3f,rival.Crew,15,Sign.Mist);
+                Stars(1112,y+13,3,rival.Level,Sign.Amber);
+                Sign.Text(1228,y+13.3f,wins==0?"Not yet":wins==1?"Beaten once":$"Beaten {wins} times",14.5f,wins>0?Sign.Route:Sign.Mist,1);
+            }
+            Sign.Text(816,421,"Speed cameras",19,Sign.White,-1,5.6f);
+            Sign.Text(1236,421,"Best speed, km/h",15,Sign.Mist,1);
+            for(int i=0;i<SpeedCamera.All.Length;i++)
+            {
+                var camera=SpeedCamera.All[i];
+                int best=BestAt(camera),half=(SpeedCamera.All.Length+1)/2;
+                float x=812+i/half*217,y=436+i%half*28;
+                Sign.Box(x,y,211,25.5f,7,Sign.Fade(Sign.Plate,best>0?.95f:.5f));
+                Sign.Text(x+12,y+13.3f,camera.Name,16,Sign.White);
+                if(best>0) Sign.Text(x+160,y+13.3f,Sign.Number(best),16.5f,Sign.Amber,1,5.6f);
+                Stars(x+173,y+13,3,SpeedCamera.Stars(best),Sign.Amber);
+            }
+            bool go=Sign.Row(812,622,428,46,true,590,out var ink,out _);
+            Hint(832,645,"Enter","A","Back to the road",ink,20);
+            float k=Hint(816,692,"Q E","RB","Lists",Sign.Mist,16);
+            Hint(k,692,"Tab","LB","Close",Sign.Mist,16);
+            if(go) BackFromChart();
         }
 
         int Found()

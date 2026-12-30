@@ -113,12 +113,35 @@ namespace Midnight
                 mat = new Material(source) { enableInstancing = true };
                 mat.SetColor("_BaseColor", color);
                 if (mat.HasProperty("_Kind")) mat.SetFloat("_Kind",kind);
+                if (kind==2) mat.EnableKeyword("_CAR_PAINT");
                 // Wet roads reflect the finished street, so they draw after it.
                 if (kind==5 || kind==20 || kind==21 || kind==29 || kind>=10 && kind<=15) mat.renderQueue=2501;
                 // Distant city lights show in front of the finished picture.
                 if(kind==26) mat.renderQueue=2502;
+                // The sky shell and the distant light sprites have no solid surface.
+                if(kind==9 || kind==26) mat.SetShaderPassEnabled("ShadowCaster",false);
                 palette.Add(key, mat);
             }
+            return mat;
+        }
+
+        // Car paint with its finish and a livery cut in a second colour. Plain gloss is the ordinary paint.
+        static readonly int SecondColour=Shader.PropertyToID("_Second"),PaintState=Shader.PropertyToID("_State");
+        internal Material Coachwork(string hex,int finish,int livery,string second,Chassis car)
+        {
+            if(finish==0 && livery==0) return Tint(hex,2);
+            string key=$"{hex}-2-{finish}-{livery}-{(livery==0?"":second+car.id)}";
+            if(palette.TryGetValue(key,out var mat)) return mat;
+            mat=new Material(Tint(hex,2));
+            if(mat.HasProperty(SecondColour))
+            {
+                ColorUtility.TryParseHtmlString("#"+second,out var other);
+                Vector4 two=other.linear;
+                two.w=livery;
+                mat.SetVector(SecondColour,two);
+                mat.SetVector(PaintState,new Vector4(finish,car.length*.5f,car.height,car.axle*.5f));
+            }
+            palette.Add(key,mat);
             return mat;
         }
 

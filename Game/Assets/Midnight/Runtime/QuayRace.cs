@@ -47,9 +47,12 @@ namespace Midnight
         bool InBay=>stage==Stage.Garage || stage==Stage.Atlas || stage==Stage.Workshop;
         void RestoreCar()=>player.Configure(streets.Kit,Data.Active,Data.Build(Data.Active));
         int Rivals=>route.Spec.rivals;
-        TrainingCar[] crowd;
+        TrainingCar[] crowd,alone;
+        bool idle;                  // a check that does not drive
+        Contest contest;
+        readonly float[] speeds=new float[4];
         Camera lens;
-        string Title=>route.Spec.id+"  "+route.Spec.title;
+        string Title=>duel>=0?"Duel with "+route.Spec.title:route.Spec.id+"  "+route.Spec.title;
         int[] order;
         float peakSpeed,firstLap;
 
@@ -91,6 +94,7 @@ namespace Midnight
                 bots[i].Car.Style(streets.Kit,new[]{"3AABEB","B78AF4","E4DA74"}[i],false);
             }
             crowd=new[]{player,bots[0].Car,bots[1].Car,bots[2].Car};
+            alone=new[]{player};
             var cameraView=lens;
             cameraView.nearClipPlane=.09f;
             if(Journey || Check) NightOptions.StartSession(true);
@@ -123,6 +127,9 @@ namespace Midnight
 #endif
             // The first pictures of the garage are drawn while the curtain still hangs.
             for(int i=0;i<3 && Curtain.Up;i++) yield return null;
+            // Rivals join in the middle of a drive, so their cars are ready before the curtain opens.
+            if(!Check)
+                foreach(var rival in StreetRival.All) { CarMeshes.Ready(rival.Car,rival.Build);if(Curtain.Up) yield return null; }
             Curtain.Lower();
         }
 
@@ -158,17 +165,28 @@ namespace Midnight
         void Grid(int index,bool practice)
         {
             if(!practice && Data.Lock(index)!="") return;
+            duel=-1;
+            selected=index;
+            Begin(routes[index],practice);
+        }
+
+        // Lines the cars up for an event of the city or for a duel.
+        void Begin(Course course,bool practice)
+        {
             // A race that begins on the street ends at the same spot.
             if(stage==Stage.Roam) Remember();
+            PartAll(0);
             RestoreCar();
             traffic?.Close();
-            selected=index;
-            route=routes[index];
-            streets.Weather.Cut();
+            route=course;
+            // A duel keeps the weather that the two of them met in.
+            if(duel<0) streets.Weather.Cut();
             quick=practice;
             stage=Stage.Grid;
             nextZone=0;
-            if(!Check) sound.SetTrack(1+index%3);
+            if(!Check) sound.SetTrack(1+(duel>=0?duel:selected)%3);
+            noteUntil=0;
+            resultRow=0;
             radioUntil=Time.unscaledTime+4;
             streets.Select(route,debug);
             human=new CityProgress(route);
@@ -179,7 +197,9 @@ namespace Midnight
                 var b=bots[i];
                 b.Car.gameObject.SetActive(i<Rivals);
                 if(i>=Rivals) continue;
-                b.Car.Style(streets.Kit,Liveries[CrewIndex+i],false);
+                var rival=Rival(i);
+                // Rivals of an event share one engine. In a duel everyone brings what they drive.
+                b.Car.Configure(streets.Kit,rival.Car,rival.Build,rival.Tone,duel<0);
                 b.Progress=new CityProgress(route);
                 float d=i==0?-5:-15;
                 b.Previous=route.At(d,route.RacingLane(d,b.Lane));
@@ -187,6 +207,9 @@ namespace Midnight
                 b.LastAdvance=b.Furthest=0;
                 b.TargetLane=b.Lane;
             }
+            contest=Rivals==3?new Contest(route,human,bots[0].Progress,bots[1].Progress,bots[2].Progress):
+                Rivals==2?new Contest(route,human,bots[0].Progress,bots[1].Progress):
+                Rivals==1?new Contest(route,human,bots[0].Progress):new Contest(route,human);
             place=1;
             countdown=3;
             yaw=Quaternion.LookRotation(route.Forward(-5)).eulerAngles.y;
@@ -204,7 +227,10 @@ namespace Midnight
         void Free()
         {
             stage=Stage.Roam;
+            duel=-1;
+            PartAll(4);
             foreach(var b in bots) b.Car.gameObject.SetActive(false);
+            behind=player.Centre;
             streets.Show(false);
             wrongWay=reset=false;
             input=default;
@@ -257,6 +283,7 @@ namespace Midnight
             bool left=k?.leftArrowKey.wasPressedThisFrame==true || g?.dpad.left.wasPressedThisFrame==true;
             if(stage==Stage.Roam && ChartControls(k,g,up,down,left,right,select)) return;
             if(stage==Stage.Roam && !paused && OfferControls(left,right,g?.dpad.down.wasPressedThisFrame==true || PaceKey && k?.cKey.wasPressedThisFrame==true,select)) return;
+            if(stage==Stage.Roam && !paused && !planning && (k?.enterKey.wasPressedThisFrame==true || g?.dpad.down.wasPressedThisFrame==true) && CallOut()) return;
             if((InBay?k?.nKey.wasPressedThisFrame==true:NightOptions.Press(k,NightOptions.Skip)) ||
                 ((!InBay || stage==Stage.Garage) && g?.dpad.left.wasPressedThisFrame==true))
             {sound.Next();radioUntil=Time.unscaledTime+4;}
@@ -267,6 +294,8 @@ namespace Midnight
             {
                 if(up || down) Browse(up?-1:1,0);
                 if(left || right) Browse(0,left?-1:1);
+                if(k?.tabKey.wasPressedThisFrame==true || g?.rightShoulder.wasPressedThisFrame==true) TurnShelf(1);
+                if(g?.leftShoulder.wasPressedThisFrame==true) TurnShelf(-1);
                 if(select) ConfirmShop();
                 return;
             }
@@ -295,9 +324,10 @@ namespace Midnight
                 return;
             }
             if(paused) { PauseInput(up,down,select);return; }
-            if(stage==Stage.Result && select) { LeaveResult();return; }
+            if(stage==Stage.Result && (left || right)) { resultRow=1-resultRow;sound.Signal();return; }
+            if(stage==Stage.Result && select) { if(resultRow==1) Again(); else LeaveResult();return; }
             if(NightOptions.Press(k,NightOptions.Home) || g?.dpad.up.wasPressedThisFrame==true) { Garage();return; }
-            if(NightOptions.Press(k,NightOptions.Restart) || g?.buttonWest.wasPressedThisFrame==true) { Grid(selected,quick);return; }
+            if((NightOptions.Press(k,NightOptions.Restart) || g?.buttonWest.wasPressedThisFrame==true)) { Again();return; }
             if((NightOptions.Press(k,NightOptions.Free) || g?.selectButton.wasPressedThisFrame==true) && stage!=Stage.Roam)
             { Free();return; }
             if(stage==Stage.Roam && Vector3.Distance(player.Centre,QuayStreets.Bay)<9 && player.Speed<2)
@@ -344,10 +374,13 @@ namespace Midnight
 
         void Pay()
         {
-            if(paid || !human.Done) return;
+            if(paid || !contest.Over) return;
             int ms=Mathf.Max(1,Mathf.RoundToInt(human.Finish*1000));
             var before=Data;
-            var next=quick?before.Record(route.Spec.RecordKey,ms):before.Complete(book,selected,attemptId,place,ms);
+            // Duels and events that were not completed leave no time.
+            var next=duel>=0?place==1?before.Raise(StreetRival.All[duel].Record,before.Best(StreetRival.All[duel].Record)+1):before:
+                quick?!contest.Cleared?before:route.Spec.Points?before.Raise(route.Spec.RecordKey,contest.Score(0)):
+                    before.Record(route.Spec.RecordKey,ms):before.Complete(book,selected,attemptId,place,ms);
             paid=(quick && next==before) || save.Commit(next);
             if(!paid || quick) return;
             earned=Data.Wallet-before.Wallet;
@@ -405,8 +438,12 @@ namespace Midnight
                     Place(player,spot,f);
                     reset=false;yaw=Quaternion.LookRotation(f).eulerAngles.y;
                 }
+                if(traffic!=null) traffic.Guests=Cruising;
                 traffic?.Step(dt,Crowd,Preferences.high,new TrafficView{Here=true,Car=player.Centre,Facing=player.transform.forward,
                     Velocity=player.Velocity,Eye=transform.position,Look=transform.forward,Lights=Beat});
+                CruiseStep();
+                if(stage!=Stage.Roam) return;
+                CameraStep();
                 player.Apply(input,false);
                 return;
             }
@@ -429,6 +466,7 @@ namespace Midnight
                 { Fail($"driver {route.Spec.id} missed {human.Next} at {human.Distance} pos={player.Centre}");return; }
                 input=route.Drive(player.Centre,player.transform.forward,human.Distance,player.ForwardSpeed,-2.8f,43,1);
                 if(Journey) AutoDrive();
+                if(idle) input=default;
             }
             if(reset || player.Centre.y < -25)
             {
@@ -453,16 +491,22 @@ namespace Midnight
             previous=now;
             hold-=dt;
             player.Apply(input,hold>0 || human.Done);
-            place=1;
             int done=0;
+            speeds[0]=player.Speed;
             for(int i=0;i<Rivals;i++)
             {
                 var b=bots[i];
-                if(!b.Progress.Done) RivalStep(b,dt);
-                if(b.Progress.AheadOf(human)) place++;
-                if(b.Progress.Done) done++;
+                bool still=!b.Progress.Done && contest.Gone(i+1)==0;
+                if(still) RivalStep(b,dt); else done++;
+                speeds[i+1]=b.Car.Speed;
             }
-            if(ended || !human.Done) return;
+            if(ended) return;
+            contest.Step(clock,dt,speeds);
+            place=contest.Place;
+            // Who is out leaves the road.
+            if(contest.Fallen>0) bots[contest.Fallen-1].Car.gameObject.SetActive(false);
+            Announce();
+            if(!contest.Over) return;
             if(Check)
             {
                 if(done!=Rivals) return;
@@ -500,8 +544,8 @@ namespace Midnight
                 b.Furthest=lap.Distance;
                 return;
             }
-            float pace=book.pace[difficulty], target=b.Lane;
-            float top=b.Top*pace;
+            float pace=PaceNow, target=b.Lane;
+            float top=duel>=0?StreetRival.All[duel].Top:b.Top*pace;
             Vector3 tangent=route.Forward(lap.Distance),side=Vector3.Cross(Vector3.up,tangent).normalized;
             float gap=Vector3.Dot(player.Centre-p,tangent);
             if(gap>0 && gap<28 && Mathf.Abs(Vector3.Dot(player.Centre-p,side))<2.6f &&
@@ -591,6 +635,8 @@ namespace Midnight
             ShadowStep();
             Follow();
             if(!quiet) traffic?.Draw(lens,Time.deltaTime,Preferences.high,Preferences.still);
+            CarryCruisers(Time.deltaTime);
+            FlashStep();
             streets.Signal(Beat,Racing,Preferences.still);
             if(InBay) people?.Hide();
             else people?.Draw(lens,Beat,Time.deltaTime,Preferences.high,Racing,streets.Weather.Now.Rain,player,traffic);
@@ -606,7 +652,7 @@ namespace Midnight
             stop|=study;
 #endif
             if(stop) SpeedBlur.Rest();
-            else SpeedBlur.Follow(transform,Time.deltaTime,Preferences.Shutter,crowd,traffic?.Nearest);
+            else SpeedBlur.Follow(transform,Time.deltaTime,Preferences.Shutter,stage==Stage.Roam?alone:crowd,traffic?.Nearest);
         }
 
         // The camera has weight. It falls back when the car pulls away, closes in under braking,
@@ -636,9 +682,10 @@ namespace Midnight
         void WeatherStep()
         {
             float dt=Time.deltaTime;
-            if(!Racing) CityWeather.Pass(dt);
-            var sky=CityWeather.Choose(Preferences.weather,Racing?route.Spec.Weather:(Sky?)null);
-            streets.Weather.Step(lens,sky,dt,InBay,crowd,1,traffic?.Nearest);
+            bool own=Racing && duel<0;
+            if(!own) CityWeather.Pass(dt);
+            var sky=CityWeather.Choose(Preferences.weather,own?route.Spec.Weather:(Sky?)null);
+            streets.Weather.Step(lens,sky,dt,InBay,stage==Stage.Roam?alone:crowd,1,traffic?.Nearest);
             streets.Bleed(Preferences.still);
         }
 
@@ -681,6 +728,7 @@ namespace Midnight
             if(paused || Journey || Check) Time.timeScale=1;
             if(oldStep>0) Time.fixedDeltaTime=oldStep;
             if(Check) { Application.targetFrameRate=oldCap; QualitySettings.vSyncCount=oldSync; }
+            Shader.SetGlobalFloat(FlashId,0);
             Shader.SetGlobalVector("_PaceA",Vector4.zero);
             Shader.SetGlobalVector("_PaceB",Vector4.zero);
             Shader.SetGlobalVector("_PaceC",Vector4.zero);

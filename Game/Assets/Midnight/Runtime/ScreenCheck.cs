@@ -29,10 +29,10 @@ namespace Midnight
             yield return Show("GarageRow");
             Garage();
             Choose(2);
-            for(int i=0;i<9;i++)
+            for(int i=0;i<GarageBook.Kinds;i++)
             {
-                if(i==3 || i==5) Browse(0,1);
-                if(i==8) Browse(0,1);
+                if(i!=0 && i!=2) Browse(0,1);
+                if(slot==GarageBook.Aero || slot==GarageBook.Rims) Browse(0,1);
                 yield return Show("Part"+i);
                 if(i==4) { gamepad=true;yield return Show("PartPad");gamepad=false; }
                 Browse(1,0);
@@ -53,6 +53,8 @@ namespace Midnight
             Choose(3);
             selected=26;
             yield return Show("QuickRace");
+            Filter(-1);
+            yield return Show("SpecialRules");
             Filter(-1);
             yield return Show("OuterRoads");
             Garage();
@@ -75,6 +77,8 @@ namespace Midnight
             yield return Show("CityRaces");
             SetLayer(2);
             yield return Show("CityPlaces");
+            SetLayer(3);
+            yield return Show("CityRivals");
             BackFromChart();
             foreach(var id in new[]{"start-GD","pass","tyres"})
             {

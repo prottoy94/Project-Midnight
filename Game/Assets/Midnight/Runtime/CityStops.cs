@@ -34,7 +34,7 @@ namespace Midnight
                 Arrows();
             }
             // Writing the file takes a moment, so it waits until the car stands still.
-            if(unsaved.Count>0 && stopped>1 && Time.unscaledTime>=saveAt) Keep();
+            if(unsaved.Count+scores.Count>0 && stopped>1 && Time.unscaledTime>=saveAt) Keep();
             if(near?.Kind==PlaceKind.Shop && stopped>.3f) VisitShop(near);
         }
 
@@ -88,10 +88,11 @@ namespace Midnight
         // Puts new finds into the save.
         void Keep()
         {
-            if(unsaved.Count==0 || save==null || Data==null) return;
+            if(unsaved.Count+scores.Count==0 || save==null || Data==null) return;
             var next=Data;
             foreach(var record in unsaved) next=next.Record(record,1);
-            if(next==Data || save.Commit(next)) unsaved.Clear();
+            foreach(var pair in scores) next=next.Raise(pair.Key,pair.Value);
+            if(next==Data || save.Commit(next)) { unsaved.Clear();scores.Clear(); }
             // A disk that refuses is asked again later, not at every stop.
             else saveAt=Time.unscaledTime+20;
         }
@@ -195,7 +196,7 @@ namespace Midnight
                 Sign.Fit(96,y+15.5f,spec.title,18,176,text);
                 if(race<12 && !Paying(race)) Padlock(372,y+15,value);
                 else if(race<12 && Data.Qualified(race)) Tick(371,y+15,13,value);
-                Sign.Text(race<12?356:376,y+16,spec.format,15,value,1);
+                Sign.Text(race<12?356:376,y+16,spec.Rule==RaceRule.Race?spec.format:Rules[(int)spec.Rule],15,value,1);
                 if(hit) { offer=i;AcceptOffer(i);return; }
             }
             var c=routes[near.Events[offer]];
@@ -203,7 +204,7 @@ namespace Midnight
             int best=Data.Best(c.Spec.RecordKey);
             Sign.Text(46,at,Km(c.Total),17,Sign.White);
             Sign.Text(212,at,Pace(c,difficulty),17,Sign.White,0);
-            Sign.Text(378,at,best>0?TimeLabel(best):"No time yet",17,best>0?Sign.Amber:Sign.Mist,1);
+            Sign.Text(378,at,best>0?Result(c.Spec,best):c.Spec.Points?"No score yet":"No time yet",17,best>0?Sign.Amber:Sign.Mist,1);
             string locked=near.Events[offer]<12?Data.Lock(near.Events[offer]):"";
             at+=30;
             if(locked!="") { Sign.Fit(46,at,"Quick race for now. Career: "+locked,15,332,Sign.Mist);return; }
@@ -218,7 +219,16 @@ namespace Midnight
         void StreetNote()
         {
             string head="",body="";
+            int close=Callable();
             if(Time.unscaledTime<foundUntil) { head=foundKind;body=foundName; }
+            else if(Time.unscaledTime<noteUntil) { head=noteHead;body=noteBody; }
+            else if(asked>=0) { head=StreetRival.All[cruisers[asked].Who].Name;body=StreetRival.All[cruisers[asked].Who].Hello; }
+            else if(close>=0 && !Offering)
+            {
+                var rival=StreetRival.All[cruisers[close].Who];
+                head=rival.Name+", "+GarageBook.Current.cars[rival.Car].name;
+                body=(gamepad?"Down":"Enter")+" to flash your lights";
+            }
             else if(near!=null && near.Events!=null && !Offering)
             {
                 var first=routes[near.Events[0]].Spec;
@@ -226,6 +236,10 @@ namespace Midnight
                 body="Stop here to race";
             }
             else if(near?.Kind==PlaceKind.Shop) { head=near.Name;body="Stop to go in"; }
+            NoteBar(head,body);
+        }
+        static void NoteBar(string head,string body)
+        {
             if(head=="") return;
             float a=SignFont.Measure(head)*.2f,b=SignFont.Measure(body)*.18f,w=a+b+60,x=640-w*.5f;
             Sign.Slab(x,104,w,38,9);
