@@ -1,6 +1,6 @@
 # Project Midnight | Game and production plan
 
-**Phase 13.5 · Living Skies** | 30 December 2026 | Working title | [Development instructions](CODEX.md)
+**Phase 13.5c · City Clock** | 1 January 2027 | Working title | [Development instructions](CODEX.md)
 
 [City sketch](#city-sketch) · [Race routes](#measured-event-book) · [Gameplay](#3-how-the-game-plays) · [Technical design](#4-technical-design) · [Phases](#5-phased-production) · [Tests](#repeatable-verification-matrix) · [Progress](#7-phase-ledger)
 
@@ -390,6 +390,8 @@ Each phase needs a separate request. These are working priorities. The scale of 
 | P12 | Vehicles and customisation | New bodies arrived in P12a of the realism programme. Six Keys adds three cars, sixteen kinds of part and checks for parts that depend on each other. |
 | P13 | Events and rivals | High Beam adds three race rules, nine rivals in free drive and twelve speed cameras, with scoring and retry checked. |
 | P13.5 | Living Skies | Selectable daylight, sunrise and sunset, an optional moving clock and volumetric lighting. |
+| P13.5b | In Bloom | Improve daytime scenery and check performance and road clearance. |
+| P13.5c | City Clock | Exact manual driving time and weather with independent automatic modes. |
 | P14 | Career and story | Test crew invites, progression, save migration and rewards. Decide whether to gate new road access before implementing it. |
 | P15 | Presentation | The interface moves forward as P15a of the realism programme. Assess cinematics against visibility and performance. |
 | P16 | Audio, balancing and optimisation | Tune the mix, handling, targets and performance after playtesting. |
@@ -571,7 +573,58 @@ Do not trade away offline play, a coherent city, enjoyable driving, reliable sav
 | P12 · Six Keys | Windows preview | Three new cars, body parts, wheel designs, finishes, liveries and weight, with rules for parts that depend on each other. |
 | P13 · High Beam | Windows preview | Nine rivals to challenge in free drive, twelve speed cameras and six races with the rules Knockout, Countdown and Cameras. |
 | P13.5 · Living Skies | Windows preview | Time of day, moving sunlight, shadows and volumetric lighting. |
+| P13.5b · In Bloom | Windows preview | Daytime scenery on the streets and in the hills. |
+| P13.5c · City Clock | Windows preview | Time and weather controls in Settings and Pause. |
 | P14–P17 · Further development and release | Proposed | See the sequence in section 5. Clean disconnected verification remains open. |
+
+### P13.5c · City Clock · 1 January 2027
+
+**Play** — [Launch City Clock](<LocalOnly/Builds/MidnightCityClock-20270101-043551-100/Project Midnight/Midnight.exe>) or extract the [Windows ZIP](LocalOnly/Builds/MidnightCityClock-20270101-043551-100.zip) to a writable folder. Press P or Start while driving, then choose Time and weather.
+
+**Package** — In `20270101-103452-808` the player and the extracted copy both passed the Day and Night startup check. The ZIP contains the updated guide, no personal files and 190 files in total. Its checksum matches PreviewHash.txt. In the 180-frame startup sample the 95th percentile was 14.08 ms for the first launch and 41.70 ms after extraction. Direct3D reported unreliable frame timestamps during the second check. These short runs verify startup. Driving performance needs a longer playtest.
+
+**Controls** — Open Settings and select Time of day or Weather, or choose Time and weather from Pause in free drive and races. Drag the 24-hour dial or adjust the hour and minute separately. Select any of the five fixed weather types or Auto. Enter or A applies both choices. Esc or B cancels. The same view previews changes while the car stays paused.
+
+**Compatibility** — The seven time presets and Cycle keep their IDs, with Manual appended. The existing time and weather defaults, 24-minute cycle, city forecast and event weather remain in effect until changed. Automatic time and weather can be restored independently. Only preferences store the manual minute. Career saves and driving physics are untouched. In Bloom remains the recovery preview.
+
+**Tests** — All 230 Edit Mode tests passed in `20270101-102656-018`, including the 1,440 minute positions around the dial, midnight rollover, preferences round trips, out-of-range minutes and loading files without the new field. The daylight check on `P1-20270101-043232-610` passed in `20270101-103213-389`. It verified [the moving clock with heavy rain selected](LocalOnly/QA/20270101-103213-389/ClockInRain.png) and [heavy rain after resuming](LocalOnly/QA/20270101-103213-389/RainOnGrid.png).
+
+**Repeat** — NightMist recorded one 233.77 ms frame on the first run. All 28 views and the rain check passed again in `20270101-103816-884`. NightMist peaked at 9.74 ms on the repeat. The cause of the first spike is unknown. Physical mouse dragging, hardware controls and a clean disconnected PC remain manual checks. D: had 45.93 GiB free. The preview is local.
+
+**Screens** — The Windows development player passed keyboard and controller input checks at both 1280 × 720 and 1920 × 1080 in `20270101-102436-438`. The title test edited the hour, minute and weather then cancelled. In free drive the test applied 17:17 with dry weather and cancelled a rain preview. The race inherited the fixed choices. Restoring both automatic settings recovered the race forecast and resumed the clock after unpausing.
+
+[Settings](LocalOnly/QA/20270101-102436-438/1920x1080/Settings.png) · [Clock](LocalOnly/QA/20270101-102436-438/1920x1080/Clock.png) · [Dry](LocalOnly/QA/20270101-102436-438/1920x1080/DriveClockPad.png) · [Rain](LocalOnly/QA/20270101-102436-438/1920x1080/DriveRain.png) · [Race on automatic](LocalOnly/QA/20270101-102436-438/1920x1080/RaceAuto.png)
+
+### P13.5b · In Bloom · 31 December 2026 – 1 January 2027
+
+**Play** — [Open the Windows player](<LocalOnly/Builds/MidnightInBloom-20270101-041152-571/Project Midnight/Midnight.exe>) or extract the [offline ZIP](LocalOnly/Builds/MidnightInBloom-20270101-041152-571.zip) to a writable folder. Try Day, Dry weather and High graphics on the road from 2 to 5.
+
+**Preview verification** — The Windows player and a fresh ZIP extraction both passed the 180-frame startup check with Day and Night in `20270101-101139-639`. The local ZIP contains 190 files, with no player profiles or debug output. Its SHA-256 matches PreviewHash.txt. D: had 47.17 GiB free. Nothing was published. A manual drive at speed and a disconnected test on a clean PC remain open.
+
+**Scope** — Improve daytime scenery. The first review found bare railings, sharp cedar silhouettes and flat distant hills. Living Skies is the recovery preview. No new races, career, handling or save changes.
+
+**Changes** — Roadside planting follows the widths of the streets. Beds sit behind the rail, with taller trees kept away from the gates and elevated road. The forest has drooping cedar tips, ferns, flowers and rock outcrops. Small branches and wildflowers use the High detail layer. Physical planting stays in place at night. Sunlight brings out the reflected buildings in windows, aggregate and wear in the road, bands of stone, grass and heather. Clouds have a higher wind layer and a lower bank shaded towards the sun. Two ridges catch haze in their valleys.
+
+**Before** — `P1-20261230-124137-994` at 1080p. Weather -Views Daylight in `20261231-082815-127` and Glance in `20261231-083020-973`.
+
+**Cedar clearance** — All 228 Edit Mode tests passed in `20261231-085430-216`, but RoadChecks in `20261231-085410-909` caught seven low intrusions on the road from 2 to 5. Trees in the first row now use the actual distance to the road. For the two lowest tiers, each spray that would reach past the verge is scaled back to leave 0.5 m for bends. The upper canopy, tree positions, driving surfaces and clearance rules are unchanged.
+
+**Retest** — Development build `P1-20270101-040405-251` from `20270101-100240-569` passed the same clearance check. All 80,523,603 scenery samples cleared the roads. The survey tested 342,331 points over 104.281 km of roads, including 18 market turns and 40 rail checks. The editor rerun in `20270101-100515-770` passed 228 of 228 tests with none skipped.
+
+All 40 automated events finished with zero recoveries and the expected rival counts in `20270101-100458-677`. The corrected game also passed Weather -Views Daylight with 28 timed checks and 50 screenshots in `20270101-100937-490`. The race check ran at the same time, so those timings are excluded from the comparison below.
+
+**Review** — Open [In Bloom](LocalOnly/QA/20270101-100937-490/InBloom.html) and drag across the shops, cedars or Lantern Hills. Seven scenes have a matching Living Skies view. The last six show the new scenery without the driving display. Keep the two capture folders together under LocalOnly/QA. The pictures are from the corrected development build. See [morning](LocalOnly/QA/20270101-100937-490/MorningTrees.png) and [midday](LocalOnly/QA/20270101-100937-490/SunlitForest.png) on the road from 2 to 5.
+
+**Timing method** — RTX 3050 Laptop GPU at 1920 × 1080. Each view gets 16 frames to settle after capture and 120 measured frames. Figures below are the mean of the individual view medians, in milliseconds per frame. These measurements use the first In Bloom build `P1-20261231-024049-125`, before the cedar adjustment. A full race can differ.
+
+| Views | Living Skies | In Bloom | In Bloom QA folder |
+| --- | ---: | ---: | --- |
+| 15 Day views including garage, grid and Low | 6.23 | 6.32 | `20261231-083410-245` |
+| Same 15 Day views, second run of In Bloom | 6.23 | 6.59 | `20261231-085230-789` |
+| 22 night views on High | 9.13 | 9.34 | `20261231-085025-423` |
+| 11 night views on Low | 3.75 | 3.71 | `20261231-085025-423` |
+
+Both daylight runs completed all 28 timed checks, including morning, sunset, mist and the clock, and saved 50 captures each. At DayDocks the first run recorded one peak of 44.10 ms (median 6.12, 95th percentile 7.17). The second run peaked at 6.15 ms there (median 5.98), and 14.43 ms across all 28 views. These runs do not identify the cause of that initial spike.
 
 ### P13.5 · Living Skies · 30 December 2026
 

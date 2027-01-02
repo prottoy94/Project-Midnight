@@ -177,7 +177,7 @@ try {
     if ($Action -eq 'Preview') {
         # Only package fresh Unity output. Never include a previous player profile or a debug folder.
         $base = Split-Path -Parent $Player
-        $id = 'MidnightLivingSkies-' + (Split-Path -Leaf $base).Substring(3)
+        $id = 'MidnightCityClock-' + (Split-Path -Leaf $base).Substring(3)
         $zip = "$local\Builds\$id.zip"
         $target = "$local\Builds\$id"
         if ((Test-Path -LiteralPath $zip) -or (Test-Path -LiteralPath $target)) { throw 'Build ID is in use.' }

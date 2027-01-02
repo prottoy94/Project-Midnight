@@ -1,5 +1,5 @@
-PROJECT MIDNIGHT    /    LIVING SKIES
-Windows x64    |    Phase 13.5 preview    |    Single player
+PROJECT MIDNIGHT    /    CITY CLOCK
+Windows x64    |    Phase 13.5c preview    |    Single player
 
 Extract the whole ZIP to a writable folder. Keep Midnight.exe with its
 neighbouring files. Open Midnight.exe. No Unity installation is needed.
@@ -40,11 +40,32 @@ every sign solid with a stronger outline. Steady camera and Reduce
 flashes also stop the garage turntable. Steering and braking assists use the
 marked route during races. You are always in control of the accelerator.
 
+TIME AND WEATHER
+While driving, pause with P or Start and choose Time and weather.
+On the title screen, open Settings and select Time of day or Weather
+with Enter, A or a click. Left and Right still cycle the old presets.
+
+Drag around the 24-hour dial, or choose Hour or Minute with Up and
+Down and adjust with Left and Right. Hold to scroll. Pick a weather
+icon or use Left and Right on the weather row. The scene previews
+your choice while the car stays paused. Enter or A applies and saves
+both choices. Esc or B cancels. Resume to drive on.
+
+Setting a time keeps it fixed. Pick Auto cycle to resume the moving
+clock. Pick Auto under Weather to restore Changing and race forecasts.
+These choices are independent. Try a fixed 17:10 with changing weather,
+or let the sun move while the streets stay dry.
+
 Time of day sets the light in the title, garage, free drive and races.
 Choose Night, Sunrise, Morning, Day, Golden hour, Sunset or Twilight to
 hold the light there. Cycle starts just after dawn and runs through a
 day and night in 24 minutes. Pausing your drive stops the clock.
 Fresh settings start in Day. Earlier settings keep Night until changed.
+
+For a daytime tour choose Day, Dry weather and High graphics. Drive
+from D to E through Night Market and on to F for the glass towers.
+Take the road from 2 to 5 for the cedar forest, then 5 to N for the
+wildflowers and open views of the hills. Try Golden hour for long shadows.
 
 Volumetric lighting shows light passing through the air. Try Golden hour
 in Dry weather, or drive in Mist at Night to see the headlights. Auto

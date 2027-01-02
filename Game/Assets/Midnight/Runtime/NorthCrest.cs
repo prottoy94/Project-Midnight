@@ -221,6 +221,9 @@ namespace Midnight
                     bool uphill=hill.Walled[side<0?0:1][Mathf.Clamp(Mathf.RoundToInt((m-98)/(hill.Length-196)*hill.Count),0,hill.Count)];
                     float Off(float a,float c)=>half+dice.Between(a,c);
                     Vector3 p;
+                    if((kind==Scenery.Shore || kind==Scenery.Momiji || kind==Scenery.Gorge) &&
+                        (step+side+1)%8<3 && Spot(m,side,half+1.72f+.34f*(k%3),out p))
+                        b.Wildflowers(p,k,kind==Scenery.Momiji);
                     switch(kind)
                     {
                         case Scenery.Momiji:

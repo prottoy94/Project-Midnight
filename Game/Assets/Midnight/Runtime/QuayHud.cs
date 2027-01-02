@@ -12,10 +12,12 @@ namespace Midnight
         static Color32 LineOf(string path)=>Sign.Lines[NightDistrict.Zone(CityRoads.Between(path[0],path[1]).Id)];
         float needle,standingsAt;
         int pauseRow;
+        DriveConditions conditions;
         readonly int[] order4=new int[4];
         readonly string[] gaps=new string[4];
-        static readonly string[] RaceMenu={"Resume","Restart race","Leave for a free drive","Garage","Main menu"};
-        static readonly string[] RoamMenu={"Resume","City map","Garage","Main menu"};
+        const string ConditionsItem="Time and weather";
+        static readonly string[] RaceMenu={"Resume","Restart race","Leave for a free drive",ConditionsItem,"Garage","Main menu"};
+        static readonly string[] RoamMenu={"Resume","City map",ConditionsItem,"Garage","Main menu"};
         string[] PauseMenu=>stage==Stage.Roam?RoamMenu:RaceMenu;
 
         void PauseInput(bool up,bool down,bool select)
@@ -28,6 +30,12 @@ namespace Midnight
         void PauseChoose(int i)
         {
             string item=PauseMenu[i];
+            if(item==ConditionsItem)
+            {
+                conditions=new DriveConditions(Preferences,EventWeather,false,CloseConditions);
+                sound.Signal();
+                return;
+            }
             paused=false;
             Time.timeScale=1;
             input=default;
@@ -37,6 +45,14 @@ namespace Midnight
             else if(item=="Garage") Garage();
             else if(item=="Main menu") GetComponent<PhaseOne>().Leave();
             else if(item!="Resume") Free();
+        }
+
+        void CloseConditions(bool apply)
+        {
+            if(apply) conditions.Apply(streets.Weather);
+            conditions=null;
+            WeatherStep(0);
+            sound.Signal();
         }
 
         // A key on the keyboard or its button on the controller.
@@ -498,6 +514,7 @@ namespace Midnight
             Sign.Panel(x,y,400,h,16,.97f);
             Sign.Text(x+34,y+52,"Paused",40,Sign.White,-1,5.8f);
             if(stage!=Stage.Roam) Sign.Fit(x+366,y+55,duel>=0?Title:route.Spec.title,19,180,Sign.Mist,1);
+            else Sign.Text(x+366,y+55,DriveConditions.Clock(Daylight.Hour(Preferences,0)),22,Sign.Route,1);
             for(int i=0;i<rows.Length;i++)
             {
                 float at=y+94+i*54;
@@ -619,6 +636,7 @@ namespace Midnight
 
         void Screens()
         {
+            if(conditions!=null) { conditions.Draw(gamepad);return; }
             if(planning) { WorldMap();return; }
             if(stage==Stage.Garage) { GarageHud();return; }
             if(stage==Stage.Workshop) { WorkshopHud();return; }

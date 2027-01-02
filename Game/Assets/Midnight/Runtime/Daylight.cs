@@ -2,14 +2,15 @@ using UnityEngine;
 
 namespace Midnight
 {
-    // One clock for the title, garage and streets. Only the preference for a
-    // moving clock is saved. The next session starts just after dawn.
+    // The clock mode and the last fixed minute persist. The moving clock
+    // still starts just after dawn on a new session.
     internal sealed class Daylight
     {
         static readonly float[] Hours={0,6.76f,7.65f,12.7f,16.82f,17.30f,18.42f};
         internal static float Hour(NightOptions options,float seconds)
         {
             if(options.timeOfDay<Hours.Length) return Hours[options.timeOfDay];
+            if(options.timeOfDay==NightOptions.Manual) return options.manualMinute/60f;
             return options.cycleHour=Mathf.Repeat(options.cycleHour+seconds/60,24);
         }
 
@@ -43,9 +44,9 @@ namespace Midnight
             Shader.SetGlobalVector(AirId,Vector4.zero);
         }
 
-        public void Step(NightOptions o,float seconds,Air weather,float tunnel)
+        public void Step(NightOptions o,float hour,Air weather,float tunnel)
         {
-            var sun=Direction(Hour(o,seconds));
+            var sun=Direction(hour);
             float day=Ease(-.25f,.08f,sun.y);
             float gold=1-Ease(.05f,.54f,sun.y);
             float direct=Ease(.005f,.16f,sun.y)*(1-.96f*weather.Cloud);

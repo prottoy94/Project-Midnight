@@ -110,7 +110,7 @@ namespace Midnight
             for(int i=0;i<4;i++) yield return null;
             yield return Curtain.Photograph(System.IO.Path.Combine(folder,"Loading.png"));
             Curtain.Lower();
-            foreach(string name in new[]{"Title","TitlePad","Settings","Bindings","BindingsPad","Guide","Credits","Confirm"})
+            foreach(string name in new[]{"Title","TitlePad","Settings","Clock","Bindings","BindingsPad","Guide","Credits","Confirm"})
             {
                 menu.Inspect(name);
                 yield return new WaitForSecondsRealtime(.3f);

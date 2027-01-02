@@ -12,6 +12,37 @@ namespace Midnight.Tests
         static readonly Sky[] All=(Sky[])Enum.GetValues(typeof(Sky));
 
         [Test]
+        public void GardensKeepTheirBasesBehindTheRailAndClearOfGates()
+        {
+            int trees=0,beds=0;
+            foreach(var road in CityRoads.Links)
+            {
+                var line=road.Line;
+                var boards=DistrictLayout.Signs(road);
+                var gardens=StreetGarden.Row(road,boards).ToArray();
+                var gates=DistrictLayout.Gates(road);
+                var bridges=DistrictLayout.Bridges(road);
+                foreach(var g in gardens)
+                {
+                    float width=MarketRoad.Width(road,g.Along);
+                    float setback=Vector3.Dot(line.At(g.Along)-g.Root,g.Face);
+                    Assert.GreaterOrEqual(setback,width+(g.Zone==4?.35f:.42f),road.Id);
+                    Assert.GreaterOrEqual(Mathf.Min(g.Along,line.Length-g.Along),146,road.Id);
+                    Assert.IsFalse(gates.Any(a=>Mathf.Abs(g.Along-a.Distance)<12),road.Id);
+                    Assert.IsFalse(bridges.Any(a=>Mathf.Abs(g.Along-a.Distance)<8),road.Id);
+                    if(g.Tree)
+                    {
+                        Assert.IsFalse(road.Level==Deck.Bypass || g.Zone==NightDistrict.Chinatown,road.Id);
+                        trees++;
+                    }
+                    beds++;
+                }
+            }
+            Assert.Greater(trees,25);
+            Assert.Greater(beds,trees);
+        }
+
+        [Test]
         public void TimeAndLightSettingsRoundTripAndKeepOldNights()
         {
             string old=JsonUtility.ToJson(new NightOptions{weather=3})
@@ -33,7 +64,7 @@ namespace Midnight.Tests
                     Assert.AreEqual(j,read.volumetrics);
                     Assert.AreEqual(j==3?0:j==1?20:8,read.Samples);
                 }
-            Assert.IsNull(NightOptions.Parse(JsonUtility.ToJson(new NightOptions{timeOfDay=8})));
+            Assert.IsNull(NightOptions.Parse(JsonUtility.ToJson(new NightOptions{timeOfDay=NightOptions.Times.Length})));
             Assert.IsNull(NightOptions.Parse(JsonUtility.ToJson(new NightOptions{volumetrics=-1})));
         }
 
@@ -41,7 +72,7 @@ namespace Midnight.Tests
         public void FixedSunAndContinuousDailyOrbit()
         {
             var o=new NightOptions();
-            for(int i=0;i<NightOptions.Times.Length-1;i++)
+            for(int i=0;i<NightOptions.Cycle;i++)
             {
                 o.timeOfDay=i;
                 float hour=Daylight.Hour(o,0);
@@ -57,6 +88,55 @@ namespace Midnight.Tests
             Assert.Less(Vector3.Distance(Daylight.Direction(24),Daylight.Direction(0)),.0001f);
             Assert.Greater(Daylight.Direction(7).x,0);
             Assert.Less(Daylight.Direction(17).x,0);
+        }
+
+        [Test]
+        public void EveryMinuteCanBeSetAndHeldAcrossMidnight()
+        {
+            var o=new NightOptions{timeOfDay=NightOptions.Cycle,weather=4,cycleHour=9.5f};
+            var dial=new DriveConditions(o,Sky.Wet,false,null);
+            Assert.AreEqual(570,dial.DisplayMinute);
+            dial.SetMinute(-1);
+            Assert.AreEqual("23:59",DriveConditions.Clock(dial.Hour));
+            Assert.AreEqual(NightOptions.Cycle,o.timeOfDay);
+            Assert.AreEqual(Sky.Heavy,dial.SkyChoice);
+            dial.SetMinute(1440);
+            Assert.AreEqual("00:00",DriveConditions.Clock(dial.Hour));
+            for(int m=0;m<1440;m++)
+            {
+                float a=m*Mathf.PI/720;
+                Assert.AreEqual(m,DriveConditions.DialMinute(new Vector2(Mathf.Sin(a),-Mathf.Cos(a))));
+                dial.SetMinute(m);
+                dial.Commit();
+                Assert.AreEqual(m,Mathf.RoundToInt(Daylight.Hour(o,7200)*60));
+            }
+            Assert.AreEqual(9.5f,o.cycleHour);
+            var copy=NightOptions.Parse(JsonUtility.ToJson(o));
+            Assert.AreEqual(1439,copy.manualMinute);
+            Assert.AreEqual(NightOptions.Manual,copy.timeOfDay);
+            Assert.AreEqual(4,copy.weather);
+            foreach(int bad in new[]{-1,1440})
+            {
+                copy.manualMinute=bad;
+                Assert.IsNull(NightOptions.Parse(JsonUtility.ToJson(copy)));
+            }
+        }
+
+        [Test]
+        public void OldCycleAndPresetsKeepTheirOriginalIdsAndHours()
+        {
+            for(int i=0;i<=7;i++)
+            {
+                string json=JsonUtility.ToJson(new NightOptions{timeOfDay=i,manualMinute=321})
+                    .Replace(",\"manualMinute\":321","");
+                StringAssert.DoesNotContain("manualMinute",json);
+                var before=NightOptions.Parse(json);
+                var panel=new DriveConditions(before,Sky.Mist,true,null);
+                Assert.AreEqual(Sky.Mist,panel.SkyChoice);
+                panel.Commit();
+                Assert.AreEqual(i,before.timeOfDay);
+                Assert.AreEqual(0,before.weather);
+            }
         }
 
         // Every picture taken before this phase shows these numbers.

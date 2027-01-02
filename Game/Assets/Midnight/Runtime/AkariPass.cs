@@ -527,6 +527,7 @@ namespace Midnight
                     var tip=root+Up*Mathf.Min(height,y+tall);
                     var under=root+lean+Up*(y+r*.42f);
                     float turn=k+t*.7f;
+                    if(detail==2 && t<5) CedarTips(root+lean+Up*y,r,turn,rgb,k*23+t);
                     Vector3 Rim(int i)
                     {
                         float g=turn+i*Mathf.PI*2/sides;

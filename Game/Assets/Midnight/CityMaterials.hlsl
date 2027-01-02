@@ -362,6 +362,7 @@ void cityMaterial(float3 p,inout float3 n,float3 v,float2 raw,float4 data,float 
         float spray=noise(float2(raw.x*31,raw.y*5))*.30+leafGrain(p)*.45+noise(float2(raw.x*61,raw.y*13))*.25;
         float up=raw.y>-.5?saturate((raw.y+.1)/.85):.9;
         m.albedo=natural(tint,.95)*.52*(.12+spray*spray*1.5)*lerp(1,.40,up);
+        m.albedo*=1+daylight()*float3(.62,1.04,.65);
         m.glow=m.albedo*float3(.20,.26,.34)*saturate(.4+.6*n.y);
         m.rough=.8;
     }
@@ -376,6 +377,9 @@ void cityMaterial(float3 p,inout float3 n,float3 v,float2 raw,float4 data,float 
         float hue=noise(p.xz*1.7+p.y*1.3);
         float3 leaf=natural(tint,.95)*lerp(float3(.84,.95,1.10),float3(1.18,1.04,.80),hue);
         m.albedo=leaf*.92*(.10+1.05*s.g*s.g)*(.80+.40*noise(p.xy*2.3+p.z));
+        // Leaf blades transmit a warm fraction of direct sun from behind.
+        float through=saturate(-dot(n,_HarbourSun.xyz))*saturate(-dot(v,_HarbourSun.xyz));
+        m.albedo*=1+daylight()*.30+_HarbourLight.rgb*through*.55;
         m.glow=m.albedo*float3(.10,.13,.18)*saturate(.4+.6*n.y);
         m.rough=.62;
     }

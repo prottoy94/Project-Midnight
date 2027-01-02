@@ -2,6 +2,7 @@
 using System.Collections;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Midnight
 {
@@ -486,6 +487,26 @@ namespace Midnight
                 yield return Along("Peak","79",.17f,1,Sky.Dry);
                 yield return Along("Dusk","BA",.62f,5,Sky.Wet);
                 yield return Along("SunsetQuay","HG",.55f,5,Sky.Dry);
+                // Unobstructed views of the sunlit crowns, windows and ridge.
+                Preferences.timeOfDay=3;
+                Preferences.volumetrics=0;
+                Turn(Sky.Dry,true);
+                foreach(var (name,way,part) in new[]{("Avenue","DE",.40f),("Gardens","EF",.36f),
+                    ("Ridge","5N",.47f),("Forest","25",.36f),("Lanterns","13",.30f),("Lakeside","79",.17f)})
+                {
+                    var line=CityRoads.Between(way[0],way[1]).Line;
+                    float at=part*line.Length;
+                    var head=line.Forward(at);
+                    Free();
+                    Place(player,line.Lane(at,-2.8f),head);
+                    yield return new WaitForSecondsRealtime(.45f);
+                    studyEye=player.Centre-head*6.4f+Vector3.up*1.95f;
+                    studyTarget=player.Centre+head*11+Vector3.up*1.55f;
+                    study=true;
+                    yield return new WaitForSecondsRealtime(.30f);
+                    yield return Snap("Sunlit"+name);
+                    study=false;
+                }
                 yield return Photo("Cycle","GH",.28f,7,Sky.Wet);
                 if(!Expect(Preferences.cycleHour>6.4f,"Day cycle stopped")) yield break;
                 float stopped=Preferences.cycleHour;
@@ -501,6 +522,31 @@ namespace Midnight
                 Choose(3);Grid(0,true);
                 yield return new WaitForSecondsRealtime(.7f);
                 yield return Meter("DayGrid");
+                // A moving clock and fixed rain must also work together in
+                // an event with its own forecast. Exercise the pause menu.
+                Halt(true);
+                using(var probe=new MenuProbe(ReadControls))
+                {
+                    for(int i=0;i<3;i++) yield return probe.KeyTap(Key.DownArrow);
+                    yield return probe.KeyTap(Key.Enter);
+                    if(!Expect(conditions!=null,"Time and weather on race grid")) yield break;
+                    yield return probe.KeyTap(Key.UpArrow);
+                    yield return probe.KeyTap(Key.RightArrow);
+                    yield return probe.KeyTap(Key.UpArrow);
+                    yield return probe.KeyTap(Key.RightArrow);
+                    yield return probe.KeyTap(Key.RightArrow);
+                    yield return Snap("ClockInRain");
+                    yield return probe.KeyTap(Key.Enter);
+                    float start=Preferences.cycleHour;
+                    if(!Expect(conditions==null && paused && Preferences.timeOfDay==NightOptions.Cycle &&
+                        streets.Weather.Current==Sky.Heavy,"Fixed rain and automatic clock")) yield break;
+                    Halt(false);
+                    yield return new WaitForSecondsRealtime(.48f);
+                    if(!Expect(Preferences.cycleHour>start && streets.Weather.Current==Sky.Heavy &&
+                        streets.Weather.Now.Rain==1,"Rain holds during cycle")) yield break;
+                    yield return Snap("RainOnGrid");
+                    Debug.Log("MIDNIGHT CLOCK AND WEATHER PASS");
+                }
                 QualitySettings.vSyncCount=sync;
                 ended=true;
                 Debug.Log("MIDNIGHT WEATHER PASS");

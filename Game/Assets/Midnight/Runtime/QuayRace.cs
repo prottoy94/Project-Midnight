@@ -276,6 +276,13 @@ namespace Midnight
             if(g!=null && (g.leftStick.ReadValue().sqrMagnitude>.1f || g.rightTrigger.isPressed ||
                 g.buttonSouth.wasPressedThisFrame || g.dpad.ReadValue().sqrMagnitude>0)) gamepad=true;
             NightOptions.PadShown=gamepad;
+            if(conditions!=null)
+            {
+                if(NightOptions.Press(k,NightOptions.Pause) || g?.startButton.wasPressedThisFrame==true)
+                    CloseConditions(false);
+                else conditions.Read(k,g);
+                return;
+            }
             bool select=k?.enterKey.wasPressedThisFrame==true || g?.buttonSouth.wasPressedThisFrame==true;
             bool down=k?.downArrowKey.wasPressedThisFrame==true || g?.dpad.down.wasPressedThisFrame==true;
             bool up=k?.upArrowKey.wasPressedThisFrame==true || g?.dpad.up.wasPressedThisFrame==true;
@@ -354,6 +361,7 @@ namespace Midnight
         // Escape or B steps back one screen. False leaves for the title.
         internal bool Back()
         {
+            if(conditions!=null) { CloseConditions(false);return true; }
             if(!player || Curtain.Up || BackFromChart()) return true;
             if(stage==Stage.Garage) return false;
             if(shop!=null) LeaveShop();
@@ -631,6 +639,7 @@ namespace Midnight
 
         void LateUpdate()
         {
+            if(conditions!=null) { WeatherStep(0);return; }
             if(!player || paused) return;
             ShadowStep();
             Follow();
@@ -641,7 +650,7 @@ namespace Midnight
             if(InBay) people?.Hide();
             else people?.Draw(lens,Beat,Time.deltaTime,Preferences.high,Racing,streets.Weather.Now.Rain,player,traffic);
             BlurStep();
-            WeatherStep();
+            WeatherStep(Time.deltaTime);
         }
 
         // The garage, the pictures of the checks and still cameras keep every edge sharp.
@@ -679,13 +688,13 @@ namespace Midnight
 
         // Races have their own weather. Everywhere else the sky takes its time.
         bool Racing=>stage==Stage.Grid || stage==Stage.Live || stage==Stage.Result;
-        void WeatherStep()
+        Sky? EventWeather=>Racing && duel<0?route.Spec.Weather:(Sky?)null;
+        void WeatherStep(float dt)
         {
-            float dt=Time.deltaTime;
-            bool own=Racing && duel<0;
-            if(!own) CityWeather.Pass(dt);
-            var sky=CityWeather.Choose(Preferences.weather,own?route.Spec.Weather:(Sky?)null);
-            streets.Weather.Step(lens,sky,dt,InBay,stage==Stage.Roam?alone:crowd,1,traffic?.Nearest);
+            var raceSky=EventWeather;
+            if(!raceSky.HasValue && dt>0) CityWeather.Pass(dt);
+            var sky=CityWeather.Choose(Preferences.weather,raceSky);
+            streets.Weather.Step(lens,sky,dt,InBay,stage==Stage.Roam?alone:crowd,1,traffic?.Nearest,conditions);
             streets.Bleed(Preferences.still);
         }
 

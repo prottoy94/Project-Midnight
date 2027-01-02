@@ -50,11 +50,19 @@ namespace Midnight
             {
                 if(titleOnly && NightDistrict.Zone(road.Id)>=6) continue;
                 int count=0;
-                foreach(var sign in DistrictLayout.Signs(road))
+                var boards=DistrictLayout.Signs(road);
+                foreach(var sign in boards)
                 {
                     b.Overhead(sign);
                     signs++;
                     if(++count%8==0) Finish();
+                }
+                Finish();
+                int beds=0;
+                foreach(var garden in StreetGarden.Row(road,boards))
+                {
+                    b.Garden(garden);
+                    if(++beds%6==0) Finish();
                 }
                 Finish();
                 if(!DistrictLayout.Rebuilt(road)) continue;

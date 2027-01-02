@@ -145,6 +145,16 @@ Pavement asphalt(float3 p,float2 uv,float dist)
     float wheel=abs(frac((x-.12)/laneWidth)-.5);
     float track=_Kind==5 || _Kind==21?0:1-smoothstep(.05,.17,abs(wheel-.224));
     grey*=1-.15*track;
+    [branch] if(daylight()>0 && dist<90)
+    {
+        // Fine, pale chips between the polished wheel paths and crumbs
+        // collecting at the shoulder. Keep the painted lines intact.
+        float swept=smoothstep(.66,.98,grit)*(1-.75*track);
+        float margin=smoothstep(.94,1,x/(market?9:14));
+        float gritBand=noise(float2(x*2.3,z*.21)+mid*.28);
+        float wear=(gritBand-.52)*.20+swept*.50-margin*(.18+.22*mid);
+        grey*=1+wear*daylight()*(1-smoothstep(30,90,dist))*(1-.8*saturate(_MidnightWet));
+    }
     if(_MidnightDetail>.5 && dist<70)
     {
         float2 t=q+float2(noise(q*1.6),noise(q*5.7))*.18;

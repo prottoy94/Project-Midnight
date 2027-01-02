@@ -16,31 +16,52 @@ float3 horizonLight(float3 ray)
     float3 rim=lerp(float3(.55,.76,.96),copper,_HarbourLight.w);
     return lerp(rim,float3(.37,.44,.52),_MidnightSky.y*.91);
 }
+
+// Rotate successive cloud layers to keep the grain out of alignment with
+// the streets. The broad shape is also sampled towards the sun for shade.
+float cloudMass(float2 q)
+{
+    float2 r=float2(.8*q.x-.6*q.y,.6*q.x+.8*q.y);
+    return .56*noise(q)+.28*noise(r*2.16+7.1)+.16*noise(q*4.91+12.4);
+}
+float3 coastalClouds(float3 ray,float height,float3 colour,float3 fire,float gap,out float veil)
+{
+    float storm=_MidnightSky.y;
+    float2 drift=_Time.y*(1-_MidnightStill)*float2(.004,-.0013);
+    float2 plane=ray.xz/(.10+height);
+    float2 q=plane*1.42+drift+GetCameraPositionWS().xz*.00038;
+    // High cirrus stretched along the wind, well above the puffy layer.
+    float2 sweep=plane*float2(.92,4.6)+drift*1.7;
+    sweep.y+=noise(sweep*.52)*1.2;
+    float wisp=smoothstep(.50,.79,cloudMass(sweep));
+    colour=lerp(colour,fire*.86,wisp*.22*smoothstep(.07,.36,height)*(1-storm));
+    float2 curl=float2(noise(q*3.3+14),noise(q.yx*3.7))-.5;
+    q+=curl*.17;
+    float mass=cloudMass(q);
+    float detail=noise(q*10.3+drift)*.53+noise(q.yx*24.7)*.31+noise(q*54.3)*.16;
+    float bank=mass+(detail-.5)*.19;
+    float edge=.515+.066*_MidnightSky.x-.22*storm;
+    veil=smoothstep(edge-.039,edge+.054,bank)*smoothstep(.022,.14,height);
+    float facing=mass-cloudMass(q+_HarbourSun.xz*.16);
+    float sunward=saturate(.54+facing*3.4+.55*(detail-.5));
+    float silver=1-smoothstep(edge+.012,edge+.19,bank);
+    float3 shade=lerp(float3(.29,.40,.55),float3(.18,.115,.20),_HarbourLight.w);
+    float3 cloud=shade+fire*(.13+.51*sunward+silver*(.31+1.15*exp(-3*gap)));
+    cloud=lerp(cloud,float3(.29,.36,.45)*(.44+.46*sunward+.29*silver),storm);
+    return lerp(colour,cloud,veil*.97);
+}
+
 float3 sunlightSky(float3 ray,bool detailed)
 {
     float height=saturate(ray.y);
     float3 rim=horizonLight(ray);
-    float3 deep=lerp(float3(.023,.16,.53),float3(.042,.068,.19),_HarbourLight.w);
+    float3 deep=lerp(float3(.018,.125,.40),float3(.042,.068,.19),_HarbourLight.w);
     float storm=_MidnightSky.y;
     float3 colour=lerp(rim,lerp(deep,float3(.115,.155,.205),storm),1-exp(-height*5.1));
     float gap=distance(ray,_HarbourSun.xyz);
     float3 fire=lerp(float3(1,.88,.63),float3(1,.44,.12),_HarbourLight.w);
     float veil=0;
-    if(detailed)
-    {
-        // Two wind speeds, with the smaller curls catching the last low light.
-        float2 q=ray.xz/(.085+height)*1.65;
-        float2 drift=_Time.y*(1-_MidnightStill)*float2(.005,.0018);
-        q+=drift;
-        float bank=noise(q)*.54+noise(q*2.17+7)*.26+noise(q*5.21+drift)*.13+noise(q*12.3)*.07;
-        float edge=.52+.085*_MidnightSky.x-.24*storm;
-        veil=smoothstep(edge-.06,edge+.105,bank)*smoothstep(.015,.14,height);
-        float silver=1-smoothstep(edge,edge+.22,bank);
-        float3 cloud=lerp(float3(.49,.60,.76),float3(.28,.15,.23),_HarbourLight.w);
-        cloud+=fire*(.38+.86*exp(-3*gap))*silver;
-        cloud=lerp(cloud,float3(.32,.38,.45)*(.54+.62*silver),storm);
-        colour=lerp(colour,cloud,veil*.94);
-    }
+    if(detailed) colour=coastalClouds(ray,height,colour,fire,gap,veil);
     float glow=.36*exp(-3.9*gap)+.87*exp(-21*gap)+2.5*exp(-68*gap);
     float disk=1-smoothstep(.013,.0148,gap);
     colour+=(fire*glow+float3(10,8,5)*disk)*(1-.95*veil)*(1-storm)*smoothstep(-.05,.025,_HarbourSun.y);
@@ -49,8 +70,20 @@ float3 sunlightSky(float3 ray,bool detailed)
         float2 dir=ray.xz/max(.01,length(ray.xz));
         float ridge=.035+noise(dir*7)*.091+noise(dir*28)*.025+.023*dir.y;
         float hill=.016+noise(dir*14)*.057+noise(dir*48)*.013;
-        colour=lerp(colour,rim*float3(.63,.68,.79),(1-smoothstep(ridge-.0025,ridge,height))*(1-storm));
-        colour=lerp(colour,rim*float3(.43,.50,.60),(1-smoothstep(hill-.002,hill,height))*(1-storm));
+        float cuts=0, fold=.5;
+        if(detailed)
+        {
+            cuts=.009*(noise(dir*74)-.5)+.004*(noise(dir*162)-.5);
+            float2 spur=dir*34+height*float2(11,-14);
+            fold=noise(spur)*.67+noise(spur*2.8)*.33;
+        }
+        float3 farTone=rim*float3(.50,.60,.73)*(.89+.24*fold);
+        float3 nearTone=rim*float3(.28,.41,.51)*(.80+.42*fold);
+        // Each foot disappears into its own bank of haze.
+        farTone=lerp(farTone,rim*.86,saturate((ridge-height)*7));
+        nearTone=lerp(nearTone,rim*float3(.43,.50,.60),saturate((hill-height)*16));
+        colour=lerp(colour,farTone,(1-smoothstep(ridge-.0018,ridge,height-cuts))*(1-storm));
+        colour=lerp(colour,nearTone,(1-smoothstep(hill-.0014,hill,height+cuts*.62))*(1-storm));
     }
     return colour;
 }

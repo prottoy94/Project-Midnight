@@ -297,6 +297,14 @@ namespace Midnight
                     Vector3 p;
                     if(kind!=Scenery.Tea && kind!=Scenery.Village && step%2==0 && Spot(m,side,Off(1.5f,5.5f),out p))
                         b.Shrub(p,dice.Between(.35f,.85f),k,kind==Scenery.Maple && k%3==0?0x8A5226:k%3==1?0x3A5230:0x34492A);
+                    if((kind==Scenery.Cedar || kind==Scenery.Ridge || kind==Scenery.Blossom) &&
+                        (step+side+1)%7<3 && Spot(m,side,half+1.65f+.36f*(k%4),out p))
+                    {
+                        if(kind==Scenery.Cedar) b.Fern(p,.87f,k);
+                        else b.Wildflowers(p,k,kind==Scenery.Ridge);
+                    }
+                    if(kind==Scenery.Ridge && uphill && step%13<3 && Spot(m,side,half+6+k%3,out p))
+                        b.Crag(p,.80f+.36f*(k%4),k);
                     switch(kind)
                     {
                         case Scenery.Bamboo:
@@ -306,7 +314,12 @@ namespace Midnight
                             if(step%9==side+1 && Spot(m,side,half+1.7f,out p)) { b.StoneLantern(p,inward,.8f);Lamps.Glow(p+Up*1.2f+inward*.2f-l.Forward(m)*.4f,"FFE0A0",17,19); }
                             break;
                         case Scenery.Cedar:
-                            if(step%5==(side>0?1:3) && Spot(m,side,Off(2.8f,4.6f),out p)) b.Conifer(p,dice.Between(17,24),dice.Between(2.7f,3.6f),k,true);
+                            if(step%5==(side>0?1:3))
+                            {
+                                float offset=Off(2.8f,4.6f);
+                                if(Spot(m,side,offset,out p))
+                                    b.Conifer(p,dice.Between(17,24),dice.Between(2.7f,3.6f),k,true,inward,offset-half);
+                            }
                             if(step%4==2 && Spot(m,side,Off(8,16),out p)) b.Conifer(p,dice.Between(15,23),dice.Between(2.6f,3.5f),k+7,true);
                             if(step%11==(side>0?0:5) && Spot(m,side,half+1.5f,out p)) { b.StoneLantern(p,inward,1);Lamps.Glow(p+Up*1.75f+inward*.3f,"FFB866",12,15); }
                             break;
@@ -662,7 +675,7 @@ namespace Midnight
             }
 
             // Layers of drooping branches. Distant trees use fewer sides and no undersides.
-            public void Conifer(Vector3 root,float height,float spread,int k,bool near)
+            public void Conifer(Vector3 root,float height,float spread,int k,bool near,Vector3 toRoad=default,float setback=0)
             {
                 int sides=near?8:5,tiers=near?6:3;
                 if(near) Rod(shell,root-Vector3.up*.4f,root+Vector3.up*(height*.86f),.42f+height*.008f,0x59402E,Timber);
@@ -675,6 +688,7 @@ namespace Midnight
                     var tip=root+Vector3.up*Mathf.Min(height,y+tall);
                     var under=root+Vector3.up*(y+r*.34f);
                     float turn=k+t*.7f;
+                    if(near && t<5) CedarTips(root+Up*y,r,turn,rgb,k*23+t,toRoad,t<2?setback:0);
                     Vector3 Rim(int i)
                     {
                         float g=turn+i*Mathf.PI*2/sides;

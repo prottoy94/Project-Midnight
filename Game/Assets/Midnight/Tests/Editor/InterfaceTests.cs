@@ -14,7 +14,7 @@ namespace Midnight.Tests
         {
             // Words come from the interface sources and the two data files, so new text is covered as it is added.
             string root=Path.Combine(Application.dataPath,"Midnight");
-            string[] screens={"NightMenu","QuayHud","Showroom","EventBoard","FreeDriveMap","HandlingLab","NightOptions",
+            string[] screens={"NightMenu","DriveConditions","QuayHud","Showroom","EventBoard","FreeDriveMap","HandlingLab","NightOptions",
                 "NightDistrict","CityRoads","QuaySound","CityEvents","GarageProfile"};
             var text=new StringBuilder();
             foreach(string file in screens)

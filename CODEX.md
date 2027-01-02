@@ -14,6 +14,8 @@ Read this file and the [phase ledger in Plan.md](Plan.md#7-phase-ledger) before 
 
 Daylight.cs advances the solar clock and drives the directional light. Daylight.hlsl uses its single URP shadow map for surfaces and for scattering along the view. Keep sky and distant light sprites out of the map and cut-outs consistent across colour, depth and shadow passes. Run Weather -Views Daylight for the time and lighting comparison.
 
+DriveConditions.cs is shared by Settings and Pause. Time and weather can each be automatic or fixed. The manual time uses minutes since midnight in preferences. Preserve the existing preset IDs and keep previews separate from the saved choices and the ongoing weather transition. Screens exercises the controls in both menus.
+
 ## 1. Working agreement
 
 1. Check the current directory and inspect existing work, applicable instructions, the phase ledger and version-control status if present. Preserve local edits and existing project settings.

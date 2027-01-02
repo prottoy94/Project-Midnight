@@ -19,6 +19,7 @@ namespace Midnight
         readonly LocalGarage garage;
         readonly Vector3 point,forward;
         Page page;
+        DriveConditions conditions;
         int row,restore;
         bool listening,pad;
         string error="";
@@ -67,7 +68,7 @@ namespace Midnight
             // The title shows the weather that is set, and a new choice arrives within seconds.
             float dt=Mathf.Min(.1f,Time.unscaledDeltaTime);
             CityWeather.Pass(dt);
-            streets.Weather.Step(view,CityWeather.Choose(O.weather,null),dt,false,parked,8);
+            streets.Weather.Step(view,CityWeather.Choose(O.weather,null),dt,false,parked,8,preview:conditions);
             streets.Bleed(O.still);
             radio.Weather(streets.Weather.Heard*.7f,streets.Weather.Now.Wet);
             radio.Mix(null,garage.Data.Volume,true);
@@ -81,6 +82,12 @@ namespace Midnight
             if(k?.anyKey.wasPressedThisFrame==true) pad=false;
             NightOptions.PadShown=pad;
             bool back=k?.escapeKey.wasPressedThisFrame==true || g?.buttonEast.wasPressedThisFrame==true;
+            if(conditions!=null)
+            {
+                if(back) CloseConditions(false);
+                else conditions.Read(k,g);
+                return;
+            }
             if(listening)
             {
                 if(back) { listening=false;error="";return; }
@@ -138,7 +145,8 @@ namespace Midnight
             }
             else if(page==Page.Options)
             {
-                if(row==KeysRow) {page=Page.Bindings;row=0;}
+                if(row==1 || row==3) conditions=new DriveConditions(O,null,row==3,CloseConditions);
+                else if(row==KeysRow) {page=Page.Bindings;row=0;}
                 else if(row==BackRow) Back();
                 else Adjust(1);
             }
@@ -149,6 +157,12 @@ namespace Midnight
                 else error=garage.Notice;
             }
             else Back();
+        }
+        void CloseConditions(bool apply)
+        {
+            if(apply) conditions.Apply(streets.Weather);
+            conditions=null;
+            radio.Signal();
         }
         static readonly int[] Amounts={3,2,0,1};
         void Adjust(int d)
@@ -236,6 +250,7 @@ namespace Midnight
 
         void Content()
         {
+            if(conditions!=null) { conditions.Draw(pad);return; }
             Sign.Page(100+(int)page);
             if(page==Page.Main) { Title();return; }
             float open=Sign.Rise();
@@ -269,7 +284,7 @@ namespace Midnight
             for(int i=0;i<stops.Length;i++) Sign.Disc(74+i*87.5f,214,8,Sign.White,Sign.Ink,1.6f);
             float ride=O.still || O.steady || Sign.Instant?.75f:Mathf.PingPong(Time.unscaledTime*.045f,1);
             Sign.Disc(74+350*ride,214,5,Sign.Alert);
-            Sign.Text(446,214,"Living Skies",20,Sign.White);
+            Sign.Text(446,214,"City Clock",20,Sign.White);
             string[] items={garage.Data.PaidFinishes>0?"Continue":"Start","Quick race","Settings","How to play","Handling lab","Credits","New career","Exit"};
             string[] notes={"Garage",$"{Events} routes","","","Open ground","","",""};
             for(int i=0;i<items.Length;i++)
@@ -301,9 +316,9 @@ namespace Midnight
         }
 
         static readonly string[] Help={"High adds road reflections and roadside detail. Low is faster.",
-            "Keep a favourite light all day, or choose Cycle for a full day and night in 24 minutes. Try Dry weather for clear skies.",
+            "Open the clock to set an exact time. Left and Right browse presets. Cycle runs a full day in 24 minutes.",
             "Sunbeams in the haze and headlights in the mist. Auto follows Graphics. Soft takes fewer samples. Off keeps surface shadows.",
-            "Changing lets the sky turn while you explore, and every race brings its own weather. Or keep one kind everywhere. The grip never changes.",
+            "Open the weather picker to preview a choice. Changing follows the city forecast in free drive and the event weather in races.",
             "Reduced thins the rain, the mist and the spray for a clearer view.",
             "How many cars, taxis and buses share the streets in a free drive. Races close the roads to them.",
             "Streaks the street at speed, as a film camera would. Your car stays sharp. High graphics only.",
@@ -324,7 +339,8 @@ namespace Midnight
             const int pitch=32;
             Sign.Text(86,122,"Picture and driving",18,Sign.Mist);
             Sign.Text(666,122,"Sound",18,Sign.Mist);
-            string[] choices={O.high?"High":"Low",NightOptions.Times[O.timeOfDay],NightOptions.Volumes[O.volumetrics],
+            string clock=NightOptions.Times[O.timeOfDay]+"  "+DriveConditions.Clock(Daylight.Hour(O,0));
+            string[] choices={O.high?"High":"Low",clock,NightOptions.Volumes[O.volumetrics],
                 NightOptions.Weathers[O.weather],O.mild?"Reduced":"Full",CityTraffic.Levels[O.traffic],
                 !O.high?"High only":O.sharp==0?"Full":O.sharp==1?"Soft":"Off",!O.high?"High only":O.loose?"Fastest":"Even",
                 O.hud==0?"Small":O.hud==1?"Standard":"Large",O.north?"North up":"Turns with car"};
@@ -354,8 +370,13 @@ namespace Midnight
             Sign.Box(660,440,532,162,12,Sign.Fade(Sign.Night,.45f));
             Sign.Text(682,470,Options[row],20,Sign.White,-1,5.8f);
             Paragraph(682,501,Help[row],18,Sign.Mist,480);
-            float k=Hint(662,640,"Left Right","Left Right","Change",Sign.Mist);
-            Hint(k,640,"Up Down","D-pad","Choose",Sign.Mist);
+            if(row==1 || row==3)
+                Hint(662,640,"Enter","A","Time and weather",Sign.Route);
+            else
+            {
+                float k=Hint(662,640,"Left Right","Left Right","Change",Sign.Mist);
+                Hint(k,640,"Up Down","D-pad","Choose",Sign.Mist);
+            }
             Sign.Text(1190,640,error!=""?error:NightOptions.Notice,17,error!=""?Sign.Alert:Sign.Amber,1);
         }
 
@@ -471,6 +492,17 @@ namespace Midnight
                 yield return probe.KeyTap(Key.RightArrow);
                 yield return probe.KeyTap(Key.UpArrow);
                 if(O.volumetrics!=0) { Debug.LogError("MIDNIGHT MENU FAILED Auto beams"); Farewell.Leave(3);yield break; }
+                yield return probe.KeyTap(Key.Enter);
+                yield return probe.KeyTap(Key.RightArrow);
+                yield return probe.KeyTap(Key.DownArrow);
+                yield return probe.KeyTap(Key.LeftArrow);
+                yield return probe.KeyTap(Key.DownArrow);
+                yield return probe.KeyTap(Key.RightArrow);
+                if(conditions==null || conditions.DisplayMinute!=13*60+41 || conditions.Weather!=1 || O.timeOfDay!=3 || O.weather!=0)
+                { Debug.LogError("MIDNIGHT MENU FAILED Clock preview"); Farewell.Leave(3);yield break; }
+                yield return probe.Tap(UnityEngine.InputSystem.LowLevel.GamepadButton.East);
+                if(conditions!=null || O.timeOfDay!=3 || O.weather!=0)
+                { Debug.LogError("MIDNIGHT MENU FAILED Clock cancel"); Farewell.Leave(3);yield break; }
                 yield return probe.KeyTap(Key.UpArrow);
                 yield return probe.Tap(UnityEngine.InputSystem.LowLevel.GamepadButton.DpadUp);
                 yield return probe.Tap(UnityEngine.InputSystem.LowLevel.GamepadButton.DpadUp);
@@ -487,8 +519,15 @@ namespace Midnight
             // A name ending in Pad shows the controller's labels.
             pad=pageName.EndsWith("Pad");
             pageName=pageName.Replace("Pad","");
+            conditions=null;
             page=Page.Main;row=0;
             if(pageName=="Title") return;
+            if(pageName=="Clock")
+            {
+                Move(2);Select();Move(1);Select();
+                conditions.SetMinute(17*60+8);
+                return;
+            }
             Move(pageName=="Settings" || pageName=="Bindings"?2:pageName=="Guide"?3:pageName=="Credits"?5:6);
             Select();
             if(pageName=="Settings") Move(1);

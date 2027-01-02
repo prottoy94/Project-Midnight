@@ -190,6 +190,7 @@ namespace Midnight
         readonly Vector4[] ends=new Vector4[Nearby],others=new Vector4[Nearby];
         readonly List<Object> owned=new List<Object>();
 
+        Air ongoing=Air.Of(Sky.Wet);
         public Air Now { get; private set; }=Air.Of(Sky.Wet);
         public Sky Current { get; private set; }=Sky.Wet;
         // Rain on the ears: quiet inside the tunnel.
@@ -428,7 +429,7 @@ namespace Midnight
         public static void Pass(float dt)=>hours=(Elapsed+dt)%(Spell*Round.Length);
 
         // Called once a frame, after the camera has moved. A parked car makes no spray or beams.
-        public void Step(Camera view,Sky wanted,float dt,bool parked,IReadOnlyList<TrainingCar> cars,float hurry=1,Passing[] others=null)
+        public void Step(Camera view,Sky wanted,float dt,bool parked,IReadOnlyList<TrainingCar> cars,float hurry=1,Passing[] others=null,DriveConditions preview=null)
         {
             var o=NightOptions.Current;
             var goal=Air.Of(wanted);
@@ -440,18 +441,35 @@ namespace Midnight
             last=eye;
             if(fresh || move.magnitude>12) pace=Vector3.zero;
             else if(dt>.0001f) pace=Vector3.Lerp(pace,Vector3.ClampMagnitude(move/dt,90),.5f);
-            if(fresh) { Now=goal;shelter=inside; }
-            else
+            if(fresh) { ongoing=goal;shelter=inside; }
+            else if(dt>0)
             {
-                Now=Air.Toward(Now,goal,dt*hurry);
+                ongoing=Air.Toward(ongoing,goal,dt*hurry);
                 shelter=Mathf.MoveTowards(shelter,inside,dt*1.7f);
             }
             clock=(clock+dt)%512;
-            sunlight.Step(o,dt,Now,shelter);
+            float hour=Daylight.Hour(o,dt);
+            Now=ongoing;
             // The car stays dry in the garage and beads up within seconds outside.
             float target=parked?0:Mathf.Clamp01(Now.Rain*2.2f)*(1-shelter);
             soaked=fresh || parked?target:Mathf.MoveTowards(soaked,target,dt*(target>soaked?.4f:.05f));
             fresh=false;
+
+            // Show a pending choice without replacing a half-finished shower
+            // or advancing the paused clock. Cancel simply drops the preview.
+            float beads=soaked;
+            if(preview!=null)
+            {
+                hour=preview.Hour;
+                if(preview.Weather!=o.weather)
+                {
+                    Current=preview.SkyChoice;
+                    Now=Air.Of(Current);
+                    if(o.mild) Now=Now.Gentle();
+                    beads=parked?0:Mathf.Clamp01(Now.Rain*2.2f)*(1-shelter);
+                }
+            }
+            sunlight.Step(o,hour,Now,shelter);
 
             // Inside the tunnel the air is the same in every weather.
             float haze=1/Mathf.Lerp(1/Now.Haze,1/760f,shelter);
@@ -464,7 +482,7 @@ namespace Midnight
                 Now.Base>Air.NoCloud-1?OpenSky:Mathf.Max(Now.Base,eye.y+60),o.still?0:Now.Banks*(1-shelter)));
             Shader.SetGlobalVector(SkyId,new Vector4(Now.Clear,Now.Cloud,Mathf.Clamp01((760-Now.Haze)/330),neon));
             float fall=Now.Rain>.004f?Now.Rain:0;
-            Shader.SetGlobalVector(RainId,new Vector4(fall,clock,soaked,fall*(o.mild?0:o.still?.35f:1)*Mathf.Min(1,.55f+Now.Rain)));
+            Shader.SetGlobalVector(RainId,new Vector4(fall,clock,beads,fall*(o.mild?0:o.still?.35f:1)*Mathf.Min(1,.55f+Now.Rain)));
             Shader.SetGlobalVector(PaceId,pace);
             Shader.SetGlobalVector(HaloId,new Vector4(Now.Halo*(1-.7f*shelter)*.0052f,o.still?.7f:1,1,0));
             Shelters(eye);

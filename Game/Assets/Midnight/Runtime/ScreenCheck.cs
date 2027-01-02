@@ -1,6 +1,8 @@
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
 using System.Collections;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace Midnight
 {
@@ -96,6 +98,34 @@ namespace Midnight
             destination='E';
             Halt(true);
             yield return Show("PauseFree");
+            using(var probe=new MenuProbe(ReadControls))
+            {
+                float savedHour=Preferences.cycleHour;
+                yield return probe.KeyTap(Key.DownArrow);
+                yield return probe.KeyTap(Key.DownArrow);
+                yield return probe.KeyTap(Key.Enter);
+                if(!Expect(conditions!=null && paused,"free drive clock")) yield break;
+                conditions.SetMinute(17*60+16);
+                yield return probe.Tap(GamepadButton.DpadDown);
+                yield return probe.Tap(GamepadButton.DpadRight);
+                yield return probe.Tap(GamepadButton.DpadDown);
+                yield return probe.Tap(GamepadButton.DpadLeft);
+                yield return Show("DriveClockPad");
+                if(!Expect(conditions.DisplayMinute==1037 && streets.Weather.Current==Sky.Dry &&
+                    Preferences.timeOfDay==0 && Preferences.weather==2,"pending manual time and weather")) yield break;
+                yield return probe.Tap(GamepadButton.South);
+                if(!Expect(conditions==null && paused && Preferences.manualMinute==1037 &&
+                    Preferences.timeOfDay==NightOptions.Manual && Preferences.weather==1,"apply from free drive")) yield break;
+                yield return probe.KeyTap(Key.Enter);
+                yield return probe.KeyTap(Key.DownArrow);
+                yield return probe.KeyTap(Key.DownArrow);
+                yield return probe.KeyTap(Key.RightArrow);
+                yield return probe.KeyTap(Key.RightArrow);
+                yield return Show("DriveRain");
+                if(!Expect(streets.Weather.Current==Sky.Rain && Back() && paused && conditions==null &&
+                    streets.Weather.Current==Sky.Dry && Preferences.weather==1,"restore after cancel")) yield break;
+                if(!Expect(Time.timeScale==0 && Preferences.cycleHour==savedHour,"clock stopped during preview")) yield break;
+            }
             Halt(false);
             foreach(int race in new[]{0,2,17})
             {
@@ -121,7 +151,26 @@ namespace Midnight
                     Set(1,false);
                     Halt(true);
                     yield return Show("Pause");
-                    Halt(false);
+                    using(var probe=new MenuProbe(ReadControls))
+                    {
+                        if(!Expect(Preferences.timeOfDay==NightOptions.Manual && streets.Weather.Current==Sky.Dry,
+                            "manual choice carries into race")) yield break;
+                        for(int i=0;i<3;i++) yield return probe.KeyTap(Key.DownArrow);
+                        yield return probe.KeyTap(Key.Enter);
+                        yield return probe.KeyTap(Key.UpArrow);
+                        yield return probe.KeyTap(Key.RightArrow);
+                        yield return probe.KeyTap(Key.UpArrow);
+                        yield return probe.KeyTap(Key.LeftArrow);
+                        yield return Show("RaceAuto");
+                        float previous=Preferences.cycleHour;
+                        yield return probe.KeyTap(Key.Enter);
+                        if(!Expect(paused && conditions==null && Preferences.timeOfDay==NightOptions.Cycle &&
+                            Preferences.weather==0 && streets.Weather.Current==route.Spec.Weather &&
+                            Preferences.cycleHour==previous,"resume both automatic modes")) yield break;
+                        Halt(false);
+                        yield return new WaitForSecondsRealtime(.15f);
+                        if(!Expect(Preferences.cycleHour>previous,"cycle moving again")) yield break;
+                    }
                 }
                 Time.timeScale=32;
                 yield return new WaitUntil(()=>stage==Stage.Result || ended);

@@ -23,9 +23,11 @@ namespace Midnight
         public static readonly string[] Weathers={"Changing","Dry","Wet streets","Rain","Heavy rain","Mist"};
         public int weather;
         // Zero keeps the original night for settings written before time of day existed.
-        public static readonly string[] Times={"Night","Sunrise","Morning","Day","Golden hour","Sunset","Twilight","Cycle"};
+        public const int Cycle=7, Manual=8;
+        public static readonly string[] Times={"Night","Sunrise","Morning","Day","Golden hour","Sunset","Twilight","Cycle","Manual"};
         public static readonly string[] Volumes={"Auto","Full","Soft","Off"};
         public int timeOfDay, volumetrics;
+        public int manualMinute=12*60;
         [NonSerialized] internal float cycleHour=6.4f;
         internal int Samples=>volumetrics==3?0:volumetrics==2 || volumetrics==0 && !high?8:20;
         public bool mild;
@@ -93,7 +95,7 @@ namespace Midnight
             if(x==null || x.version!=1 || x.keys==null || x.keys.Length!=Actions.Length ||
                 (uint)x.hud>2 || (uint)x.music>10 || (uint)x.engines>10 || (uint)x.effects>10 || (uint)x.ui>10 ||
                 (uint)x.weather>=Weathers.Length || (uint)x.sharp>2 ||
-                (uint)x.timeOfDay>=Times.Length || (uint)x.volumetrics>=Volumes.Length ||
+                (uint)x.timeOfDay>=Times.Length || (uint)x.manualMinute>=1440 || (uint)x.volumetrics>=Volumes.Length ||
                 (uint)x.traffic>=CityTraffic.Levels.Length) return null;
             for(int i=0;i<x.keys.Length;i++)
                 if(!Allowed(x.keys[i]) || Array.IndexOf(x.keys,x.keys[i])!=i) return null;

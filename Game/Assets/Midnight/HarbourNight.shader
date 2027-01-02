@@ -219,6 +219,17 @@ Shader "Midnight/HarbourNight"
                 detail*=lerp(1,.38+1.24*blades,close);
                 float3 rock=float3(.115,.106,.094)*(.6+.8*detail);
                 float3 grass=lerp(float3(.040,.054,.028),float3(.070,.082,.041),grove)*(.55+.9*detail);
+                [branch] if(daylight()>0)
+                {
+                    // Heather, patches of dry turf and seams of exposed stone.
+                    float soil=noise(p.xz*.012+p.y*.023);
+                    float fleck=noise(p.xz*.17+grove*.72);
+                    float moss=smoothstep(.31,.76,.60*soil+.25*grove+.15*fleck);
+                    float3 turf=lerp(float3(.043,.097,.037),float3(.20,.174,.063),moss);
+                    grass=lerp(grass,turf*(.42+.76*detail+.39*fleck),daylight());
+                    float strata=noise(float2(dot(p.xz,float2(.071,.09)),p.y*.85+soil*5));
+                    rock*=1+daylight()*(strata-.41)*.90;
+                }
                 m.albedo=lerp(rock,grass,smoothstep(.55,.88,n.y));
                 m.rough=.95;
                 // Moonlight on the open slopes, so the hills keep their shape at night.
@@ -386,6 +397,24 @@ Shader "Midnight/HarbourNight"
                     {
                         float3 r=reflect(-v,n);
                         float3 seen=r.y>0?sky(r,car?1:0):float3(.008,.009,.011);
+                        // Windows see the block across the road below the
+                        // skyline, and a cooler sky above its roof line.
+                        [branch] if(!car && daylight()>0 && abs(n.y)<.15 && m.rough<.32 && dist<360)
+                        {
+                            float along=dot((p+r*(32/max(.24,dot(r,n)))).xz,float2(n.z,-n.x));
+                            float elevation=p.y*0.48+r.y*46;
+                            float2 bay=float2(along*.33,elevation*.31);
+                            float block=hash(float2(floor(along/21),5));
+                            float roof=smoothstep(4+block*49,6+block*49,elevation);
+                            float2 inset=abs(frac(bay)-.5);
+                            float pane=1-smoothstep(.28,.43,max(inset.x,inset.y));
+                            float3 reflected=lerp(float3(.09,.13,.17),float3(.26,.28,.29),block);
+                            reflected*=1-.54*pane*(1-smoothstep(55,190,dist));
+                            float3 glass=lerp(reflected,seen*float3(.65,.88,1.04),roof);
+                            float weight=daylight()*(1-smoothstep(210,360,dist));
+                            seen=lerp(seen,glass,weight);
+                            m.f0=lerp(m.f0,max(m.f0,.155),weight);
+                        }
                         // Nearby lamps light the street that polished surfaces see.
                         if(car) seen+=streetMirror(p,r)*lerp(lamps.diffuse+.03,.09+.15*lamps.diffuse,daylight());
                         else seen+=lamps.diffuse*.16*exp(-5*abs(r.y-.06));
